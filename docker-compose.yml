@@ -1,0 +1,6 @@
+﻿services:
+  intelligentdoormanagementsystem.api:
+    image: intelligentdoormanagementsystem.api
+    build:
+      context: .
+      dockerfile: IntelligentDoorManagementSystem.API/Dockerfile

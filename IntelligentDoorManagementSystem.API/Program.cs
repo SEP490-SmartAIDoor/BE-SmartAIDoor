@@ -1,8 +1,22 @@
-using BusinessLogicLayer;
-using DataAccessLayer;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer;
 using IntelligentDoorManagementSystem.API.Middlewares;
+using Microsoft.EntityFrameworkCore;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseMySql(
+        builder.Configuration.GetConnectionString("local"),
+        new MySqlServerVersion(new Version(8, 0, 21)),
+        mySqlOptions => mySqlOptions
+            .EnableRetryOnFailure(
+                maxRetryCount: 10,
+                maxRetryDelay: TimeSpan.FromSeconds(30),
+                errorNumbersToAdd: null)
+    )
+);
 
 // Add DAL and BLL services
 builder.Services.AddDataAccessLayer(builder.Configuration);

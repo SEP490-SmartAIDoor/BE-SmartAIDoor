@@ -1,15 +1,15 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace DataAccessLayer;
+namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddDataAccessLayer(
+    public static IServiceCollection AddBusinessLogicLayer(
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // TO DO: Add Data Access Layer services into IoC container
+        // TO DO: Add Business Logic Layer services into IoC container
         return services;
     }
 }

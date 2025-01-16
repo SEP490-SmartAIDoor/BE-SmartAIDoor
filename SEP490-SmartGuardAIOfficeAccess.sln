@@ -3,13 +3,10 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IntelligentDoorManagementSystem.API", "IntelligentDoorManagementSystem.API\IntelligentDoorManagementSystem.API.csproj", "{78E50ECA-5E37-49BE-85D8-EF9E14BA2673}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{CD5F4157-8B8E-43FA-8B73-D14C7AFC6D8F}"
-	ProjectSection(SolutionItems) = preProject
-		docker-compose.yml = docker-compose.yml
-	EndProjectSection
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DataAccessLayer", "DataAccessLayer\DataAccessLayer.csproj", "{DA84C682-93C2-4852-A285-B75FB325D517}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IntelligentDoorManagementSystem.DataAccessLayer", "IntelligentDoorManagementSystem.DataAccessLayer\IntelligentDoorManagementSystem.DataAccessLayer.csproj", "{DA84C682-93C2-4852-A285-B75FB325D517}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BusinessLogicLayer", "BusinessLogicLayer\BusinessLogicLayer.csproj", "{8C3828F2-E498-4D80-9F21-92D7CE67E91B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "IntelligentDoorManagementSystem.BusinessLogicLayer", "IntelligentDoorManagementSystem.BusinessLogicLayer\IntelligentDoorManagementSystem.BusinessLogicLayer.csproj", "{8C3828F2-E498-4D80-9F21-92D7CE67E91B}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

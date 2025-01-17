@@ -4,4 +4,5 @@ namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces
 
 public interface IUnitOfWork : IBaseUnitOfWork
 {
+    IUserRepository UserRepository { get; }
 }

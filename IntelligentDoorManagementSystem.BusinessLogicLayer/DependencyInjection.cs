@@ -2,6 +2,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Repositories;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer;
 
@@ -13,6 +15,7 @@ public static class DependencyInjection
     {
         // Register services
         services.AddScoped<IOrganizationService, OrganizationService>();
+        services.AddScoped<IAuthService, AuthService>();
         
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

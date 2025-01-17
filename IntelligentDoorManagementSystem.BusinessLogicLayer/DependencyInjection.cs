@@ -1,5 +1,7 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer;
 
@@ -9,7 +11,12 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // TO DO: Add Business Logic Layer services into IoC container
+        // Register services
+        services.AddScoped<IOrganizationService, OrganizationService>();
+        
+        // Mappers
+        services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
+
         return services;
     }
 }

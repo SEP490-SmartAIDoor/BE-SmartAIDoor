@@ -29,10 +29,6 @@
     </ItemGroup>
 
     <ItemGroup>
-      <Folder Include="ApiControllers\" />
-    </ItemGroup>
-
-    <ItemGroup>
       <ProjectReference Include="..\IntelligentDoorManagementSystem.BusinessLogicLayer\IntelligentDoorManagementSystem.BusinessLogicLayer.csproj" />
     </ItemGroup>
 

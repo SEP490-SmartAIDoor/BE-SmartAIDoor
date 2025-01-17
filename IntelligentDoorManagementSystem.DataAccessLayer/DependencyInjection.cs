@@ -1,5 +1,7 @@
 ﻿using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer;
 
@@ -10,6 +12,7 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         // TO DO: Add Data Access Layer services into IoC container
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;
     }
 }

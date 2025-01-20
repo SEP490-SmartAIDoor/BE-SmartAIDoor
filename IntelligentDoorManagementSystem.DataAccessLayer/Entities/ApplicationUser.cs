@@ -1,15 +1,20 @@
-﻿namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
 public class ApplicationUser : BaseEntity
 {
-    public string? PersonName { get; set; }
+    public string PersonName { get; set; }
+    public string Email { get; set; }
+    public string PasswordHash  { get; set; }
     public DateTime? DateOfBirth { get; set; }
     public string? Gender { get; set; }
+    public int? PhoneNumber { get; set; }
     public string? Address { get; set; }
     public string? VerifyToken { get; set; }
     public DateTime? VerifyTokenExpires { get; set; }
     public bool IsActive { get; set; } = false;
-    
+
     public virtual ICollection<UserRole> UserRoles { get; set; }
     public virtual ICollection<Order> Orders { get; set; }
     public virtual ICollection<Organization> Organizations { get; set; }

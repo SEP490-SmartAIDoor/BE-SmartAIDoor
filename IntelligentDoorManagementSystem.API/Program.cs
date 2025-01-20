@@ -8,6 +8,7 @@ using System.Text;
 using IntelligentDoorManagementSystem.API.Middlewares;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
+using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +24,26 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 errorNumbersToAdd: null)
     )
 );
+//Redis
+var redisServerConfig = builder.Configuration["RedisServer"];
+
+builder.Services.AddSingleton<IConnectionMultiplexer>(provider =>
+{
+    var options = ConfigurationOptions.Parse(redisServerConfig);
+    options.AbortOnConnectFail = false;
+    options.ConnectTimeout = 10000; // Thời gian chờ kết nối 10 giây
+    options.SyncTimeout = 10000;    // Thời gian chờ đồng bộ 10 giây
+    return ConnectionMultiplexer.Connect(options);
+});
+try
+{
+    var redis = ConnectionMultiplexer.Connect(redisServerConfig);
+    Console.WriteLine("Redis connected successfully.");
+}
+catch (Exception ex)
+{
+    Console.WriteLine($"Error connecting to Redis: {ex.Message}");
+}
 
 // Add DAL and BLL services
 builder.Services.AddDataAccessLayer(builder.Configuration);

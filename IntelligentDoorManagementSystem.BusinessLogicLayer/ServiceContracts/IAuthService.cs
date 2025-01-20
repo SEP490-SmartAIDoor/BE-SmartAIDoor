@@ -7,4 +7,6 @@ public interface IAuthService
 {
     Task<AuthResponse> RegisterAsync(RegisterRequest model);
     Task<AuthResponse> LoginAsync(LoginRequest model);
+    Task GenerateRolesAsync();
+    Task<bool> VerifyOtpAsync(string email, string otp);
 }

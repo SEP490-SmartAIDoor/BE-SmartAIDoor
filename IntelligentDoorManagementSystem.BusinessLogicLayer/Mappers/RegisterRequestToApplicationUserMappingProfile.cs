@@ -10,7 +10,7 @@ public class RegisterRequestToApplicationUserMappingProfile : Profile
     {
         CreateMap<RegisterRequest, ApplicationUser>()
             .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.Email))
-            .ForMember(dest => dest.PasswordHash, opt => opt.MapFrom(src => src.PasswordHash))
+            .ForMember(dest => dest.PasswordHash, opt => opt.MapFrom(src => src.Password))
             .ForMember(dest => dest.PersonName, opt => opt.MapFrom(src => src.PersonName));
     }
 }

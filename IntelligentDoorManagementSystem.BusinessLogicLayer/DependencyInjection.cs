@@ -16,6 +16,7 @@ public static class DependencyInjection
         // Register services
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IEmailService, EmailService>();
         
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

@@ -48,4 +48,36 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = ex.Message });
         }
     }
+    [HttpPost("generate-roles")]
+    public async Task<IActionResult> GenerateRoles()
+    {
+        try
+        {
+            await _authService.GenerateRolesAsync();
+            return Ok(new { message = "Roles generated successfully." });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+    [HttpPost("verify-otp")]
+    public async Task<IActionResult> VerifyOtp([FromBody] VerifyOtpRequest model)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        try
+        {
+            var isValid = await _authService.VerifyOtpAsync(model.Email, model.Otp);
+            if (!isValid)
+                return BadRequest(new { message = "Invalid or expired OTP." });
+
+            return Ok(new { message = "OTP verified successfully. Your account is now active." });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
 }

@@ -1,8 +1,11 @@
+using Google.Apis.Auth.OAuth2;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer;
 using IntelligentDoorManagementSystem.API.Middlewares;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +20,9 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 errorNumbersToAdd: null)
     )
 );
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddDefaultTokenProviders();
 
 // Add DAL and BLL services
 builder.Services.AddDataAccessLayer(builder.Configuration);
@@ -25,6 +31,7 @@ builder.Services.AddBusinessLogicLayer(builder.Configuration);
 builder.Services.AddControllers();
 
 // Add services to the container.
+
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();

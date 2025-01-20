@@ -12,7 +12,7 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         // Register services
-        services.AddScoped<IOrganizationService, OrganizationService>();
+        
         
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

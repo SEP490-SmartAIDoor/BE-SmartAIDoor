@@ -1,6 +1,6 @@
 ﻿namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
-public class UserRole
+public class UserRole : BaseEntity
 {
     public Guid RoleID { get; set; }
     public Guid UserID { get; set; }

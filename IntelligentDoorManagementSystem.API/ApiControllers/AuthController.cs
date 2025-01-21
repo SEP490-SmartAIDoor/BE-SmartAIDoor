@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.VerifyOtpRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers;
@@ -15,11 +17,10 @@ public class AuthController : ControllerBase
         _authService = authService;
     }
 
-    [HttpPost("seed-roles")]
+    [HttpPost("roles")]
     public async Task<IActionResult> SeedRoles()
     {
         var seedRoles = await _authService.SeedRolesAsync();
-
         return Ok(seedRoles);
     }
 
@@ -39,7 +40,7 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = ex.Message });
         }
     }
-
+    
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequest model)
     {
@@ -54,6 +55,20 @@ public class AuthController : ControllerBase
         }
     }
 
+    [HttpPost("token")]
+    public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest refresh)
+    {
+        try
+        {
+            var response = await _authService.RefreshTokenAsync(refresh);
+            return Ok(response);
+        }
+        catch (SecurityTokenException ex)
+        {
+            return Unauthorized(new { message = ex.Message });
+        }
+    }
+
     [HttpPut("role")]
     public async Task<IActionResult> UpdateRole([FromBody] UpdateRoleRequest model)
     {
@@ -61,6 +76,26 @@ public class AuthController : ControllerBase
         {
             var result = await _authService.UpdateUserRole(model);
             return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+    
+    [HttpPost("otp")]
+    public async Task<IActionResult> VerifyOtp([FromBody] VerifyOtpRequest model)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+        
+        try
+        {
+            var isValid = await _authService.VerifyOtpAsync(model.Email, model.Otp);
+            if (!isValid)
+                return BadRequest(new { message = "Invalid or expired OTP." });
+            
+            return Ok(new { message = "OTP verified successfully. Your account is now active." });
         }
         catch (Exception ex)
         {

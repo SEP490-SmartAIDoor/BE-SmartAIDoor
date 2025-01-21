@@ -12,4 +12,5 @@ public class UnitOfWork : BaseUnitOfWork<ApplicationDbContext>, IUnitOfWork
     public IUserRepository UserRepository => GetRepository<IUserRepository>();
     public IRoleRepository RoleRepository => GetRepository<IRoleRepository>();
     public IUserRoleRepository UserRoleRepository => GetRepository<IUserRoleRepository>();
+    public IRefreshTokenRepository RefreshTokenRepository => GetRepository<IRefreshTokenRepository>();
 }

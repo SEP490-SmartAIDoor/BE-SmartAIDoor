@@ -1,6 +1,8 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using AutoMapper;
 using FluentValidation;
 using FluentValidation.Results;
@@ -13,6 +15,8 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
+using StackExchange.Redis;
+using Role = SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Role;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 
@@ -23,22 +27,31 @@ public class AuthService : IAuthService
     private readonly IConfiguration _configuration;
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly IValidator<UpdateRoleRequest> _updateRoleValidator;
-    
+    private readonly IValidator<RegisterRequest> _registerValidator;
+    private readonly IConnectionMultiplexer _redis;
+    private readonly IEmailService _emailService;
+
     public AuthService(
-        IUnitOfWork unitOfWork, 
-        IMapper mapper, 
+        IUnitOfWork unitOfWork,
+        IMapper mapper,
         IConfiguration configuration,
         IValidator<LoginRequest> loginValidator,
-        IValidator<UpdateRoleRequest> updateRoleValidator)
+        IValidator<UpdateRoleRequest> updateRoleValidator,
+        IConnectionMultiplexer redis,
+        IEmailService emailService,
+        IValidator<RegisterRequest> registerValidator)
     {
         _loginValidator = loginValidator;
         _updateRoleValidator = updateRoleValidator;
         _unitOfWork = unitOfWork;
         _mapper = mapper;
         _configuration = configuration;
+        _redis = redis;
+        _emailService = emailService;
+        _registerValidator = registerValidator;
     }
 
-    public async Task<AuthResponse> SeedRolesAsync()
+    public async Task<SeedRolesResponse> SeedRolesAsync()
     {
         var roleRepository = _unitOfWork.GetRepositoryByEntity<Role>();
 
@@ -51,7 +64,7 @@ public class AuthService : IAuthService
             roleNames.Contains("MANAGER") &&
             roleNames.Contains("CUSTOMER"))
         {
-            return new AuthResponse
+            return new SeedRolesResponse
             {
                 IsSucceed = true,
                 Token = "Roles seeding is already done"
@@ -74,71 +87,90 @@ public class AuthService : IAuthService
                 await roleRepository.AddAsync(role);
             }
         }
-
         await _unitOfWork.SaveChangesAsync();
 
-        return new AuthResponse
+        return new SeedRolesResponse
         {
             IsSucceed = true,
             Token = "Role seeding done successfully"
         };
     }
 
-    public async Task<AuthResponse> RegisterAsync(RegisterRequest model)
+    public async Task<RegisterResponse> RegisterAsync(RegisterRequest model)
     {
-        var userRepository = _unitOfWork.GetRepository<IUserRepository>();
-        
-        // Check if user exists
-        var existingUser = await userRepository.GetUserByEmailAsync(model.Email);
-        if (existingUser != null)
+        // Check for null parameter
+        if (model == null)
+            throw new ArgumentNullException(nameof(model));
+
+        // Validate RegisterRequest using FluentValidations
+        ValidationResult registerRequestValidationResult = await _registerValidator.ValidateAsync(model);
+        if (!registerRequestValidationResult.IsValid)
         {
-            return new AuthResponse
-            {
-                IsSucceed = false,
-                Token = "Email Already Exists"
-            };
+            string errors = string.Join(", ",
+                registerRequestValidationResult.Errors
+                    .Select(temp => temp.ErrorMessage));
+            throw new ArgumentException(errors);
         }
+        
+        // Kiểm tra xem người dùng đã tồn tại chưa
+        var existingUser = await _unitOfWork.GetRepository<IUserRepository>().GetUserByEmailAsync(model.Email);
+        if (existingUser != null)
+            throw new Exception("User already exists.");
 
-        // Create new user
-        var newUser = new ApplicationUser
-        {
-            Id = Guid.NewGuid(),
-            Email = model.Email,
-            PersonName = model.PersonName,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.PasswordHash),
-            VerifyTokenExpires = DateTime.Now.AddHours(24),
-            CreatedDate = DateTime.UtcNow,
-            IsActive = false
-        };
+        // Tạo OTP
+        var otp = GenerateOtp();
+        var otpExpiration = TimeSpan.FromMinutes(double.Parse(_configuration["SMTP:expiryInMinutes"]));
 
-        await userRepository.AddAsync(newUser);
+        // Lưu OTP vào Redis
+        var redisDb = _redis.GetDatabase();
+        await redisDb.StringSetAsync($"OTP:{model.Email}", otp, otpExpiration);
 
-        // Assign CUSTOMER role by default
-        var roleRepository = _unitOfWork.GetRepositoryByEntity<Role>();
-        var customerRole = await roleRepository.GetQueryable().FirstOrDefaultAsync(r => r.RoleName == "CUSTOMER");
+        // Tạo người dùng mới
+        var user = _mapper.Map<ApplicationUser>(model);
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.Password);
 
+        await _unitOfWork.GetRepositoryByEntity<ApplicationUser>().AddAsync(user);
+        await _unitOfWork.SaveChangesAsync(); // Lưu để lấy ID người dùng
+
+        // Lấy vai trò "Customer"
+        var roleRepository = _unitOfWork.GetRepository<IRoleRepository>();
+        var customerRole = await roleRepository.GetRoleByNameAsync("Customer");
+        if (customerRole == null)
+            throw new Exception("Role 'CUSTOMER' not found.");
+
+        // Gán vai trò "Customer" cho người dùng
+        var userRoleRepository = _unitOfWork.GetRepository<IUserRoleRepository>();
         var userRole = new UserRole
         {
-            UserID = newUser.Id,
+            Id = user.Id,
             RoleID = customerRole.Id,
+            UserID = user.Id
         };
+        await userRoleRepository.AddAsync(userRole);
 
-        await _unitOfWork.GetRepositoryByEntity<UserRole>().AddAsync(userRole);
-        await _unitOfWork.SaveChangesAsync();
+        // Gửi mail OTP song song
+        var sendOtpEmailTask = _emailService.SendEmailAsync(
+            model.Email,
+            "Your OTP Code",
+            otp,
+            int.Parse(_configuration["SMTP:expiryInMinutes"])
+        );
 
-        return new AuthResponse
+        await Task.WhenAll(sendOtpEmailTask, _unitOfWork.SaveChangesAsync());
+
+        return new RegisterResponse
         {
-            IsSucceed = true,
-            Token = "Account created successfully"
+            Message = "User registered successfully. OTP sent to your email.",
+            Email = model.Email
         };
     }
-    
-    public async Task<AuthResponse> LoginAsync(LoginRequest loginRequest)
+
+    public async Task<LoginResponse> LoginAsync(LoginRequest loginRequest)
     {
         // Check for null parameter
         if (loginRequest == null)
             throw new ArgumentNullException(nameof(loginRequest));
-        
+
         // Validate LoginRequest using FluentValidations
         ValidationResult loginRequestValidationResult = await _loginValidator.ValidateAsync(loginRequest);
         if (!loginRequestValidationResult.IsValid)
@@ -148,38 +180,65 @@ public class AuthService : IAuthService
                     .Select(temp => temp.ErrorMessage));
             throw new ArgumentException(errors);
         }
-        
+
         // Validate the user credentials
         var userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
         var userRolesRepository = _unitOfWork.GetRepositoryByEntity<UserRole>();
-        
+
         var user = await userRepository.GetQueryable().SingleOrDefaultAsync(u => u.Email == loginRequest.Email);
         if (user == null || !BCrypt.Net.BCrypt.Verify(loginRequest.Password, user.PasswordHash))
         {
-            return new AuthResponse
+            return new LoginResponse
             {
                 IsSucceed = false,
-                Token = "Invalid Credentials"
+                Message = "Invalid credentials, please check your email or password!"
             };
         }
 
         if (!user.IsActive)
         {
-            return new AuthResponse()
+            return new LoginResponse
             {
                 IsSucceed = false,
-                Token = "Account not verified!"
+                Message = "Account not verified!"
             };
         }
-        
+
         var userRoles = await userRolesRepository.GetQueryable()
             .Include(ur => ur.Role)
             .Where(ur => ur.UserID == user.Id && !ur.IsDeleted)
             .ToListAsync();
-        
+
         // Generate JWT token
-        var authResponse = await GenerateJwtToken(user, userRoles);
-        return authResponse;
+        var tokenResponse = await GenerateJwtToken(user, userRoles);
+        var refreshToken = GenerateRefreshToken();
+        var roleName = userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER";
+
+        // Store refresh token to Redis Cache
+        var expiryDate = DateTime.UtcNow.AddDays(30);
+        await SaveRefreshTokenToRedis(user.Id.ToString(), refreshToken, expiryDate);
+
+        // Save the refresh token
+        await _unitOfWork.GetRepositoryByEntity<RefreshToken>().AddAsync(new RefreshToken
+        {
+            Token = refreshToken,
+            UserId = user.Id.ToString(),
+            ExpiryDate = DateTime.UtcNow.AddDays(30)
+        });
+
+        await _unitOfWork.SaveChangesAsync();
+
+        return new LoginResponse()
+        {
+            IsSucceed = true,
+            Token = tokenResponse.Token,
+            RefreshToken = refreshToken,
+            Expiration = DateTime.UtcNow,
+            Role = roleName,
+            UserId = user.Id,
+            Email = user.Email,
+            Message = "Login successfully!"
+        };
     }
 
     public async Task<UpdateRoleResponse> UpdateUserRole(UpdateRoleRequest updateRoleRequest)
@@ -191,7 +250,8 @@ public class AuthService : IAuthService
                 throw new ArgumentNullException(nameof(updateRoleRequest));
 
             // Validate UpdateUserRoleRequest using FluentValidations
-            ValidationResult updateUserRoleRequestValidationResult = await _updateRoleValidator.ValidateAsync(updateRoleRequest);
+            ValidationResult updateUserRoleRequestValidationResult =
+                await _updateRoleValidator.ValidateAsync(updateRoleRequest);
             if (!updateUserRoleRequestValidationResult.IsValid)
             {
                 string errors = string.Join(", ",
@@ -199,7 +259,7 @@ public class AuthService : IAuthService
                         .Select(temp => temp.ErrorMessage));
                 throw new ArgumentException(errors);
             }
-            
+
             var userRoleRepository = _unitOfWork.GetRepositoryByEntity<UserRole>();
             var roleRepository = _unitOfWork.GetRepositoryByEntity<Role>();
 
@@ -227,7 +287,7 @@ public class AuthService : IAuthService
             // Add new role
             var newUserRole = new UserRole
             {
-                Id = Guid.NewGuid(),
+                Id = updateRoleRequest.UserID,
                 UserID = updateRoleRequest.UserID,
                 RoleID = role.Id
             };
@@ -251,27 +311,118 @@ public class AuthService : IAuthService
         }
     }
 
+    public async Task<bool> VerifyOtpAsync(string email, string otp)
+    {
+        var redisDb = _redis.GetDatabase();
+
+        // Lấy OTP từ Redis
+        var storedOtp = await redisDb.StringGetAsync($"OTP:{email}");
+        if (storedOtp.IsNullOrEmpty)
+            return false; // OTP không tồn tại hoặc đã hết hạn
+
+        // So sánh OTP
+        if (storedOtp != otp)
+            return false;
+
+        // Xóa OTP sau khi xác minh thành công
+        await redisDb.KeyDeleteAsync($"OTP:{email}");
+
+        // Cập nhật IsActive của người dùng thành true
+        var userRepository = _unitOfWork.GetRepository<IUserRepository>();
+        var user = await userRepository.GetUserByEmailAsync(email);
+        if (user == null)
+            throw new Exception("User not found.");
+
+        user.IsActive = true;
+        await _unitOfWork.SaveChangesAsync();
+
+        return true;
+    }
+
+    public async Task<LoginResponse> RefreshTokenAsync(RefreshTokenRequest refresh)
+    {
+        if (string.IsNullOrEmpty(refresh.AccessToken) || string.IsNullOrEmpty(refresh.RefreshToken))
+        {
+            throw new SecurityTokenException("Invalid token request.");
+        }
+
+        ClaimsPrincipal principal;
+        try
+        {
+            principal = GetPrincipalFromExpiredToken(refresh.AccessToken);
+        }
+        catch (Exception ex)
+        {
+            throw new SecurityTokenException("Invalid access token.", ex);
+        }
+
+        var userIdClaim = principal.FindFirst("uid");
+
+        var userId = userIdClaim?.Value;
+
+        if (string.IsNullOrEmpty(userId))
+        {
+            throw new SecurityTokenException("Invalid access token claims.");
+        }
+
+        // Check refresh token in Redis
+        var storedToken = await GetRefreshTokenFromRedis(userId);
+        if (storedToken == null || storedToken.Value.Token != refresh.RefreshToken ||
+            storedToken.Value.ExpiryDate < DateTime.UtcNow)
+        {
+            throw new SecurityTokenException("Invalid or expired refresh token.");
+        }
+
+        // Delete old refresh token
+        await RemoveRefreshTokenFromRedis(userId);
+
+        // Generate new tokens
+        var userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
+        var user = await userRepository.GetQueryable()
+            .SingleOrDefaultAsync(u => u.Id.ToString() == userId);
+
+        if (user == null)
+        {
+            throw new SecurityTokenException("User not found.");
+        }
+
+        var userRoleRepository = _unitOfWork.GetRepositoryByEntity<UserRole>();
+        var userRoles = await userRoleRepository.GetQueryable()
+            .Include(ur => ur.Role)
+            .Where(ur => ur.UserID == user.Id && !ur.IsDeleted)
+            .ToListAsync();
+
+        var newAccessTokenResponse = await GenerateJwtToken(user, userRoles);
+        var newRefreshToken = GenerateRefreshToken();
+
+        // Store new refresh token to Redis Cache
+        await SaveRefreshTokenToRedis(userId, newRefreshToken, DateTime.UtcNow.AddDays(30));
+
+        var roleName = userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER";
+
+        return new LoginResponse
+        {
+            IsSucceed = true,
+            Token = newAccessTokenResponse.Token,
+            RefreshToken = newRefreshToken,
+            Role = roleName,
+            UserId = user.Id,
+            Expiration = newAccessTokenResponse.Expiration
+        };
+    }
+
     #region Helper Method
 
-    private async Task<AuthResponse> GenerateJwtToken(ApplicationUser user, IEnumerable<UserRole> userRoles)
+    private async Task<LoginResponse> GenerateJwtToken(ApplicationUser user, IEnumerable<UserRole> userRoles)
     {
         var jwtSettings = _configuration.GetSection("JWT");
         var key = Encoding.UTF8.GetBytes(jwtSettings["SecretKey"]);
 
         var claims = new List<Claim>
         {
-            new Claim(JwtRegisteredClaimNames.Sub, user.Email),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            new Claim("uid", user.Id.ToString()),
+            new Claim("r", userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER")
         };
-
-        // Add role claims
-        foreach (var userRole in userRoles)
-        {
-            if (userRole.Role != null)
-            {
-                claims.Add(new Claim(ClaimTypes.Role, userRole.Role.RoleName));
-            }
-        }
 
         var token = new JwtSecurityToken(
             issuer: jwtSettings["ValidIssuer"],
@@ -281,16 +432,105 @@ public class AuthService : IAuthService
             signingCredentials: new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256)
         );
 
-        var roleName = userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER";
-
-        return new AuthResponse
+        return new LoginResponse
         {
             Token = new JwtSecurityTokenHandler().WriteToken(token),
-            Expiration = token.ValidTo,
-            IsSucceed = true,
-            Role = roleName,
-            UserId = user.Id
+            Expiration = token.ValidTo
         };
+    }
+
+    private string GenerateOtp()
+    {
+        var random = new Random();
+        return random.Next(100000, 999999).ToString(); // Tạo OTP 6 chữ số
+    }
+
+    // Generates a secure random refresh token
+    private string GenerateRefreshToken()
+    {
+        // Generates a 64-byte refresh token as a base64-encoded string
+        return Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+    }
+
+    private ClaimsPrincipal GetPrincipalFromExpiredToken(string token)
+    {
+        var tokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.ASCII.GetBytes(_configuration["JWT:SecretKey"])),
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = false, // We are not checking the expiration here, so set it to false
+            ValidIssuer = _configuration["JWT:ValidIssuer"],
+            ValidAudience = _configuration["JWT:ValidAudience"]
+        };
+
+        var tokenHandler = new JwtSecurityTokenHandler();
+        
+        SecurityToken securityToken;
+        var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out securityToken);
+        var jwtToken = securityToken as JwtSecurityToken;
+
+        // Check if the token is valid and uses the correct signing algorithm
+        if (jwtToken == null ||
+            !jwtToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
+            throw new SecurityTokenException("Invalid token");
+
+        return principal; // Return the ClaimsPrincipal extracted from the token
+    }
+
+    private async Task SaveRefreshTokenToRedis(string userID, string refreshToken, DateTime expiryDate)
+    {
+        var db = _redis.GetDatabase();
+        var key = $"refresh_token:{userID}";
+        var value = JsonSerializer.Serialize(new
+        {
+            Token = refreshToken,
+            ExpiryDate = expiryDate
+        });
+
+        // Set the refresh token in Redis with expiration
+        var expiryTimeSpan = expiryDate - DateTime.UtcNow;
+        await db.StringSetAsync(key, value, expiryTimeSpan);
+    }
+
+    private async Task<(string Token, DateTime ExpiryDate)?> GetRefreshTokenFromRedis(string userId)
+    {
+        try
+        {
+            var db = _redis.GetDatabase();
+            var key = $"refresh_token:{userId}";
+            var value = await db.StringGetAsync(key);
+
+            if (!value.HasValue)
+                return null;
+
+            using var document = JsonDocument.Parse(value.ToString());
+            var root = document.RootElement;
+
+            if (!root.TryGetProperty("Token", out var tokenElement) ||
+                !root.TryGetProperty("ExpiryDate", out var expiryElement))
+            {
+                return null;
+            }
+
+            return (
+                tokenElement.GetString(),
+                expiryElement.GetDateTime()
+            );
+        }
+        catch (JsonException ex)
+        {
+            Console.WriteLine("Error: " + ex.Message);
+            return null;
+        }
+    }
+
+    private async Task RemoveRefreshTokenFromRedis(string userId)
+    {
+        var db = _redis.GetDatabase();
+        var key = $"refresh_token:{userId}";
+        await db.KeyDeleteAsync(key);
     }
 
     #endregion

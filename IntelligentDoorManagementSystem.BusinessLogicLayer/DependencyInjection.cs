@@ -15,6 +15,7 @@ public static class DependencyInjection
     {
         // Register services
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IEmailService, EmailService>();
         
         // FluentValidation
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();

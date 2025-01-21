@@ -9,6 +9,7 @@ using FluentValidation.AspNetCore;
 using IntelligentDoorManagementSystem.API.Middlewares;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
+using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -38,6 +39,27 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 errorNumbersToAdd: null)
     )
 );
+
+// Redis
+var redisServerConfig = builder.Configuration["RedisServer"];
+
+builder.Services.AddSingleton<IConnectionMultiplexer>(provider =>
+{
+    var options = ConfigurationOptions.Parse(redisServerConfig);
+    options.AbortOnConnectFail = false;
+    options.ConnectTimeout = 10000;
+    options.SyncTimeout = 10000;
+    return ConnectionMultiplexer.Connect(options);
+});
+try
+{
+    var redis = ConnectionMultiplexer.Connect(redisServerConfig);
+    Console.WriteLine("Redis connected successfully.");
+}
+catch (Exception ex)
+{
+    Console.WriteLine($"Error connecting to Redis: {ex.Message}");
+}
 
 // Configure JWT authentication
 var jwtSettings = builder.Configuration.GetSection("JWT");

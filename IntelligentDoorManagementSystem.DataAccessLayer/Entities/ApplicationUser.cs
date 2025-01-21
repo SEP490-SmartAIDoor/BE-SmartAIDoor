@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Identity;
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 

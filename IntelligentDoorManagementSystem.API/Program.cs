@@ -1,13 +1,21 @@
+using FirebaseAdmin;
 using Google.Apis.Auth.OAuth2;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer;
 using IntelligentDoorManagementSystem.API.Middlewares;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
-using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
 var builder = WebApplication.CreateBuilder(args);
+// Configure Firebase Admin SDK
+//var firebaseConfig = builder.Configuration.GetSection("Firebase");
+//var serviceAccountFile = firebaseConfig["ServiceAccountFile"];
+// Initialize Firebase
+//FirebaseApp.Create(new AppOptions()
+//{
+//    Credential = GoogleCredential.FromFile(serviceAccountFile),
+//    ProjectId = firebaseConfig["ProjectId"]
+//});
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseMySql(
@@ -20,9 +28,6 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 errorNumbersToAdd: null)
     )
 );
-builder.Services.AddIdentity<ApplicationUser, IdentityRole>()
-    .AddEntityFrameworkStores<ApplicationDbContext>()
-    .AddDefaultTokenProviders();
 
 // Add DAL and BLL services
 builder.Services.AddDataAccessLayer(builder.Configuration);

@@ -10,7 +10,13 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 
 public class SubscriptionService : BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>, ISubscriptionService
 {
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IMapper _mapper;
+    private readonly ILogger<BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>> _logger;
     public SubscriptionService(IUnitOfWork unitOfWork, IMapper mapper, ILogger<BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>> logger) : base(unitOfWork, mapper, logger)
     {
+        _unitOfWork = unitOfWork;
+        _mapper = mapper;
+        _logger = logger;
     }
 }

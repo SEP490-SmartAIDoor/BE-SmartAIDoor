@@ -5,8 +5,10 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces
 
 public interface IAuthService
 {
-    Task<AuthResponse> RegisterAsync(RegisterRequest model);
-    Task<AuthResponse> LoginAsync(LoginRequest model);
-    Task GenerateRolesAsync();
+    Task<RegisterResponse> RegisterAsync(RegisterRequest model);
+    Task<LoginResponse> LoginAsync(LoginRequest model);
+    Task<UpdateRoleResponse> UpdateUserRole(UpdateRoleRequest request);
+    Task<SeedRolesResponse> SeedRolesAsync();
+    Task<LoginResponse> RefreshTokenAsync(RefreshTokenRequest refresh);
     Task<bool> VerifyOtpAsync(string email, string otp);
 }

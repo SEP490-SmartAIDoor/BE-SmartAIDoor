@@ -1,5 +1,4 @@
 ﻿using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
-using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Repositories;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
@@ -12,4 +11,6 @@ public class UnitOfWork : BaseUnitOfWork<ApplicationDbContext>, IUnitOfWork
     }
     public IUserRepository UserRepository => GetRepository<IUserRepository>();
     public IRoleRepository RoleRepository => GetRepository<IRoleRepository>();
+    public IUserRoleRepository UserRoleRepository => GetRepository<IUserRoleRepository>();
+    public IRefreshTokenRepository RefreshTokenRepository => GetRepository<IRefreshTokenRepository>();
 }

@@ -5,6 +5,7 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using System.Text;
+using FluentValidation.AspNetCore;
 using IntelligentDoorManagementSystem.API.Middlewares;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
@@ -12,7 +13,21 @@ using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Configure database context
+// Add DAL and BLL services
+builder.Services.AddDataAccessLayer(builder.Configuration);
+builder.Services.AddBusinessLogicLayer(builder.Configuration);
+
+builder.Services.AddControllers();
+
+// Add services to the container.
+// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+//FluentValidations
+builder.Services.AddFluentValidationAutoValidation();
+
+// Configure Database
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseMySql(
         builder.Configuration.GetConnectionString("local"),
@@ -24,15 +39,16 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 errorNumbersToAdd: null)
     )
 );
-//Redis
+
+// Redis
 var redisServerConfig = builder.Configuration["RedisServer"];
 
 builder.Services.AddSingleton<IConnectionMultiplexer>(provider =>
 {
     var options = ConfigurationOptions.Parse(redisServerConfig);
     options.AbortOnConnectFail = false;
-    options.ConnectTimeout = 10000; // Thời gian chờ kết nối 10 giây
-    options.SyncTimeout = 10000;    // Thời gian chờ đồng bộ 10 giây
+    options.ConnectTimeout = 10000;
+    options.SyncTimeout = 10000;
     return ConnectionMultiplexer.Connect(options);
 });
 try
@@ -45,32 +61,28 @@ catch (Exception ex)
     Console.WriteLine($"Error connecting to Redis: {ex.Message}");
 }
 
-// Add DAL and BLL services
-builder.Services.AddDataAccessLayer(builder.Configuration);
-builder.Services.AddBusinessLogicLayer(builder.Configuration);
-
 // Configure JWT authentication
 var jwtSettings = builder.Configuration.GetSection("JWT");
 var secretKey = jwtSettings.GetValue<string>("SecretKey");
 
 builder.Services.AddAuthentication(options =>
-{
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-.AddJwtBearer(options =>
-{
-    options.TokenValidationParameters = new TokenValidationParameters
     {
-        ValidateIssuer = true,
-        ValidateAudience = true,
-        ValidateLifetime = true,
-        ValidateIssuerSigningKey = true,
-        ValidIssuer = jwtSettings.GetValue<string>("ValidIssuer"),
-        ValidAudience = jwtSettings.GetValue<string>("ValidAudience"),
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey))
-    };
-});
+        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    })
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtSettings.GetValue<string>("ValidIssuer"),
+            ValidAudience = jwtSettings.GetValue<string>("ValidAudience"),
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey))
+        };
+    });
 builder.Services.AddSwaggerGen(options =>
 {
     options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
@@ -104,31 +116,24 @@ builder.Services.AddSwaggerGen(options =>
         Example = new OpenApiString("00:00:00")
     });
 });
-// Add controllers
-builder.Services.AddControllers();
-
-// Configure Swagger/OpenAPI
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// Configure middleware
 app.UseExceptionHandlingMiddleware();
 
 app.UseRouting();
 
-// Enable CORS
+// Cors
 app.UseCors();
 
-// Configure the HTTP request pipeline
+// Configure the HTTP request pipeline.
 app.UseSwagger();
 app.UseSwaggerUI();
 
-// Enable authentication and authorization
+// Auth
 app.UseHttpsRedirection();
-app.UseAuthentication();
 app.UseAuthorization();
+app.UseAuthentication();
 
 app.MapControllers();
 

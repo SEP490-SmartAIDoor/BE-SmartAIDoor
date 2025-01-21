@@ -1,11 +1,12 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/auth")]
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
@@ -13,6 +14,13 @@ public class AuthController : ControllerBase
     public AuthController(IAuthService authService)
     {
         _authService = authService;
+    }
+
+    [HttpPost("roles")]
+    public async Task<IActionResult> SeedRoles()
+    {
+        var seedRoles = await _authService.SeedRolesAsync();
+        return Ok(seedRoles);
     }
 
     [HttpPost("register")]
@@ -31,13 +39,10 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = ex.Message });
         }
     }
-
+    
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequest model)
     {
-        if (!ModelState.IsValid)
-            return BadRequest(ModelState);
-
         try
         {
             var result = await _authService.LoginAsync(model);
@@ -45,34 +50,50 @@ public class AuthController : ControllerBase
         }
         catch (Exception ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = "Username or password is incorrect" });
         }
     }
-    [HttpPost("generate-roles")]
-    public async Task<IActionResult> GenerateRoles()
+
+    [HttpPost("token")]
+    public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest refresh)
     {
         try
         {
-            await _authService.GenerateRolesAsync();
-            return Ok(new { message = "Roles generated successfully." });
+            var response = await _authService.RefreshTokenAsync(refresh);
+            return Ok(response);
+        }
+        catch (SecurityTokenException ex)
+        {
+            return Unauthorized(new { message = ex.Message });
+        }
+    }
+
+    [HttpPut("role")]
+    public async Task<IActionResult> UpdateRole([FromBody] UpdateRoleRequest model)
+    {
+        try
+        {
+            var result = await _authService.UpdateUserRole(model);
+            return Ok(result);
         }
         catch (Exception ex)
         {
             return BadRequest(new { message = ex.Message });
         }
     }
-    [HttpPost("verify-otp")]
+    
+    [HttpPost("otp")]
     public async Task<IActionResult> VerifyOtp([FromBody] VerifyOtpRequest model)
     {
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
-
+        
         try
         {
             var isValid = await _authService.VerifyOtpAsync(model.Email, model.Otp);
             if (!isValid)
                 return BadRequest(new { message = "Invalid or expired OTP." });
-
+            
             return Ok(new { message = "OTP verified successfully. Your account is now active." });
         }
         catch (Exception ex)

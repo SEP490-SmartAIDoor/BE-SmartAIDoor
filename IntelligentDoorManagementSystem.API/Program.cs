@@ -40,6 +40,22 @@ builder.Services.AddSwaggerGen(config =>
     config.OperationFilter<GenericResponseTypeOperationFilter>();
 });
 
+#region Config Cors
+builder.Services.AddCors(p =>
+    p.AddPolicy(
+        "corspolicy",
+        build =>
+        {
+            build
+                .WithOrigins("http://localhost:4200")
+                .AllowAnyMethod()
+                .AllowAnyHeader()
+                .AllowCredentials();
+        }
+    )
+);
+#endregion
+
 var app = builder.Build();
 
 app.UseExceptionHandlingMiddleware();
@@ -47,7 +63,8 @@ app.UseExceptionHandlingMiddleware();
 app.UseRouting();
 
 // Cors
-app.UseCors();
+app.UseCors("corspolicy");
+
 
 // Configure the HTTP request pipeline.
 app.UseSwagger();

@@ -8,4 +8,5 @@ public interface IAuthService
 {
     Task<GoogleJsonWebSignature.Payload> VerifyGoogleToken(ExternalAuthRequest externalAuth);
     Task<ExternalAuthResponse> HandleExternalLogin(ExternalAuthRequest externalAuth);
+    Task<SeedRolesResponse> SeedRolesAsync();
 }

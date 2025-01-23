@@ -27,6 +27,7 @@ public class AuthService : IAuthService
         _unitOfWork = unitOfWork;
         _jwtSettings = _configuration.GetSection("JWT");
     }
+
     public async Task<GoogleJsonWebSignature.Payload> VerifyGoogleToken(ExternalAuthRequest externalAuth)
     {
         try
@@ -40,20 +41,36 @@ public class AuthService : IAuthService
         }
         catch (Exception e)
         {
-            Console.WriteLine($"Google token validation failed: {e.Message}");
             throw new Exception($"Invalid Google token: {e.Message}");
         }
     }
 
-    private async Task<String> GenerateToken(ApplicationUser user)
+    private async Task<string> GenerateJwtToken(ApplicationUser user, List<UserRole> userRoles)
     {
-        var singingCredentials = GetSigningCredentials();
-        var claims = await GetClaims(user);
-        var tokenOptions = GenerateTokenOptions(singingCredentials, claims);
-        var token = new JwtSecurityTokenHandler().WriteToken(tokenOptions);
-        return token;
+        var jwtSettings = _configuration.GetSection("JWT");
+        var secretKey = Encoding.UTF8.GetBytes(jwtSettings["SecretKey"]);
+
+        var claims = new List<Claim>
+        {
+            new Claim("uid", user.Id.ToString()),
+            new Claim("email", user.Email),
+            new Claim("name", user.PersonName),
+            new Claim("role", userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER")
+        };
+
+        var tokenDescriptor = new JwtSecurityToken(
+            issuer: jwtSettings["ValidIssuer"],
+            audience: jwtSettings["ValidAudience"],
+            claims: claims,
+            expires: DateTime.Now.AddMinutes(Convert.ToDouble(jwtSettings["ExpiryMinutes"])),
+            signingCredentials: new SigningCredentials(new SymmetricSecurityKey(secretKey),
+                SecurityAlgorithms.HmacSha256)
+        );
+
+        return new JwtSecurityTokenHandler().WriteToken(tokenDescriptor);
     }
-    
+
+
     private async Task<List<Claim>> GetClaims(ApplicationUser user)
     {
         var claims = new List<Claim>
@@ -67,8 +84,10 @@ public class AuthService : IAuthService
         {
             claims.Add(new Claim(ClaimTypes.Role, role.Role.RoleName));
         }
+
         return claims;
     }
+
     private JwtSecurityToken GenerateTokenOptions(SigningCredentials signingCredentials, List<Claim> claims)
     {
         var tokenOptions = new JwtSecurityToken(
@@ -97,7 +116,7 @@ public class AuthService : IAuthService
 
         // Kiểm tra người dùng đã tồn tại chưa
         var user = await _unitOfWork.UserRepository.GetQueryable().FirstOrDefaultAsync(u => u.Email == payLoad.Email);
-    
+
         if (user == null)
         {
             // Nếu người dùng chưa tồn tại, tạo mới
@@ -108,19 +127,32 @@ public class AuthService : IAuthService
                 Email = payLoad.Email,
                 IsActive = true,
                 CreatedDate = DateTime.Now,
+                Code = GenerateCode(),
+                PasswordHash = "123@123",
+                CreatedBy = "admin"
             };
-        
+
             await _unitOfWork.UserRepository.AddAsync(user);
+            await _unitOfWork.SaveChangesAsync();
 
             // Gán vai trò "CUSTOMER" cho người dùng mới nếu chưa có vai trò
             var existingClaims = await _unitOfWork.UserRoleRepository.GetQueryable()
                 .Where(ur => ur.UserID == user.Id)
                 .ToListAsync();
-        
+
             if (!existingClaims.Any())
             {
-                var userRole = new UserRole { UserID = user.Id, RoleID = await _unitOfWork.RoleRepository.GetQueryable().Where(r => r.RoleName == "CUSTOMER").Select(r => r.Id).FirstOrDefaultAsync() };
+                var userRole = new UserRole
+                {
+                    UserID = user.Id,
+                    RoleID = await _unitOfWork.RoleRepository.GetQueryable().Where(r => r.RoleName == "CUSTOMER")
+                        .Select(r => r.Id).FirstOrDefaultAsync(),
+                    CreatedDate = DateTime.Now,
+                    CreatedBy = "admin",
+                    Code = GenerateCode()
+                };
                 await _unitOfWork.UserRoleRepository.AddAsync(userRole);
+                await _unitOfWork.SaveChangesAsync();
             }
         }
 
@@ -129,10 +161,11 @@ public class AuthService : IAuthService
             .Where(ur => ur.UserID == user.Id)
             .Include(ur => ur.Role)
             .ToListAsync();
-        
+
         var roleName = logins.FirstOrDefault()?.Role.RoleName;
 
-        var token = await GenerateToken(user);
+        // Tạo JWT cho người dùng
+        var token = await GenerateJwtToken(user, logins);
 
         return new ExternalAuthResponse
         {
@@ -144,4 +177,56 @@ public class AuthService : IAuthService
         };
     }
 
+    public async Task<SeedRolesResponse> SeedRolesAsync()
+    {
+        var roleRepository = _unitOfWork.GetRepositoryByEntity<Role>();
+
+        // Check if roles already exist
+        var existingRoles = await roleRepository.GetAll();
+        var roleNames = existingRoles.Select(r => r.RoleName).ToList();
+
+        if (roleNames.Contains("ADMIN") &&
+            roleNames.Contains("TECHNICALSTAFF") &&
+            roleNames.Contains("MANAGER") &&
+            roleNames.Contains("CUSTOMER"))
+        {
+            return new SeedRolesResponse
+            {
+                IsSucceed = true,
+                Token = "Roles seeding is already done"
+            };
+        }
+
+        // Create roles if they don't exist
+        var roles = new List<Role>
+        {
+            new Role { Id = Guid.NewGuid(), RoleName = "ADMIN" },
+            new Role { Id = Guid.NewGuid(), RoleName = "TECHNICALSTAFF" },
+            new Role { Id = Guid.NewGuid(), RoleName = "MANAGER" },
+            new Role { Id = Guid.NewGuid(), RoleName = "CUSTOMER" }
+        };
+
+        foreach (var role in roles)
+        {
+            if (!roleNames.Contains(role.RoleName))
+            {
+                await roleRepository.AddAsync(role);
+            }
+        }
+
+        await _unitOfWork.SaveChangesAsync();
+
+        return new SeedRolesResponse
+        {
+            IsSucceed = true,
+            Token = "Role seeding done successfully"
+        };
+    }
+
+    private static string GenerateCode()
+    {
+        Random random = new Random();
+        int number = random.Next(100, 1000);
+        return $"US{number}";
+    }
 }

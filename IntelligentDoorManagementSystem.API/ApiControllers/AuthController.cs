@@ -4,6 +4,7 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Auth;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers;
+
 [Route("api/auth")]
 [ApiController]
 public class AuthController : Controller
@@ -13,6 +14,13 @@ public class AuthController : Controller
     public AuthController(IAuthService authService)
     {
         _authService = authService;
+    }
+
+    [HttpPost("roles")]
+    public async Task<IActionResult> SeedRoles()
+    {
+        var seedRoles = await _authService.SeedRolesAsync();
+        return Ok(seedRoles);
     }
 
     [HttpPost("google")]

@@ -7,6 +7,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Su
 public class SubscriptionResponse
 {
     public Guid? Id { get; set; }
+    public string? Code { get; set; }
     public string SubscriptionName { get; set; }
     public SubscriptionType SubscriptionType { get; set; }
     public PackageType PackageType { get; set; }
@@ -18,6 +19,6 @@ public class SubscriptionResponse
     public int MinEmployees { get; set; }
     public int MaxEmployees { get; set; }
     public int DurationMonths { get; set; }
-    
+    public bool IsDeleted { get; set; }
     public CompanyTypeResponse CompanyType { get; set; }
 }

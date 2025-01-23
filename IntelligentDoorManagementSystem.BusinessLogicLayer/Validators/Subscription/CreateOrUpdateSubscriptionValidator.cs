@@ -20,7 +20,7 @@ namespace BusinessLogicLayer.Validators.Subscription
             RuleFor(x => x.TotalPrice).NotEmpty().WithMessage("Price is required");
             RuleFor(x => x.TotalPrice).GreaterThan(0).WithMessage("Price must be greater than 0");
 
-            RuleFor(x => x.SubscriptionType).NotEmpty().WithMessage("Subscription type is required");
+            RuleFor(x => x.SubscriptionType).NotNull().WithMessage("Subscription type is required");
             RuleFor(x => x.SubscriptionType).IsInEnum().WithMessage("Subscription type is invalid");
 
             RuleFor(x => x.MaxEmployees).NotEmpty().WithMessage("Max employees is required");
@@ -39,7 +39,7 @@ namespace BusinessLogicLayer.Validators.Subscription
             RuleFor(x => x.Level).NotEmpty().WithMessage("Level is required");
             RuleFor(x => x.Level).GreaterThan(0).WithMessage("Level must be greater than 0");
 
-            RuleFor(x => x.CompanyTypeID).NotEmpty().WithMessage("Company Type is required");
+            RuleFor(x => x.CompanyTypeID).NotNull().WithMessage("Company Type is required");
         }
     }
 }

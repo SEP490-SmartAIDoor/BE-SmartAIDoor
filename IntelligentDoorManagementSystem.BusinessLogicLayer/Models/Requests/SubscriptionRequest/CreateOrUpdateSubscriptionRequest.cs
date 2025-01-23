@@ -3,9 +3,9 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace BusinessLogicLayer.Models.Requests.SubscriptionRequest
 {
-    public class CreateOrUpdateSubscriptionRequest
+    public class CreateOrUpdateSubscriptionRequest : BaseRequest
     {
-        public Guid? CompanyTypeID { get; set; }
+        public Guid CompanyTypeID { get; set; }
 
         public string SubscriptionName { get; set; }
 

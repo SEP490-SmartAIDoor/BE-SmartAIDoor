@@ -1,4 +1,7 @@
-﻿using BusinessLogicLayer.Validators.Subscription;
+﻿using BusinessLogicLayer.ServiceContracts;
+using BusinessLogicLayer.Services;
+using BusinessLogicLayer.Validators.CompanyType;
+using BusinessLogicLayer.Validators.Subscription;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,9 +18,11 @@ public static class DependencyInjection
     {
         // Register services
         services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddScoped<ICompanyTypeService, CompanyTypeService>();
 
         // Validators
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();
+        services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyTypeValidator>();
 
 
         // Mappers

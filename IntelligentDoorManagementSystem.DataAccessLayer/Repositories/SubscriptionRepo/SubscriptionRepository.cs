@@ -2,9 +2,10 @@
 using Microsoft.EntityFrameworkCore;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Repositories;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 
-namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Repositories;
+namespace DataAccessLayer.Repositories.SubscriptionRepo;
 
 public class SubscriptionRepository : BaseRepository<Subscription>, ISubscriptionRepository
 {

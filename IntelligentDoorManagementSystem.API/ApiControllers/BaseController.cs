@@ -94,6 +94,7 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
     #region POST Methods
 
     [HttpPost]
+
     public virtual async Task<ActionResult<BaseResponse<TResponse>>> Create([FromBody] T entity)
     {
         try

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest;
@@ -56,6 +57,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("token")]
+    [Authorize]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest refresh)
     {
         try

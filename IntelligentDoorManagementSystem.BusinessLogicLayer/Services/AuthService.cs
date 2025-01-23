@@ -87,6 +87,7 @@ public class AuthService : IAuthService
                 await roleRepository.AddAsync(role);
             }
         }
+
         await _unitOfWork.SaveChangesAsync();
 
         return new SeedRolesResponse
@@ -111,7 +112,7 @@ public class AuthService : IAuthService
                     .Select(temp => temp.ErrorMessage));
             throw new ArgumentException(errors);
         }
-        
+
         // Kiểm tra xem người dùng đã tồn tại chưa
         var existingUser = await _unitOfWork.GetRepository<IUserRepository>().GetUserByEmailAsync(model.Email);
         if (existingUser != null)
@@ -186,7 +187,17 @@ public class AuthService : IAuthService
         var userRolesRepository = _unitOfWork.GetRepositoryByEntity<UserRole>();
 
         var user = await userRepository.GetQueryable().SingleOrDefaultAsync(u => u.Email == loginRequest.Email);
-        if (user == null || !BCrypt.Net.BCrypt.Verify(loginRequest.Password, user.PasswordHash))
+        
+        if (user == null)
+        {
+            return new LoginResponse
+            {
+                IsSucceed = false,
+                Message = "Account does not exist. Please register an account!"
+            };
+        }
+        
+        if (!BCrypt.Net.BCrypt.Verify(loginRequest.Password, user.PasswordHash))
         {
             return new LoginResponse
             {
@@ -212,19 +223,12 @@ public class AuthService : IAuthService
         // Generate JWT token
         var tokenResponse = await GenerateJwtToken(user, userRoles);
         var refreshToken = GenerateRefreshToken();
+        
         var roleName = userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER";
 
         // Store refresh token to Redis Cache
         var expiryDate = DateTime.UtcNow.AddDays(30);
         await SaveRefreshTokenToRedis(user.Id.ToString(), refreshToken, expiryDate);
-
-        // Save the refresh token
-        await _unitOfWork.GetRepositoryByEntity<RefreshToken>().AddAsync(new RefreshToken
-        {
-            Token = refreshToken,
-            UserId = user.Id.ToString(),
-            ExpiryDate = DateTime.UtcNow.AddDays(30)
-        });
 
         await _unitOfWork.SaveChangesAsync();
 
@@ -263,10 +267,10 @@ public class AuthService : IAuthService
             var userRoleRepository = _unitOfWork.GetRepositoryByEntity<UserRole>();
             var roleRepository = _unitOfWork.GetRepositoryByEntity<Role>();
 
-            var role = await roleRepository.GetQueryable()
+            var newRole = await roleRepository.GetQueryable()
                 .SingleOrDefaultAsync(r => r.RoleName == updateRoleRequest.RoleName);
 
-            if (role == null)
+            if (newRole == null)
             {
                 return new UpdateRoleResponse()
                 {
@@ -275,13 +279,38 @@ public class AuthService : IAuthService
                 };
             }
 
-            // Get existing user roles
-            var existingUserRoles = await userRoleRepository.GetQueryable()
-                .Where(ur => ur.UserID == updateRoleRequest.UserID).ToListAsync();
+            var currentUserRole = await userRoleRepository.GetQueryable()
+                .Include(ur => ur.Role)
+                .Where(ur => ur.UserID == updateRoleRequest.UserID && !ur.IsDeleted)
+                .FirstOrDefaultAsync();
 
-            foreach (var userRole in existingUserRoles)
+            if (currentUserRole != null)
             {
-                await userRoleRepository.DeleteAsync(userRole.Id);
+                if (currentUserRole.Role.RoleName == "ADMIN")
+                {
+                    if (newRole.RoleName != "ADMIN")
+                    {
+                        return new UpdateRoleResponse()
+                        {
+                            IsSucceed = false,
+                            Message = "Cannot downgrade ADMIN role"
+                        };
+                    }
+                }
+                else if (currentUserRole.Role.RoleName == "MANAGER" ||
+                         currentUserRole.Role.RoleName == "TECHNICALSTAFF")
+                {
+                    if (newRole.RoleName == "ADMIN")
+                    {
+                        return new UpdateRoleResponse()
+                        {
+                            IsSucceed = false,
+                            Message = "Cannot upgrade MANAGER or TECHNICALSTAFF to ADMIN"
+                        };
+                    }
+                }
+
+                await userRoleRepository.DeleteAsync(currentUserRole.Id);
             }
 
             // Add new role
@@ -289,7 +318,7 @@ public class AuthService : IAuthService
             {
                 Id = updateRoleRequest.UserID,
                 UserID = updateRoleRequest.UserID,
-                RoleID = role.Id
+                RoleID = newRole.Id
             };
 
             await userRoleRepository.AddAsync(newUserRole);
@@ -466,7 +495,7 @@ public class AuthService : IAuthService
         };
 
         var tokenHandler = new JwtSecurityTokenHandler();
-        
+
         SecurityToken securityToken;
         var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out securityToken);
         var jwtToken = securityToken as JwtSecurityToken;

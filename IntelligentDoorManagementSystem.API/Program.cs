@@ -40,6 +40,24 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     )
 );
 
+#region Config Cors
+
+builder.Services.AddCors(p =>
+    p.AddPolicy(
+        "corspolicy",
+        build =>
+        {
+            build
+                .WithOrigins("http://localhost:4200")
+                .AllowAnyMethod()
+                .AllowAnyHeader()
+                .AllowCredentials();
+        }
+    )
+);
+
+#endregion
+
 // Redis
 var redisServerConfig = builder.Configuration["RedisServer"];
 
@@ -124,7 +142,7 @@ app.UseExceptionHandlingMiddleware();
 app.UseRouting();
 
 // Cors
-app.UseCors();
+app.UseCors("corspolicy");
 
 // Configure the HTTP request pipeline.
 app.UseSwagger();

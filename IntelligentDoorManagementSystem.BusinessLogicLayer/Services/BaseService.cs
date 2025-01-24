@@ -146,6 +146,12 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
         try
         {
             var request = _mapper.Map<TEntity>(entity);
+
+            // Set the code and creation date
+            request.Code = GenerateCode(typeof(TEntity).Name.ToUpper());
+            request.CreatedDate = GetLocalTime();
+            request.IsDeleted = false;
+
             await _repository.AddAsync(request);
             var result = await _unitOfWork.SaveChangesAsync();
             if (!result)
@@ -166,6 +172,15 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
         try
         {
             var requests = _mapper.Map<List<TEntity>>(entities);
+
+            // Set the code and creation date for each entity
+            foreach (var request in requests)
+            {
+                request.Code = GenerateCode(typeof(TEntity).Name.ToUpper());
+                request.CreatedDate = GetLocalTime();
+                request.IsDeleted = false;
+            }
+
             await _repository.AddRangeAsync(requests);
             var result = await _unitOfWork.SaveChangesAsync();
             if (!result)
@@ -194,6 +209,10 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
                 return BaseResponse<TResponse>.ErrorResult($"{typeof(TEntity).Name} not found");
 
             _mapper.Map(entity, existingEntity);
+
+            // Update the LastUpdatedDate
+            existingEntity.LastUpdatedDate = GetLocalTime();
+
             await _repository.UpdateAsync(existingEntity);
 
             var result = await _unitOfWork.SaveChangesAsync();
@@ -251,5 +270,41 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
         }
     }
 
+    #endregion
+
+    #region Support Method
+    protected virtual string GenerateCode(string prefix, int length = 6)
+    {
+        try
+        {
+            // Get current date components
+            var now = DateTime.Now;
+            var year = now.Year.ToString().Substring(2); // Get last 2 digits of year
+            var month = now.Month.ToString().PadLeft(2, '0');
+            var day = now.Day.ToString().PadLeft(2, '0');
+
+            // Get current count of entities for today
+            var today = now.Date;
+            var tomorrow = today.AddDays(1);
+            var currentCount = _repository.GetQueryable()
+                .Count(e => e.CreatedDate >= today && e.CreatedDate < tomorrow);
+
+            // Generate sequence number
+            var sequence = (currentCount + 1).ToString().PadLeft(length, '0');
+
+            // Format: PREFIX-YYMMDD-SEQUENCE
+            return $"{prefix}-{year}{month}{day}-{sequence}";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error generating code for {EntityType}", typeof(TEntity).Name);
+            return null;
+        }
+    }
+
+    protected virtual DateTime GetLocalTime()
+    {
+        return DateTime.Now;
+    }
     #endregion
 }

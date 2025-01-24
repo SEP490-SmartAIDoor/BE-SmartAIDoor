@@ -1,4 +1,8 @@
-﻿using FluentValidation;
+using FluentValidation;
+﻿using BusinessLogicLayer.ServiceContracts;
+using BusinessLogicLayer.Services;
+using BusinessLogicLayer.Validators.CompanyType;
+using BusinessLogicLayer.Validators.Subscription;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
@@ -16,10 +20,14 @@ public static class DependencyInjection
         // Register services
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IEmailService, EmailService>();
-        
-        // FluentValidation
+        services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddScoped<ICompanyTypeService, CompanyTypeService>();
+
+        // Validators
+        services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();
+        services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyTypeValidator>();
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
-        
+
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
 

@@ -1,0 +1,48 @@
+﻿using System.Net.Mail;
+using Microsoft.Extensions.Configuration;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
+
+namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
+
+public class EmailService : IEmailService
+{
+    private readonly IConfiguration _configuration;
+
+    public EmailService(IConfiguration configuration)
+    {
+        _configuration = configuration;
+    }
+
+    public async Task SendEmailAsync(string to, string subject, string otp, int expiryMinutes)
+    {
+        var htmlTemplatePath = Path.Combine(Directory.GetCurrentDirectory(), "Templates", "OtpEmailTemplate.html");
+        var emailBody = await File.ReadAllTextAsync(htmlTemplatePath);
+
+        // Replace placeholders in the email template
+        emailBody = emailBody.Replace("{{OTP}}", otp)
+            .Replace("{{ExpiryMinutes}}", expiryMinutes.ToString());
+
+        var smtpClient = new SmtpClient
+        {
+            Host = _configuration["SMTP:Host"],
+            Port = int.Parse(_configuration["SMTP:Port"]),
+            Credentials = new System.Net.NetworkCredential(
+                _configuration["SMTP:Username"],
+                _configuration["SMTP:Password"]
+            ),
+            EnableSsl = true
+        };
+
+        var mailMessage = new MailMessage
+        {
+            From = new MailAddress(_configuration["SMTP:Username"]),
+            Subject = subject,
+            Body = emailBody,
+            IsBodyHtml = true
+        };
+
+        mailMessage.To.Add(to);
+
+        await smtpClient.SendMailAsync(mailMessage);
+    }
+}

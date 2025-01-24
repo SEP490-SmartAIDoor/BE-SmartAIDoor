@@ -15,7 +15,7 @@ public class ApplicationDbContext : DbContext
     {
         _connectionString = configuration.GetConnectionString("local");
     }
-    
+
     public async Task<int> AsynSaveChangesAsync(CancellationToken cancellationToken)
     {
         return await base.SaveChangesAsync();
@@ -129,7 +129,7 @@ public class ApplicationDbContext : DbContext
             .HasOne(c => c.CompanyType)
             .WithMany(ct => ct.Companies)
             .HasForeignKey(c => c.CompanyTypeID);
-        
+
         modelBuilder.Entity<Location>()
             .HasOne(l => l.Company)
             .WithOne(c => c.Location)

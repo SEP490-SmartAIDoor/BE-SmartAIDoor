@@ -8,4 +8,5 @@ public class ExternalAuthResponse
     public string? UserId { get; set; }
     public string? Email { get; set; }
     public string? ErrorMessage { get; set; }
+    public Boolean? RequiresPasswordSetup { get; set; }
 }

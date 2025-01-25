@@ -42,4 +42,22 @@ public class AuthController : Controller
 
         return Ok(result);
     }
+
+    [HttpPost]
+    [Route("set-password")]
+    public async Task<IActionResult> SetPassword([FromBody] SetPasswordRequest request)
+    {
+        try
+        {
+            await _authService.SetPasswordAsync(request);
+            return Ok(new 
+            {
+                message = "Password updated successfully."
+            });
+        }
+        catch (Exception e)
+        {
+            return BadRequest(new { message = e.Message });
+        }
+    }
 }

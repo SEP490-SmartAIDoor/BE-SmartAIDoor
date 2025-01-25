@@ -18,14 +18,12 @@ public class AuthService : IAuthService
     private readonly IConfigurationSection _googleSettings;
     private readonly IConfiguration _configuration;
     private readonly IUnitOfWork _unitOfWork;
-    private readonly IConfigurationSection _jwtSettings;
 
     public AuthService(IConfiguration configuration, IUnitOfWork unitOfWork)
     {
         _configuration = configuration;
         _googleSettings = _configuration.GetSection("GoogleAuthSettings:Google");
         _unitOfWork = unitOfWork;
-        _jwtSettings = _configuration.GetSection("JWT");
     }
 
     public async Task<GoogleJsonWebSignature.Payload> VerifyGoogleToken(ExternalAuthRequest externalAuth)
@@ -69,48 +67,12 @@ public class AuthService : IAuthService
 
         return new JwtSecurityTokenHandler().WriteToken(tokenDescriptor);
     }
-
-
-    private async Task<List<Claim>> GetClaims(ApplicationUser user)
-    {
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.Name, user.Email)
-        };
-        var roles = _unitOfWork.UserRoleRepository.GetQueryable()
-            .Where(ur => ur.UserID == user.Id)
-            .ToList();
-        foreach (var role in roles)
-        {
-            claims.Add(new Claim(ClaimTypes.Role, role.Role.RoleName));
-        }
-
-        return claims;
-    }
-
-    private JwtSecurityToken GenerateTokenOptions(SigningCredentials signingCredentials, List<Claim> claims)
-    {
-        var tokenOptions = new JwtSecurityToken(
-            _jwtSettings["ValidIssuer"],
-            _jwtSettings["ValidAudience"],
-            claims,
-            expires: DateTime.Now.AddMinutes(Convert.ToDouble(_jwtSettings["expiryInMinutes"])),
-            signingCredentials: signingCredentials);
-
-        return tokenOptions;
-    }
-
-    private SigningCredentials GetSigningCredentials()
-    {
-        var key = Encoding.UTF8.GetBytes(_jwtSettings.GetSection("Secret").Value);
-        var secret = new SymmetricSecurityKey(key);
-
-        return new SigningCredentials(secret, SecurityAlgorithms.HmacSha256);
-    }
-
+    
     public async Task<ExternalAuthResponse> HandleExternalLogin(ExternalAuthRequest externalAuth)
     {
-        var payLoad = await VerifyGoogleToken(externalAuth);
+        try
+        {
+            var payLoad = await VerifyGoogleToken(externalAuth);
         if (payLoad == null)
             return new ExternalAuthResponse { IsSucceed = false, ErrorMessage = "Invalid External Authentication" };
 
@@ -128,8 +90,8 @@ public class AuthService : IAuthService
                 IsActive = true,
                 CreatedDate = DateTime.Now,
                 Code = GenerateCode(),
-                PasswordHash = "123@123",
-                CreatedBy = "admin"
+                PasswordHash = "",
+                CreatedBy = payLoad.Name
             };
 
             await _unitOfWork.UserRepository.AddAsync(user);
@@ -148,12 +110,20 @@ public class AuthService : IAuthService
                     RoleID = await _unitOfWork.RoleRepository.GetQueryable().Where(r => r.RoleName == "CUSTOMER")
                         .Select(r => r.Id).FirstOrDefaultAsync(),
                     CreatedDate = DateTime.Now,
-                    CreatedBy = "admin",
+                    CreatedBy = payLoad.Name,
                     Code = GenerateCode()
                 };
                 await _unitOfWork.UserRoleRepository.AddAsync(userRole);
                 await _unitOfWork.SaveChangesAsync();
             }
+            return new ExternalAuthResponse
+            {
+                IsSucceed = true,
+                Role = "CUSTOMER",
+                UserId = user.Id.ToString(),
+                Email = user.Email,
+                RequiresPasswordSetup = true
+            };
         }
 
         // Kiểm tra xem người dùng đã đăng nhập với provider này chưa
@@ -173,8 +143,22 @@ public class AuthService : IAuthService
             IsSucceed = true,
             Role = roleName,
             UserId = user.Id.ToString(),
-            Email = user.Email
+            Email = user.Email,
+            RequiresPasswordSetup = false
         };
+        }
+        catch (Exception ex)
+        {
+            return new ExternalAuthResponse
+            {
+                IsSucceed = false,
+                ErrorMessage = ex.Message,
+                Token = null,
+                Email = null,
+                Role = null,
+                RequiresPasswordSetup = false
+            };
+        }
     }
 
     public async Task<SeedRolesResponse> SeedRolesAsync()
@@ -221,6 +205,18 @@ public class AuthService : IAuthService
             IsSucceed = true,
             Token = "Role seeding done successfully"
         };
+    }
+
+    public async Task SetPasswordAsync(SetPasswordRequest request)
+    {
+        var user = await _unitOfWork.UserRepository.GetQueryable()
+            .FirstOrDefaultAsync(u => u.Email == request.Email);
+        if (user == null)
+        {
+            throw new Exception("User not found.");
+        }
+        user.PasswordHash = request.NewPassword; 
+        await _unitOfWork.SaveChangesAsync(); 
     }
 
     private static string GenerateCode()

@@ -1,4 +1,5 @@
-﻿using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
+using Microsoft.EntityFrameworkCore;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 
@@ -11,5 +12,10 @@ public class RoleRepository : BaseRepository<Role>, IRoleRepository
     public RoleRepository(ApplicationDbContext context) : base(context)
     {
         _context = context;
+    }
+
+    public async Task<Role> GetRoleByNameAsync(string roleName)
+    {
+        return await _context.Roles.FirstOrDefaultAsync(r => r.RoleName == roleName);
     }
 }

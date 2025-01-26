@@ -4,5 +4,5 @@ namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.In
 
 public interface IRoleRepository : IBaseRepository<Role>
 {
-    
+    Task<Role> GetRoleByNameAsync(string roleName);
 }

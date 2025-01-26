@@ -1,4 +1,4 @@
-﻿namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Auth;
+namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.AuthenticationResponse;
 
 public record SeedRolesResponse(
     bool IsSucceed,

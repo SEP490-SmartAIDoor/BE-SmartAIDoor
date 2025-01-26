@@ -1,13 +1,21 @@
-﻿using Google.Apis.Auth;
+using Google.Apis.Auth;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Auth;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.AuthenticationResponse;
 
-namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
-
-public interface IAuthService
+namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces
 {
-    Task<GoogleJsonWebSignature.Payload> VerifyGoogleToken(ExternalAuthRequest externalAuth);
-    Task<ExternalAuthResponse> HandleExternalLogin(ExternalAuthRequest externalAuth);
-    Task<SeedRolesResponse> SeedRolesAsync();
-    Task SetPasswordAsync(SetPasswordRequest request);
+    public interface IAuthService
+    {
+        Task<GoogleJsonWebSignature.Payload> VerifyGoogleToken(ExternalAuthRequest externalAuth);
+        Task<ExternalAuthResponse> HandleExternalLogin(ExternalAuthRequest externalAuth);
+        Task<SeedRolesResponse> SeedRolesAsync();
+        Task SetPasswordAsync(SetPasswordRequest request);
+        Task<RegisterResponse> RegisterAsync(RegisterRequest model);
+        Task<LoginResponse> LoginAsync(LoginRequest model);
+        Task<UpdateRoleResponse> UpdateUserRole(UpdateRoleRequest request);
+        Task<LoginResponse> RefreshTokenAsync(RefreshTokenRequest refresh);
+        Task<bool> VerifyOtpAsync(string email, string otp);
+    }
 }

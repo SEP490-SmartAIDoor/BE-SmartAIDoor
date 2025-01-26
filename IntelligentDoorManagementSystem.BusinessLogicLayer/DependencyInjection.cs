@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyTypeValidator>();
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
+        services.AddValidatorsFromAssemblyContaining<SetPasswordRequestValidator>();
 
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

@@ -31,6 +31,7 @@ public class AuthService : IAuthService
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly IValidator<UpdateRoleRequest> _updateRoleValidator;
     private readonly IValidator<RegisterRequest> _registerValidator;
+    private readonly IValidator<SetPasswordRequest> _setPasswordValidator;
     private readonly IConnectionMultiplexer _redis;
     private readonly IEmailService _emailService;
     private readonly IConfigurationSection _googleSettings;
@@ -41,6 +42,7 @@ public class AuthService : IAuthService
         IConfiguration configuration,
         IValidator<LoginRequest> loginValidator,
         IValidator<UpdateRoleRequest> updateRoleValidator,
+        IValidator<SetPasswordRequest> setPasswordValidator,
         IConnectionMultiplexer redis,
         IEmailService emailService,
         IValidator<RegisterRequest> registerValidator)
@@ -54,6 +56,7 @@ public class AuthService : IAuthService
         _redis = redis;
         _emailService = emailService;
         _registerValidator = registerValidator;
+        _setPasswordValidator = setPasswordValidator;
         _googleSettings = _configuration.GetSection("GoogleAuthSettings:Google");
     }
 
@@ -677,14 +680,21 @@ public class AuthService : IAuthService
 
     public async Task SetPasswordAsync(SetPasswordRequest request)
     {
+        ValidationResult validationResult = await _setPasswordValidator.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+            throw new Exception($"Validation failed: {errorMessages}");
+        }
+
         var user = await _unitOfWork.UserRepository.GetQueryable()
             .FirstOrDefaultAsync(u => u.Email == request.Email);
         if (user == null)
         {
             throw new Exception("User not found.");
         }
-
-        user.PasswordHash = request.NewPassword;
+        
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
         await _unitOfWork.SaveChangesAsync();
     }
 

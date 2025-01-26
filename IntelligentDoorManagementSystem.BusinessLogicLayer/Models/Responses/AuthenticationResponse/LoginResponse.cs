@@ -1,13 +1,17 @@
 ﻿namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.AuthenticationResponse;
 
-public class LoginResponse
+public record LoginResponse(
+    bool IsSucceed,
+    string? Token,
+    DateTime Expiration,
+    string RefreshToken,
+    string Message,
+    string? Role,
+    Guid? UserId,
+    string Email)
 {
-    public bool IsSucceed { get; set; }
-    public string? Token { get; set; }
-    public DateTime Expiration { get; set; }
-    public string RefreshToken { get; set; }
-    public string Message { get; set; }
-    public string? Role { get; set; }
-    public Guid? UserId { get; set; }
-    public string Email { get; set; }
+    public LoginResponse() : this(default, default, default, default, default,
+        default, default, default)
+    {
+    }
 }

@@ -6,17 +6,17 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerBase
+public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
     where TEntity : BaseEntity
-    where TRequest : class
     where TResponse : class
+    where T : class
 {
-    protected readonly IBaseService<TEntity, TRequest, TResponse> _service;
-    protected readonly ILogger<BaseController<TEntity, TRequest, TResponse>> _logger;
+    protected readonly IBaseService<TEntity, TResponse, T> _service;
+    protected readonly ILogger<BaseController<TEntity, TResponse, T>> _logger;
 
     protected BaseController(
-        IBaseService<TEntity, TRequest, TResponse> service,
-        ILogger<BaseController<TEntity, TRequest, TResponse>> logger)
+        IBaseService<TEntity, TResponse, T> service,
+        ILogger<BaseController<TEntity, TResponse, T>> logger)
     {
         _service = service;
         _logger = logger;
@@ -94,7 +94,7 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
     #region POST Methods
 
     [HttpPost]
-    public virtual async Task<ActionResult<BaseResponse<TResponse>>> Create([FromBody] TRequest request)
+    public virtual async Task<ActionResult<BaseResponse<TResponse>>> Create([FromBody] T entity)
     {
         try
         {
@@ -108,12 +108,11 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
                         .ToList()
                 ));
             }
-
-            var response = await _service.CreateAsync(request);
+            var response = await _service.CreateAsync(entity);
             if (!response.Success)
                 return BadRequest(response);
 
-            return CreatedAtAction(nameof(GetById), new { id = response.Data.GetType().GetProperty("Id").GetValue(response.Data, null) }, response);
+            return CreatedAtAction(nameof(GetById), response);
         }
         catch (Exception ex)
         {
@@ -123,7 +122,7 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
     }
 
     [HttpPost("bulk")]
-    public virtual async Task<ActionResult<BaseResponse<List<TResponse>>>> CreateRange([FromBody] List<TRequest> requests)
+    public virtual async Task<ActionResult<BaseResponse<List<TResponse>>>> CreateRange([FromBody] List<T> entities)
     {
         try
         {
@@ -138,7 +137,7 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
                 ));
             }
 
-            var response = await _service.CreateRangeAsync(requests);
+            var response = await _service.CreateRangeAsync(entities);
             if (!response.Success)
                 return BadRequest(response);
 
@@ -156,7 +155,7 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
     #region PUT Methods
 
     [HttpPut("{id}")]
-    public virtual async Task<ActionResult<BaseResponse<TResponse>>> Update(Guid id, [FromBody] TRequest request)
+    public virtual async Task<ActionResult<BaseResponse<TResponse>>> Update(Guid id, [FromBody] T entity)
     {
         try
         {
@@ -171,7 +170,7 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
                 ));
             }
 
-            var response = await _service.UpdateAsync(id, request);
+            var response = await _service.UpdateAsync(id, entity);
             if (!response.Success)
                 return NotFound(response);
 

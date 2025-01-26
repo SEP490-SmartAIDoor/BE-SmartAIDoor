@@ -10,6 +10,10 @@ using IntelligentDoorManagementSystem.API.Middlewares;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
 using StackExchange.Redis;
+using IntelligentDoorManagementSystem.API.OperationFilters;
+using System.Text.Json.Serialization;
+using IntelligentDoorManagementSystem.API.TransformOutbound;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,64 +21,16 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDataAccessLayer(builder.Configuration);
 builder.Services.AddBusinessLogicLayer(builder.Configuration);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+    {
+        options.Conventions.Add(new RouteTokenTransformerConvention(
+            new SlugifyParameterTransformer()));
+    })
+    .AddJsonOptions(options => { options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()); });
 
 // Add services to the container.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-
-//FluentValidations
-builder.Services.AddFluentValidationAutoValidation();
-
-// Configure Database
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseMySql(
-        builder.Configuration.GetConnectionString("local"),
-        new MySqlServerVersion(new Version(8, 0, 21)),
-        mySqlOptions => mySqlOptions
-            .EnableRetryOnFailure(
-                maxRetryCount: 10,
-                maxRetryDelay: TimeSpan.FromSeconds(30),
-                errorNumbersToAdd: null)
-    )
-);
-//Cors
-#region Config Cors
-builder.Services.AddCors(p =>
-    p.AddPolicy(
-        "corspolicy",
-        build =>
-        {
-            build
-                .WithOrigins("http://localhost:4200")
-                .AllowAnyMethod()
-                .AllowAnyHeader()
-                .AllowCredentials();
-        }
-    )
-);
-#endregion
-// Redis
-var redisServerConfig = builder.Configuration["RedisServer"];
-
-builder.Services.AddSingleton<IConnectionMultiplexer>(provider =>
-{
-    var options = ConfigurationOptions.Parse(redisServerConfig);
-    options.AbortOnConnectFail = false;
-    options.ConnectTimeout = 10000;
-    options.SyncTimeout = 10000;
-    return ConnectionMultiplexer.Connect(options);
-});
-try
-{
-    var redis = ConnectionMultiplexer.Connect(redisServerConfig);
-    Console.WriteLine("Redis connected successfully.");
-}
-catch (Exception ex)
-{
-    Console.WriteLine($"Error connecting to Redis: {ex.Message}");
-}
 
 // Configure JWT authentication
 var jwtSettings = builder.Configuration.GetSection("JWT");
@@ -130,7 +86,65 @@ builder.Services.AddSwaggerGen(options =>
         Type = "string",
         Example = new OpenApiString("00:00:00")
     });
+    options.SwaggerDoc("v1", new OpenApiInfo { Title = "Smart AI Door API", Version = "v1" });
+    options.OperationFilter<GenericResponseTypeOperationFilter>();
 });
+
+
+//FluentValidations
+builder.Services.AddFluentValidationAutoValidation();
+
+// Configure Database
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseMySql(
+        builder.Configuration.GetConnectionString("local"),
+        new MySqlServerVersion(new Version(8, 0, 21)),
+        mySqlOptions => mySqlOptions
+            .EnableRetryOnFailure(
+                maxRetryCount: 10,
+                maxRetryDelay: TimeSpan.FromSeconds(30),
+                errorNumbersToAdd: null)
+    )
+);
+
+#region Config Cors
+
+builder.Services.AddCors(p =>
+    p.AddPolicy(
+        "corspolicy",
+        build =>
+        {
+            build
+                .WithOrigins("http://localhost:4200")
+                .AllowAnyMethod()
+                .AllowAnyHeader()
+                .AllowCredentials();
+        }
+    )
+);
+
+#endregion
+
+// Redis
+var redisServerConfig = builder.Configuration["RedisServer"];
+
+builder.Services.AddSingleton<IConnectionMultiplexer>(provider =>
+{
+    var options = ConfigurationOptions.Parse(redisServerConfig);
+    options.AbortOnConnectFail = false;
+    options.ConnectTimeout = 10000;
+    options.SyncTimeout = 10000;
+    return ConnectionMultiplexer.Connect(options);
+});
+try
+{
+    var redis = ConnectionMultiplexer.Connect(redisServerConfig);
+    Console.WriteLine("Redis connected successfully.");
+}
+catch (Exception ex)
+{
+    Console.WriteLine($"Error connecting to Redis: {ex.Message}");
+}
 
 var app = builder.Build();
 

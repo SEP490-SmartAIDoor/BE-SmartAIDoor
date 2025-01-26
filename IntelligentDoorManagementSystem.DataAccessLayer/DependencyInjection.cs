@@ -1,4 +1,7 @@
-﻿using DataAccessLayer.Repositories;
+using DataAccessLayer.Repositories;
+using DataAccessLayer.Repositories.CompanyTypeRepo;
+using DataAccessLayer.Repositories.SubscriptionRepo;
+using DataAccessLayer.RepositoryContracts.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Repositories;
@@ -14,12 +17,16 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // TO DO: Add Data Access Layer services into IoC container
+
+        // AddScoped
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IUserRoleRepository, UserRoleRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
-        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+        services.AddScoped<ICompanyTypeRepository, CompanyTypeRepository>();
+
         return services;
     }
 }

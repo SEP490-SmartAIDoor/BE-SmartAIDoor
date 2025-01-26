@@ -2,7 +2,6 @@
 using Microsoft.Extensions.Configuration;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 
-
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 
 public class EmailService : IEmailService
@@ -46,5 +45,4 @@ public class EmailService : IEmailService
 
         await smtpClient.SendMailAsync(mailMessage);
     }
-
 }

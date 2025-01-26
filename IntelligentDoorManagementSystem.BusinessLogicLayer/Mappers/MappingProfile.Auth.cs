@@ -4,9 +4,9 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Mappers;
 
-public class RegisterRequestToApplicationUserMappingProfile : Profile
+public class MappingProfile_Auth : Profile
 {
-    public RegisterRequestToApplicationUserMappingProfile()
+    public MappingProfile_Auth()
     {
         CreateMap<RegisterRequest, ApplicationUser>()
             .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.Email))

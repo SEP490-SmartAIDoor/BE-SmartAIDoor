@@ -1,12 +1,13 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest;
+using Microsoft.AspNetCore.Authorization;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
-[Route("api/auth")]
+[Route("api/[controller]")]
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
@@ -55,6 +56,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("token")]
+    [Authorize]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest refresh)
     {
         try

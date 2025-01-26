@@ -7,5 +7,11 @@ namespace DataAccessLayer.Repositories;
 
 public class UserRoleRepository : BaseRepository<UserRole>, IUserRoleRepository
 {
-    public UserRoleRepository(ApplicationDbContext context) : base(context) { }
+
+    private readonly ApplicationDbContext _context;
+
+    public UserRoleRepository(ApplicationDbContext context) : base(context)
+    {
+        _context = context;
+    }
 }

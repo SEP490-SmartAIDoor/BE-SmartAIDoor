@@ -1,11 +1,10 @@
-﻿using System.ComponentModel.DataAnnotations;
-
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest;
 
-public class LoginRequest
+public record LoginRequest(
+    string Email,
+    string Password)
 {
-    [Required]
-    [EmailAddress]
-    public string Email { get; set; }
-    public string Password { get; set; }
+    public LoginRequest() : this(default, default)
+    {
+    }
 }

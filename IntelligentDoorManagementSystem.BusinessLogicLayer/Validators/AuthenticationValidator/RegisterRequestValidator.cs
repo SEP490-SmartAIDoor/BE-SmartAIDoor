@@ -1,9 +1,7 @@
 ﻿using FluentValidation;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest;
 
-namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators;
-
-using FluentValidation;
+namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.AuthenticationValidator;
 
 public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
 {
@@ -12,7 +10,6 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
         var specialCharacters = "!@#$%^&*(),.?\":{}|<>";
         return password.Any(c => specialCharacters.Contains(c));
     }
-
     public RegisterRequestValidator()
     {
         RuleFor(x => x.Password)
@@ -26,5 +23,6 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
             .NotEmpty().WithMessage("Date of Birth is required.")
             .LessThan(DateTime.Now).WithMessage("Date of Birth must be in the past.")
             .GreaterThan(DateTime.Now.AddYears(-120)).WithMessage("Date of Birth is not valid.");
+
     }
 }

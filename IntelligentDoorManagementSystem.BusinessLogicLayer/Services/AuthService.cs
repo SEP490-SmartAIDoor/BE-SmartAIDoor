@@ -582,7 +582,7 @@ public class AuthService : IAuthService
                 return new ExternalAuthResponse { IsSucceed = false, ErrorMessage = "Invalid External Authentication" };
 
             // Kiểm tra người dùng đã tồn tại chưa
-            var user = await _unitOfWork.UserRepository.GetQueryable()
+            var user = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>().GetQueryable()
                 .FirstOrDefaultAsync(u => u.Email == payLoad.Email);
 
             if (user == null)
@@ -596,21 +596,21 @@ public class AuthService : IAuthService
                     IsActive = true,
                     CreatedDate = DateTime.Now,
                     Code = GenerateCode(),
-                    PasswordHash = "",
+                    PasswordHash = "", // Không có mật khẩu ban đầu
                     CreatedBy = payLoad.Name
                 };
 
-                await _unitOfWork.UserRepository.AddAsync(user);
+                await _unitOfWork.GetRepositoryByEntity<ApplicationUser>().AddAsync(user);
                 await _unitOfWork.SaveChangesAsync();
 
                 // Gán vai trò "CUSTOMER" cho người dùng mới nếu chưa có vai trò
-                var existingClaims = await _unitOfWork.UserRoleRepository.GetQueryable()
+                var existingClaims = await _unitOfWork.GetRepositoryByEntity<UserRole>().GetQueryable()
                     .Where(ur => ur.UserID == user.Id)
                     .ToListAsync();
 
                 if (!existingClaims.Any())
                 {
-                    var customerRoleId = await _unitOfWork.RoleRepository.GetQueryable()
+                    var customerRoleId = await _unitOfWork.GetRepositoryByEntity<Role>().GetQueryable()
                         .Where(r => r.RoleName == "CUSTOMER")
                         .Select(r => r.Id)
                         .FirstOrDefaultAsync();
@@ -623,11 +623,11 @@ public class AuthService : IAuthService
                         CreatedBy = payLoad.Name,
                         Code = GenerateCode()
                     };
-                    await _unitOfWork.UserRoleRepository.AddAsync(userRole);
+                    await _unitOfWork.GetRepositoryByEntity<UserRole>().AddAsync(userRole);
                     await _unitOfWork.SaveChangesAsync();
                 }
 
-                var login = await _unitOfWork.UserRoleRepository.GetQueryable()
+                var login = await _unitOfWork.GetRepositoryByEntity<UserRole>().GetQueryable()
                     .Where(ur => ur.UserID == user.Id)
                     .Include(ur => ur.Role)
                     .ToListAsync();
@@ -644,12 +644,27 @@ public class AuthService : IAuthService
             }
 
             // Kiểm tra xem người dùng đã đăng nhập với provider này chưa
-            var logins = await _unitOfWork.UserRoleRepository.GetQueryable()
+            var logins = await _unitOfWork.GetRepositoryByEntity<UserRole>().GetQueryable()
                 .Where(ur => ur.UserID == user.Id)
                 .Include(ur => ur.Role)
                 .ToListAsync();
 
             var roleName = logins.FirstOrDefault()?.Role.RoleName;
+
+            // Kiểm tra nếu người dùng đã có tài khoản nhưng chưa thiết lập mật khẩu
+            if (string.IsNullOrEmpty(user.PasswordHash))
+            {
+                var tokenForPasswordSetup = await GenerateJwtToken(user, logins);
+                return new ExternalAuthResponse
+                {
+                    Token = tokenForPasswordSetup.Token,
+                    IsSucceed = true,
+                    Role = roleName,
+                    UserId = user.Id.ToString(),
+                    Email = user.Email,
+                    RequiresPasswordSetup = true // Yêu cầu người dùng thiết lập mật khẩu
+                };
+            }
 
             // Tạo JWT cho người dùng
             var token = await GenerateJwtToken(user, logins);
@@ -678,6 +693,7 @@ public class AuthService : IAuthService
         }
     }
 
+
     public async Task SetPasswordAsync(SetPasswordRequest request)
     {
         ValidationResult validationResult = await _setPasswordValidator.ValidateAsync(request);
@@ -693,7 +709,7 @@ public class AuthService : IAuthService
         {
             throw new Exception("User not found.");
         }
-        
+
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
         await _unitOfWork.SaveChangesAsync();
     }

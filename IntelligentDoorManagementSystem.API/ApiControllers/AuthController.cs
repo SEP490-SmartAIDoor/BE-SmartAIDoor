@@ -26,7 +26,8 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             var seedRoles = await _authService.SeedRolesAsync();
             return Ok(seedRoles);
         }
-
+        
+        [HttpPost("google")]
         public async Task<IActionResult> LoginGoogle([FromBody] ExternalAuthRequest request)
         {
             var result = await _authService.HandleExternalLogin(request);

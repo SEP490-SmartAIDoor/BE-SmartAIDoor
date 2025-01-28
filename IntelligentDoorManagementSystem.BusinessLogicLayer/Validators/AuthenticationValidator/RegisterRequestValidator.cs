@@ -23,6 +23,5 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
             .NotEmpty().WithMessage("Date of Birth is required.")
             .LessThan(DateTime.Now).WithMessage("Date of Birth must be in the past.")
             .GreaterThan(DateTime.Now.AddYears(-120)).WithMessage("Date of Birth is not valid.");
-
     }
 }

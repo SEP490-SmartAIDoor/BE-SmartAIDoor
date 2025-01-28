@@ -4,5 +4,4 @@ namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.In
 
 public interface IUserRoleRepository : IBaseRepository<UserRole>
 {
-    // Bạn có thể thêm các phương thức tùy chỉnh nếu cần
 }

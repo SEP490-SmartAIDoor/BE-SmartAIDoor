@@ -10,7 +10,6 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
         var specialCharacters = "!@#$%^&*(),.?\":{}|<>";
         return password.Any(c => specialCharacters.Contains(c));
     }
-    
     public RegisterRequestValidator()
     {
         RuleFor(x => x.Password)
@@ -20,5 +19,9 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
             .Matches(@"[a-z]").WithMessage("Password must contain at least one lowercase letter.")
             .Matches(@"\d").WithMessage("Password must contain at least one number.")
             .Must(ContainsSpecialCharacter).WithMessage("Password must contain at least one special character.");
+        RuleFor(x => x.DateOfBirth)
+            .NotEmpty().WithMessage("Date of Birth is required.")
+            .LessThan(DateTime.Now).WithMessage("Date of Birth must be in the past.")
+            .GreaterThan(DateTime.Now.AddYears(-120)).WithMessage("Date of Birth is not valid.");
     }
 }

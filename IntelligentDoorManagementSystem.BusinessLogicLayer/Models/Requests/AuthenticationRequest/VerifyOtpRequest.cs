@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.VerifyOtpRequest;
+namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest;
 
 public class VerifyOtpRequest
 {

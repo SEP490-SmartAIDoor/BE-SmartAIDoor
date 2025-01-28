@@ -1,8 +1,7 @@
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest;
-using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.VerifyOtpRequest;
+using Microsoft.AspNetCore.Authorization;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers;

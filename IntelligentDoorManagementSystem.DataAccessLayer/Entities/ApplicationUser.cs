@@ -7,10 +7,9 @@ public class ApplicationUser : BaseEntity
     public string PasswordHash  { get; set; }
     public DateTime? DateOfBirth { get; set; }
     public string? Gender { get; set; }
-    public int? PhoneNumber { get; set; }
+    public string? PhoneNumber { get; set; }
     public string? Address { get; set; }
     public bool IsActive { get; set; } = false;
-
     public virtual ICollection<UserRole> UserRoles { get; set; }
     public virtual ICollection<Order> Orders { get; set; }
     public virtual ICollection<Organization> Organizations { get; set; }

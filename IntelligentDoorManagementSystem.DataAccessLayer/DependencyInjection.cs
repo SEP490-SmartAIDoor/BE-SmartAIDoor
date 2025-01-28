@@ -1,4 +1,5 @@
-﻿using DataAccessLayer.Repositories.CompanyTypeRepo;
+using DataAccessLayer.Repositories;
+using DataAccessLayer.Repositories.CompanyTypeRepo;
 using DataAccessLayer.Repositories.SubscriptionRepo;
 using DataAccessLayer.RepositoryContracts.Interfaces;
 using Microsoft.Extensions.Configuration;
@@ -16,7 +17,6 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // AddScoped
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
@@ -24,7 +24,6 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<ICompanyTypeRepository, CompanyTypeRepository>();
-
         return services;
     }
 }

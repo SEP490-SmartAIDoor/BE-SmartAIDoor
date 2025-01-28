@@ -692,8 +692,7 @@ public class AuthService : IAuthService
             };
         }
     }
-
-
+    
     public async Task SetPasswordAsync(SetPasswordRequest request)
     {
         ValidationResult validationResult = await _setPasswordValidator.ValidateAsync(request);

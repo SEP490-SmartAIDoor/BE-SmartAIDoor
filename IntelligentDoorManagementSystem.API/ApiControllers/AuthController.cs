@@ -20,9 +20,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             _authService = authService;
         }
 
-        // =========================
-        // 1) SEED ROLES
-        // =========================
         [HttpPost("roles")]
         public async Task<IActionResult> SeedRoles()
         {
@@ -30,10 +27,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             return Ok(seedRoles);
         }
 
-        // =========================
-        // 2) LOGIN GOOGLE
-        // =========================
-        [HttpPost("google")]
         public async Task<IActionResult> LoginGoogle([FromBody] ExternalAuthRequest request)
         {
             var result = await _authService.HandleExternalLogin(request);
@@ -53,10 +46,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             return Ok(result);
         }
 
-        // =========================
-        // 3) SET PASSWORD
-        // =========================
-        [HttpPost("set-password")]
+        [HttpPost("password")]
         [Authorize]
         public async Task<IActionResult> SetPassword([FromBody] SetPasswordRequest request)
         {
@@ -74,9 +64,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
-        // =========================
-        // 4) REGISTER
-        // =========================
+
         [HttpPost("register")]
         public async Task<IActionResult> Register([FromBody] RegisterRequest model)
         {
@@ -94,9 +82,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
-        // =========================
-        // 5) LOGIN (Username/Password)
-        // =========================
+
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest model)
         {
@@ -111,9 +97,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
-        // =========================
-        // 6) REFRESH TOKEN
-        // =========================
+
         [HttpPost("token")]
         [Authorize]
         public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest refresh)
@@ -129,9 +113,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
-        // =========================
-        // 7) UPDATE ROLE
-        // =========================
+
         [HttpPut("role")]
         public async Task<IActionResult> UpdateRole([FromBody] UpdateRoleRequest model)
         {
@@ -146,9 +128,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
-        // =========================
-        // 8) VERIFY OTP
-        // =========================
+
         [HttpPost("otp")]
         public async Task<IActionResult> VerifyOtp([FromBody] VerifyOtpRequest model)
         {

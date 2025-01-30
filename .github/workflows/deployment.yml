@@ -7,7 +7,7 @@ on:
 
 env:
   AZURE_CONTAINER_REGISTRY: smartaidoor
-  CONTAINER_APP_NAME: smartaidoor
+  CONTAINER_APP_NAME: smartaidoorapi
   RESOURCE_GROUP: SmartDoorAI
 
 jobs:

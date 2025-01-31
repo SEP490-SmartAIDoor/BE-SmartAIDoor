@@ -6,10 +6,13 @@ using System.Text.Json;
 using AutoMapper;
 using FluentValidation;
 using FluentValidation.Results;
+using Google.Apis.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthRequest;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Auth;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.AuthenticationResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
@@ -28,8 +31,10 @@ public class AuthService : IAuthService
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly IValidator<UpdateRoleRequest> _updateRoleValidator;
     private readonly IValidator<RegisterRequest> _registerValidator;
+    private readonly IValidator<SetPasswordRequest> _setPasswordValidator;
     private readonly IConnectionMultiplexer _redis;
     private readonly IEmailService _emailService;
+    private readonly IConfigurationSection _googleSettings;
 
     public AuthService(
         IUnitOfWork unitOfWork,
@@ -37,9 +42,11 @@ public class AuthService : IAuthService
         IConfiguration configuration,
         IValidator<LoginRequest> loginValidator,
         IValidator<UpdateRoleRequest> updateRoleValidator,
+        IValidator<SetPasswordRequest> setPasswordValidator,
         IConnectionMultiplexer redis,
         IEmailService emailService,
         IValidator<RegisterRequest> registerValidator)
+
     {
         _loginValidator = loginValidator;
         _updateRoleValidator = updateRoleValidator;
@@ -49,6 +56,8 @@ public class AuthService : IAuthService
         _redis = redis;
         _emailService = emailService;
         _registerValidator = registerValidator;
+        _setPasswordValidator = setPasswordValidator;
+        _googleSettings = _configuration.GetSection("GoogleAuthSettings:Google");
     }
 
     public async Task<SeedRolesResponse> SeedRolesAsync()
@@ -187,7 +196,7 @@ public class AuthService : IAuthService
         var userRolesRepository = _unitOfWork.GetRepositoryByEntity<UserRole>();
 
         var user = await userRepository.GetQueryable().SingleOrDefaultAsync(u => u.Email == loginRequest.Email);
-        
+
         if (user == null)
         {
             return new LoginResponse
@@ -196,7 +205,7 @@ public class AuthService : IAuthService
                 Message = "Account does not exist. Please register an account!"
             };
         }
-        
+
         if (!BCrypt.Net.BCrypt.Verify(loginRequest.Password, user.PasswordHash))
         {
             return new LoginResponse
@@ -223,7 +232,7 @@ public class AuthService : IAuthService
         // Generate JWT token
         var tokenResponse = await GenerateJwtToken(user, userRoles);
         var refreshToken = GenerateRefreshToken();
-        
+
         var roleName = userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER";
 
         // Store refresh token to Redis Cache
@@ -563,4 +572,168 @@ public class AuthService : IAuthService
     }
 
     #endregion
+
+    public async Task<ExternalAuthResponse> HandleExternalLogin(ExternalAuthRequest externalAuth)
+    {
+        try
+        {
+            var payLoad = await VerifyGoogleToken(externalAuth);
+            if (payLoad == null)
+                return new ExternalAuthResponse { IsSucceed = false, ErrorMessage = "Invalid External Authentication" };
+
+            // Kiểm tra người dùng đã tồn tại chưa
+            var user = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>().GetQueryable()
+                .FirstOrDefaultAsync(u => u.Email == payLoad.Email);
+
+            if (user == null)
+            {
+                // Nếu người dùng chưa tồn tại, tạo mới
+                user = new ApplicationUser
+                {
+                    Id = Guid.NewGuid(),
+                    PersonName = payLoad.Name,
+                    Email = payLoad.Email,
+                    IsActive = true,
+                    CreatedDate = DateTime.Now,
+                    Code = GenerateCode(),
+                    PasswordHash = "", // Không có mật khẩu ban đầu
+                    CreatedBy = payLoad.Name
+                };
+
+                await _unitOfWork.GetRepositoryByEntity<ApplicationUser>().AddAsync(user);
+                await _unitOfWork.SaveChangesAsync();
+
+                // Gán vai trò "CUSTOMER" cho người dùng mới nếu chưa có vai trò
+                var existingClaims = await _unitOfWork.GetRepositoryByEntity<UserRole>().GetQueryable()
+                    .Where(ur => ur.UserID == user.Id)
+                    .ToListAsync();
+
+                if (!existingClaims.Any())
+                {
+                    var customerRoleId = await _unitOfWork.GetRepositoryByEntity<Role>().GetQueryable()
+                        .Where(r => r.RoleName == "CUSTOMER")
+                        .Select(r => r.Id)
+                        .FirstOrDefaultAsync();
+
+                    var userRole = new UserRole
+                    {
+                        UserID = user.Id,
+                        RoleID = customerRoleId,
+                        CreatedDate = DateTime.Now,
+                        CreatedBy = payLoad.Name,
+                        Code = GenerateCode()
+                    };
+                    await _unitOfWork.GetRepositoryByEntity<UserRole>().AddAsync(userRole);
+                    await _unitOfWork.SaveChangesAsync();
+                }
+
+                var login = await _unitOfWork.GetRepositoryByEntity<UserRole>().GetQueryable()
+                    .Where(ur => ur.UserID == user.Id)
+                    .Include(ur => ur.Role)
+                    .ToListAsync();
+                var tokens = await GenerateJwtToken(user, login);
+                return new ExternalAuthResponse
+                {
+                    IsSucceed = true,
+                    Role = "CUSTOMER",
+                    UserId = user.Id.ToString(),
+                    Email = user.Email,
+                    RequiresPasswordSetup = true,
+                    Token = tokens.Token
+                };
+            }
+
+            // Kiểm tra xem người dùng đã đăng nhập với provider này chưa
+            var logins = await _unitOfWork.GetRepositoryByEntity<UserRole>().GetQueryable()
+                .Where(ur => ur.UserID == user.Id)
+                .Include(ur => ur.Role)
+                .ToListAsync();
+
+            var roleName = logins.FirstOrDefault()?.Role.RoleName;
+
+            // Kiểm tra nếu người dùng đã có tài khoản nhưng chưa thiết lập mật khẩu
+            if (string.IsNullOrEmpty(user.PasswordHash))
+            {
+                var tokenForPasswordSetup = await GenerateJwtToken(user, logins);
+                return new ExternalAuthResponse
+                {
+                    Token = tokenForPasswordSetup.Token,
+                    IsSucceed = true,
+                    Role = roleName,
+                    UserId = user.Id.ToString(),
+                    Email = user.Email,
+                    RequiresPasswordSetup = true // Yêu cầu người dùng thiết lập mật khẩu
+                };
+            }
+
+            // Tạo JWT cho người dùng
+            var token = await GenerateJwtToken(user, logins);
+
+            return new ExternalAuthResponse
+            {
+                Token = token.Token,
+                IsSucceed = true,
+                Role = roleName,
+                UserId = user.Id.ToString(),
+                Email = user.Email,
+                RequiresPasswordSetup = false
+            };
+        }
+        catch (Exception ex)
+        {
+            return new ExternalAuthResponse
+            {
+                IsSucceed = false,
+                ErrorMessage = ex.Message,
+                Token = null,
+                Email = null,
+                Role = null,
+                RequiresPasswordSetup = false
+            };
+        }
+    }
+    
+    public async Task SetPasswordAsync(SetPasswordRequest request)
+    {
+        ValidationResult validationResult = await _setPasswordValidator.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+            throw new Exception($"Validation failed: {errorMessages}");
+        }
+
+        var user = await _unitOfWork.UserRepository.GetQueryable()
+            .FirstOrDefaultAsync(u => u.Email == request.Email);
+        if (user == null)
+        {
+            throw new Exception("User not found.");
+        }
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task<GoogleJsonWebSignature.Payload> VerifyGoogleToken(ExternalAuthRequest externalAuth)
+    {
+        try
+        {
+            var settings = new GoogleJsonWebSignature.ValidationSettings()
+            {
+                Audience = new List<string>() { _googleSettings.GetSection("ClientId").Value }
+            };
+            var payLoad = await GoogleJsonWebSignature.ValidateAsync(externalAuth.IdToken, settings);
+            return payLoad;
+        }
+        catch (Exception e)
+        {
+            throw new Exception($"Invalid Google token: {e.Message}");
+        }
+    }
+
+    private static string GenerateCode()
+    {
+        Random random = new Random();
+        int number = random.Next(100, 1000);
+        return $"US{number}";
+    }
 }

@@ -1,5 +1,5 @@
 using FluentValidation;
-﻿using BusinessLogicLayer.ServiceContracts;
+using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.Services;
 using BusinessLogicLayer.Validators.CompanyType;
 using BusinessLogicLayer.Validators.Subscription;
@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyTypeValidator>();
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
+        services.AddValidatorsFromAssemblyContaining<SetPasswordRequestValidator>();
 
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

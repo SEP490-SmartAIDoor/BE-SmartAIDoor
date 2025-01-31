@@ -1,5 +1,5 @@
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
-﻿using DataAccessLayer.RepositoryContracts.Interfaces;
+using DataAccessLayer.RepositoryContracts.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 

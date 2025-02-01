@@ -1,3 +1,4 @@
+using DataAccessLayer.RepositoryContracts;
 using DataAccessLayer.RepositoryContracts.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
@@ -18,4 +19,6 @@ public class UnitOfWork : BaseUnitOfWork<ApplicationDbContext>, IUnitOfWork
     public ISubscriptionRepository SubscriptionRepository =>
         GetRepository<ISubscriptionRepository>();
     public ICompanyTypeRepository CompanyTypeRepository => GetRepository<ICompanyTypeRepository>();
+    public IOrganizationRepository OrganizationRepository =>
+        GetRepository<IOrganizationRepository>();
 }

@@ -1,0 +1,1435 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Roslynator>
+  <CodeAnalysis>
+    <Summary>
+      <Diagnostic Id="CA1050" Title="Declare types in namespaces" Count="2">
+        <Description>Types are declared in namespaces to prevent name collisions and as a way to organize related types in an object hierarchy.</Description>
+        <HelpLink>https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1050</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CA1510" Title="Use ArgumentNullException throw helper" Count="3">
+        <Description>Throw helpers are simpler and more efficient than an if block constructing a new exception instance.</Description>
+        <HelpLink>https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1510</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CA1806" Title="Do not ignore method results" Count="1">
+        <Description>A new object is created but never used; or a method that creates and returns a new string is called and the new string is never used; or a COM or P/Invoke method returns an HRESULT or error code that is never used.</Description>
+        <HelpLink>https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1806</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CA1822" Title="Mark members as static" Count="5">
+        <Description>Members that do not access instance data or call instance methods can be marked as static. After you mark the methods as static, the compiler will emit nonvirtual call sites to these members. This can give you a measurable performance gain for performance-sensitive code.</Description>
+        <HelpLink>https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1822</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CA1854" Title="Prefer the 'IDictionary.TryGetValue(TKey, out TValue)' method" Count="1">
+        <Description>Prefer a 'TryGetValue' call over a Dictionary indexer access guarded by a 'ContainsKey' check. 'ContainsKey' and the indexer both would lookup the key under the hood, so using 'TryGetValue' removes the extra lookup.</Description>
+        <HelpLink>https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1854</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CA1860" Title="Avoid using 'Enumerable.Any()' extension method" Count="1">
+        <Description>Prefer using 'IsEmpty', 'Count' or 'Length' properties whichever available, rather than calling 'Enumerable.Any()'. The intent is clearer and it is more performant than using 'Enumerable.Any()' extension method.</Description>
+        <HelpLink>https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1860</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CA1861" Title="Avoid constant arrays as arguments" Count="2">
+        <Description>Constant arrays passed as arguments are not reused when called repeatedly, which implies a new array is created each time. Consider extracting them to 'static readonly' fields to improve performance if the passed array is not mutated within the called method.</Description>
+        <HelpLink>https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1861</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CA2016" Title="Forward the 'CancellationToken' parameter to methods" Count="4">
+        <Description>Forward the 'CancellationToken' parameter to methods to ensure the operation cancellation notifications gets properly propagated, or pass in 'CancellationToken.None' explicitly to indicate intentionally not propagating the token.</Description>
+        <HelpLink>https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2016</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CA2254" Title="Template should be a static expression" Count="2">
+        <Description>The logging message template should not vary between calls.</Description>
+        <HelpLink>https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2254</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CS0108" Title="Member hides inherited member; missing new keyword" Count="13">
+        <Description>A variable was declared with the same name as a variable in a base type. However, the new keyword was not used. This warning informs you that you should use new; the variable is declared as if new had been used in the declaration.</Description>
+        <HelpLink>https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&amp;k=k(CS0108)</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CS0168" Title="Variable is declared but never used" Count="1">
+        <HelpLink>https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&amp;k=k(CS0168)</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CS1998" Title="Async method lacks 'await' operators and will run synchronously" Count="1">
+        <HelpLink>https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&amp;k=k(CS1998)</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CS8600" Title="Converting null literal or possible null value to non-nullable type." Count="2">
+        <HelpLink>https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&amp;k=k(CS8600)</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CS8601" Title="Possible null reference assignment." Count="2">
+        <HelpLink>https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&amp;k=k(CS8601)</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CS8602" Title="Dereference of a possibly null reference." Count="3">
+        <HelpLink>https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&amp;k=k(CS8602)</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CS8603" Title="Possible null reference return." Count="8">
+        <HelpLink>https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&amp;k=k(CS8603)</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CS8604" Title="Possible null reference argument." Count="12">
+        <HelpLink>https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&amp;k=k(CS8604)</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CS8618" Title="Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable." Count="142">
+        <HelpLink>https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&amp;k=k(CS8618)</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CS8619" Title="Nullability of reference types in value doesn't match target type." Count="1">
+        <HelpLink>https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&amp;k=k(CS8619)</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CS8625" Title="Cannot convert null literal to non-nullable reference type." Count="15">
+        <HelpLink>https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&amp;k=k(CS8625)</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CS8765" Title="Nullability of type of parameter doesn't match overridden member (possibly because of nullability attributes)." Count="1">
+        <HelpLink>https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&amp;k=k(CS8765)</HelpLink>
+      </Diagnostic>
+      <Diagnostic Id="CS8767" Title="Nullability of reference types in type of parameter doesn't match implicitly implemented member (possibly because of nullability attributes)." Count="1">
+        <HelpLink>https://msdn.microsoft.com/query/roslyn.query?appId=roslyn&amp;k=k(CS8767)</HelpLink>
+      </Diagnostic>
+    </Summary>
+    <Projects>
+      <Project Name="IntelligentDoorManagementSystem.API" FilePath="D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\IntelligentDoorManagementSystem.API.csproj">
+        <Diagnostics>
+          <Diagnostic Id="CS0168">
+            <Severity>Warning</Severity>
+            <Message>Variable is declared but never used</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\ApiControllers\AuthController.cs</FilePath>
+            <Location Line="91" Character="30" />
+          </Diagnostic>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\ApiControllers\BaseController.cs</FilePath>
+            <Location Line="79" Character="38" />
+          </Diagnostic>
+          <Diagnostic Id="CS0108">
+            <Severity>Warning</Severity>
+            <Message>Member hides inherited member; missing new keyword</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\ApiControllers\CompanyTypeController.cs</FilePath>
+            <Location Line="15" Character="46" />
+          </Diagnostic>
+          <Diagnostic Id="CS0108">
+            <Severity>Warning</Severity>
+            <Message>Member hides inherited member; missing new keyword</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\ApiControllers\OrganizationController.cs</FilePath>
+            <Location Line="17" Character="47" />
+          </Diagnostic>
+          <Diagnostic Id="CS0108">
+            <Severity>Warning</Severity>
+            <Message>Member hides inherited member; missing new keyword</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\ApiControllers\SubscriptionController.cs</FilePath>
+            <Location Line="15" Character="47" />
+          </Diagnostic>
+          <Diagnostic Id="CS8765">
+            <Severity>Warning</Severity>
+            <Message>Nullability of type of parameter doesn't match overridden member (possibly because of nullability attributes).</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\ChatHub.cs</FilePath>
+            <Location Line="22" Character="36" />
+          </Diagnostic>
+          <Diagnostic Id="CA2254">
+            <Severity>Info</Severity>
+            <Message>Template should be a static expression</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\Middlewares\ExceptionHandlingMiddleware.cs</FilePath>
+            <Location Line="26" Character="30" />
+          </Diagnostic>
+          <Diagnostic Id="CA2254">
+            <Severity>Info</Severity>
+            <Message>Template should be a static expression</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\Middlewares\ExceptionHandlingMiddleware.cs</FilePath>
+            <Location Line="32" Character="21" />
+          </Diagnostic>
+          <Diagnostic Id="CA1822">
+            <Severity>Info</Severity>
+            <Message>Mark members as static</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\OperationFilters\GenericResponseTypeOperationFilter.cs</FilePath>
+            <Location Line="139" Character="22" />
+          </Diagnostic>
+          <Diagnostic Id="CA1854">
+            <Severity>Info</Severity>
+            <Message>Prefer the 'IDictionary.TryGetValue(TKey, out TValue)' method</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\OperationFilters\GenericResponseTypeOperationFilter.cs</FilePath>
+            <Location Line="148" Character="18" />
+          </Diagnostic>
+          <Diagnostic Id="CS8602">
+            <Severity>Warning</Severity>
+            <Message>Dereference of a possibly null reference.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\OperationFilters\GenericResponseTypeOperationFilter.cs</FilePath>
+            <Location Line="13" Character="18" />
+          </Diagnostic>
+          <Diagnostic Id="CS8602">
+            <Severity>Warning</Severity>
+            <Message>Dereference of a possibly null reference.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\OperationFilters\GenericResponseTypeOperationFilter.cs</FilePath>
+            <Location Line="24" Character="21" />
+          </Diagnostic>
+          <Diagnostic Id="CS8604">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference argument.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\Program.cs</FilePath>
+            <Location Line="60" Character="80" />
+          </Diagnostic>
+          <Diagnostic Id="CS8604">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference argument.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\Program.cs</FilePath>
+            <Location Line="142" Character="46" />
+          </Diagnostic>
+          <Diagnostic Id="CS8604">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference argument.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\Program.cs</FilePath>
+            <Location Line="150" Character="47" />
+          </Diagnostic>
+          <Diagnostic Id="CS8600">
+            <Severity>Warning</Severity>
+            <Message>Converting null literal or possible null value to non-nullable type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\TransformOutbound\SlugifyParameterTransformer.cs</FilePath>
+            <Location Line="10" Character="24" />
+          </Diagnostic>
+          <Diagnostic Id="CS8603">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference return.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\TransformOutbound\SlugifyParameterTransformer.cs</FilePath>
+            <Location Line="8" Character="20" />
+          </Diagnostic>
+          <Diagnostic Id="CS8604">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference argument.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\TransformOutbound\SlugifyParameterTransformer.cs</FilePath>
+            <Location Line="12" Character="17" />
+          </Diagnostic>
+          <Diagnostic Id="CS8767">
+            <Severity>Warning</Severity>
+            <Message>Nullability of reference types in type of parameter doesn't match implicitly implemented member (possibly because of nullability attributes).</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.API\TransformOutbound\SlugifyParameterTransformer.cs</FilePath>
+            <Location Line="5" Character="19" />
+          </Diagnostic>
+        </Diagnostics>
+      </Project>
+      <Project Name="IntelligentDoorManagementSystem.BusinessLogicLayer" FilePath="D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\IntelligentDoorManagementSystem.BusinessLogicLayer.csproj">
+        <Diagnostics>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\AuthenticationRequest\LoginRequest.cs</FilePath>
+            <Location Line="6" Character="16" />
+          </Diagnostic>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\AuthenticationRequest\LoginRequest.cs</FilePath>
+            <Location Line="6" Character="25" />
+          </Diagnostic>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\AuthenticationRequest\RefreshTokenRequest.cs</FilePath>
+            <Location Line="6" Character="16" />
+          </Diagnostic>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\AuthenticationRequest\RefreshTokenRequest.cs</FilePath>
+            <Location Line="6" Character="25" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\AuthenticationRequest\RegisterRequest.cs</FilePath>
+            <Location Line="7" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\AuthenticationRequest\RegisterRequest.cs</FilePath>
+            <Location Line="11" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\AuthenticationRequest\RegisterRequest.cs</FilePath>
+            <Location Line="14" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\AuthenticationRequest\RegisterRequest.cs</FilePath>
+            <Location Line="17" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\AuthenticationRequest\RegisterRequest.cs</FilePath>
+            <Location Line="20" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\AuthenticationRequest\UpdateRoleRequest.cs</FilePath>
+            <Location Line="6" Character="25" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\AuthenticationRequest\VerifyOtpRequest.cs</FilePath>
+            <Location Line="9" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\AuthenticationRequest\VerifyOtpRequest.cs</FilePath>
+            <Location Line="13" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\AuthRequest\SetPasswordRequest.cs</FilePath>
+            <Location Line="5" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\AuthRequest\SetPasswordRequest.cs</FilePath>
+            <Location Line="6" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\OrganizationRequest\CreateOrUpdateOrganizationRequest.cs</FilePath>
+            <Location Line="10" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\OrganizationRequest\CreateOrUpdateOrganizationRequest.cs</FilePath>
+            <Location Line="12" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\OrganizationRequest\CreateOrUpdateOrganizationRequest.cs</FilePath>
+            <Location Line="13" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\OrganizationRequest\CreateOrUpdateOrganizationRequest.cs</FilePath>
+            <Location Line="14" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\OrganizationRequest\CreateOrUpdateOrganizationRequest.cs</FilePath>
+            <Location Line="15" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\SubscriptionRequest\CreateOrUpdateSubscriptionRequest.cs</FilePath>
+            <Location Line="10" Character="23" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Requests\SubscriptionRequest\CreateOrUpdateSubscriptionRequest.cs</FilePath>
+            <Location Line="18" Character="23" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\AuthenticationResponse\AuthResponse.cs</FilePath>
+            <Location Line="5" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\AuthenticationResponse\AuthResponse.cs</FilePath>
+            <Location Line="7" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\AuthenticationResponse\AuthResponse.cs</FilePath>
+            <Location Line="8" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\AuthenticationResponse\LoginResponse.cs</FilePath>
+            <Location Line="15" Character="79" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\AuthenticationResponse\RegisterResponse.cs</FilePath>
+            <Location Line="5" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\AuthenticationResponse\RegisterResponse.cs</FilePath>
+            <Location Line="6" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CA1050">
+            <Severity>Info</Severity>
+            <Message>Declare types in namespaces</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\BaseResponse.cs</FilePath>
+            <Location Line="1" Character="14" />
+          </Diagnostic>
+          <Diagnostic Id="CA1050">
+            <Severity>Info</Severity>
+            <Message>Declare types in namespaces</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\BaseResponse.cs</FilePath>
+            <Location Line="35" Character="14" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\BaseResponse.cs</FilePath>
+            <Location Line="8" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\BaseResponse.cs</FilePath>
+            <Location Line="8" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\BaseResponse.cs</FilePath>
+            <Location Line="24" Character="85" />
+          </Diagnostic>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\BaseResponse.cs</FilePath>
+            <Location Line="62" Character="93" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\OrganizationResponse\OrganizationResponse.cs</FilePath>
+            <Location Line="8" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\OrganizationResponse\OrganizationResponse.cs</FilePath>
+            <Location Line="11" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\OrganizationResponse\OrganizationResponse.cs</FilePath>
+            <Location Line="12" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\OrganizationResponse\OrganizationResponse.cs</FilePath>
+            <Location Line="13" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\OrganizationResponse\OrganizationResponse.cs</FilePath>
+            <Location Line="14" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\OrganizationResponse\OrganizationResponse.cs</FilePath>
+            <Location Line="15" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\OrganizationResponse\OrganizationResponse.cs</FilePath>
+            <Location Line="17" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\SubscriptionResponse\SubscriptionResponse.cs</FilePath>
+            <Location Line="11" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\SubscriptionResponse\SubscriptionResponse.cs</FilePath>
+            <Location Line="15" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Models\Responses\SubscriptionResponse\SubscriptionResponse.cs</FilePath>
+            <Location Line="23" Character="32" />
+          </Diagnostic>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\ServiceContracts\IBaseService.cs</FilePath>
+            <Location Line="20" Character="50" />
+          </Diagnostic>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\ServiceContracts\IBaseService.cs</FilePath>
+            <Location Line="21" Character="26" />
+          </Diagnostic>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\ServiceContracts\IBaseService.cs</FilePath>
+            <Location Line="22" Character="36" />
+          </Diagnostic>
+          <Diagnostic Id="CA1510">
+            <Severity>Info</Severity>
+            <Message>Use ArgumentNullException throw helper</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\AuthService.cs</FilePath>
+            <Location Line="110" Character="9" />
+          </Diagnostic>
+          <Diagnostic Id="CA1510">
+            <Severity>Info</Severity>
+            <Message>Use ArgumentNullException throw helper</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\AuthService.cs</FilePath>
+            <Location Line="186" Character="9" />
+          </Diagnostic>
+          <Diagnostic Id="CA1510">
+            <Severity>Info</Severity>
+            <Message>Use ArgumentNullException throw helper</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\AuthService.cs</FilePath>
+            <Location Line="269" Character="13" />
+          </Diagnostic>
+          <Diagnostic Id="CA1822">
+            <Severity>Info</Severity>
+            <Message>Mark members as static</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\AuthService.cs</FilePath>
+            <Location Line="499" Character="20" />
+          </Diagnostic>
+          <Diagnostic Id="CA1822">
+            <Severity>Info</Severity>
+            <Message>Mark members as static</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\AuthService.cs</FilePath>
+            <Location Line="506" Character="20" />
+          </Diagnostic>
+          <Diagnostic Id="CA1860">
+            <Severity>Info</Severity>
+            <Message>Avoid using 'Enumerable.Any()' extension method</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\AuthService.cs</FilePath>
+            <Location Line="648" Character="22" />
+          </Diagnostic>
+          <Diagnostic Id="CS1998">
+            <Severity>Warning</Severity>
+            <Message>Async method lacks 'await' operators and will run synchronously</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\AuthService.cs</FilePath>
+            <Location Line="467" Character="39" />
+          </Diagnostic>
+          <Diagnostic Id="CS8604">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference argument.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\AuthService.cs</FilePath>
+            <Location Line="136" Character="26" />
+          </Diagnostic>
+          <Diagnostic Id="CS8604">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference argument.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\AuthService.cs</FilePath>
+            <Location Line="171" Character="23" />
+          </Diagnostic>
+          <Diagnostic Id="CS8604">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference argument.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\AuthService.cs</FilePath>
+            <Location Line="473" Character="42" />
+          </Diagnostic>
+          <Diagnostic Id="CS8604">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference argument.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\AuthService.cs</FilePath>
+            <Location Line="485" Character="62" />
+          </Diagnostic>
+          <Diagnostic Id="CS8604">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference argument.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\AuthService.cs</FilePath>
+            <Location Line="518" Character="41" />
+          </Diagnostic>
+          <Diagnostic Id="CS8604">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference argument.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\AuthService.cs</FilePath>
+            <Location Line="771" Character="49" />
+          </Diagnostic>
+          <Diagnostic Id="CS8619">
+            <Severity>Warning</Severity>
+            <Message>Nullability of reference types in value doesn't match target type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\AuthService.cs</FilePath>
+            <Location Line="587" Character="20" />
+          </Diagnostic>
+          <Diagnostic Id="CA1861">
+            <Severity>Info</Severity>
+            <Message>Avoid constant arrays as arguments</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\BaseService.cs</FilePath>
+            <Location Line="119" Character="25" />
+          </Diagnostic>
+          <Diagnostic Id="CA2016">
+            <Severity>Info</Severity>
+            <Message>Forward the 'CancellationToken' parameter to methods</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\BaseService.cs</FilePath>
+            <Location Line="134" Character="36" />
+          </Diagnostic>
+          <Diagnostic Id="CA2016">
+            <Severity>Info</Severity>
+            <Message>Forward the 'CancellationToken' parameter to methods</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\BaseService.cs</FilePath>
+            <Location Line="137" Character="31" />
+          </Diagnostic>
+          <Diagnostic Id="CS8603">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference return.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\BaseService.cs</FilePath>
+            <Location Line="362" Character="20" />
+          </Diagnostic>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\BaseService.cs</FilePath>
+            <Location Line="98" Character="50" />
+          </Diagnostic>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\BaseService.cs</FilePath>
+            <Location Line="99" Character="26" />
+          </Diagnostic>
+          <Diagnostic Id="CS8625">
+            <Severity>Warning</Severity>
+            <Message>Cannot convert null literal to non-nullable reference type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\BaseService.cs</FilePath>
+            <Location Line="100" Character="36" />
+          </Diagnostic>
+          <Diagnostic Id="CS0108">
+            <Severity>Warning</Severity>
+            <Message>Member hides inherited member; missing new keyword</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\CompanyTypeService.cs</FilePath>
+            <Location Line="23" Character="38" />
+          </Diagnostic>
+          <Diagnostic Id="CS0108">
+            <Severity>Warning</Severity>
+            <Message>Member hides inherited member; missing new keyword</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\CompanyTypeService.cs</FilePath>
+            <Location Line="24" Character="34" />
+          </Diagnostic>
+          <Diagnostic Id="CS0108">
+            <Severity>Warning</Severity>
+            <Message>Member hides inherited member; missing new keyword</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\CompanyTypeService.cs</FilePath>
+            <Location Line="27" Character="11" />
+          </Diagnostic>
+          <Diagnostic Id="CS8601">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference assignment.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\EmailService.cs</FilePath>
+            <Location Line="32" Character="20" />
+          </Diagnostic>
+          <Diagnostic Id="CS8604">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference argument.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\EmailService.cs</FilePath>
+            <Location Line="33" Character="30" />
+          </Diagnostic>
+          <Diagnostic Id="CS8604">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference argument.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\EmailService.cs</FilePath>
+            <Location Line="43" Character="36" />
+          </Diagnostic>
+          <Diagnostic Id="CS0108">
+            <Severity>Warning</Severity>
+            <Message>Member hides inherited member; missing new keyword</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\OrganizationService.cs</FilePath>
+            <Location Line="24" Character="38" />
+          </Diagnostic>
+          <Diagnostic Id="CS0108">
+            <Severity>Warning</Severity>
+            <Message>Member hides inherited member; missing new keyword</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\OrganizationService.cs</FilePath>
+            <Location Line="27" Character="11" />
+          </Diagnostic>
+          <Diagnostic Id="CS0108">
+            <Severity>Warning</Severity>
+            <Message>Member hides inherited member; missing new keyword</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\SubscriptionService.cs</FilePath>
+            <Location Line="20" Character="34" />
+          </Diagnostic>
+          <Diagnostic Id="CS0108">
+            <Severity>Warning</Severity>
+            <Message>Member hides inherited member; missing new keyword</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\SubscriptionService.cs</FilePath>
+            <Location Line="23" Character="7" />
+          </Diagnostic>
+          <Diagnostic Id="CS8602">
+            <Severity>Warning</Severity>
+            <Message>Dereference of a possibly null reference.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Services\SubscriptionService.cs</FilePath>
+            <Location Line="136" Character="9" />
+          </Diagnostic>
+          <Diagnostic Id="CA1861">
+            <Severity>Info</Severity>
+            <Message>Avoid constant arrays as arguments</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.BusinessLogicLayer\Validators\AuthenticationValidator\UpdateRoleRequestValidator.cs</FilePath>
+            <Location Line="20" Character="17" />
+          </Diagnostic>
+        </Diagnostics>
+      </Project>
+      <Project Name="IntelligentDoorManagementSystem.DataAccessLayer" FilePath="D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\IntelligentDoorManagementSystem.DataAccessLayer.csproj">
+        <Diagnostics>
+          <Diagnostic Id="CA1822">
+            <Severity>Info</Severity>
+            <Message>Mark members as static</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="82" Character="18" />
+          </Diagnostic>
+          <Diagnostic Id="CA1822">
+            <Severity>Info</Severity>
+            <Message>Mark members as static</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="150" Character="18" />
+          </Diagnostic>
+          <Diagnostic Id="CA2016">
+            <Severity>Info</Severity>
+            <Message>Forward the 'CancellationToken' parameter to methods</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="24" Character="22" />
+          </Diagnostic>
+          <Diagnostic Id="CS8601">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference assignment.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="19" Character="29" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Context\ApplicationDbContext.cs</FilePath>
+            <Location Line="13" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\AccessLog.cs</FilePath>
+            <Location Line="15" Character="33" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\AccessLog.cs</FilePath>
+            <Location Line="16" Character="25" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\AccessLog.cs</FilePath>
+            <Location Line="17" Character="29" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\AccessLog.cs</FilePath>
+            <Location Line="18" Character="29" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\ApplicationUser.cs</FilePath>
+            <Location Line="5" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\ApplicationUser.cs</FilePath>
+            <Location Line="6" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\ApplicationUser.cs</FilePath>
+            <Location Line="7" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\ApplicationUser.cs</FilePath>
+            <Location Line="13" Character="42" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\ApplicationUser.cs</FilePath>
+            <Location Line="14" Character="39" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\ApplicationUser.cs</FilePath>
+            <Location Line="15" Character="46" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\ApplicationUser.cs</FilePath>
+            <Location Line="16" Character="47" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Company.cs</FilePath>
+            <Location Line="7" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Company.cs</FilePath>
+            <Location Line="10" Character="33" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Company.cs</FilePath>
+            <Location Line="11" Character="29" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Company.cs</FilePath>
+            <Location Line="12" Character="42" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Company.cs</FilePath>
+            <Location Line="13" Character="32" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\CompanyType.cs</FilePath>
+            <Location Line="9" Character="46" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\CompanyType.cs</FilePath>
+            <Location Line="10" Character="41" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Device.cs</FilePath>
+            <Location Line="6" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Device.cs</FilePath>
+            <Location Line="7" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Device.cs</FilePath>
+            <Location Line="9" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Device.cs</FilePath>
+            <Location Line="10" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Device.cs</FilePath>
+            <Location Line="12" Character="25" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Employee.cs</FilePath>
+            <Location Line="8" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Employee.cs</FilePath>
+            <Location Line="9" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Employee.cs</FilePath>
+            <Location Line="10" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Employee.cs</FilePath>
+            <Location Line="14" Character="46" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Employee.cs</FilePath>
+            <Location Line="15" Character="28" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Employee.cs</FilePath>
+            <Location Line="16" Character="43" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Employee.cs</FilePath>
+            <Location Line="17" Character="50" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\EmployeeFace.cs</FilePath>
+            <Location Line="6" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\EmployeeFace.cs</FilePath>
+            <Location Line="7" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\EmployeeFace.cs</FilePath>
+            <Location Line="11" Character="43" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\EmployeeFace.cs</FilePath>
+            <Location Line="12" Character="29" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\EmployeeSchedule.cs</FilePath>
+            <Location Line="12" Character="29" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\EmployeeSchedule.cs</FilePath>
+            <Location Line="13" Character="42" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Gate.cs</FilePath>
+            <Location Line="8" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Gate.cs</FilePath>
+            <Location Line="14" Character="25" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Gate.cs</FilePath>
+            <Location Line="15" Character="43" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Gate.cs</FilePath>
+            <Location Line="16" Character="40" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Gate.cs</FilePath>
+            <Location Line="17" Character="47" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Invoice.cs</FilePath>
+            <Location Line="6" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Invoice.cs</FilePath>
+            <Location Line="7" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Invoice.cs</FilePath>
+            <Location Line="9" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Invoice.cs</FilePath>
+            <Location Line="11" Character="26" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Location.cs</FilePath>
+            <Location Line="6" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Location.cs</FilePath>
+            <Location Line="7" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Location.cs</FilePath>
+            <Location Line="8" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Location.cs</FilePath>
+            <Location Line="10" Character="28" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Location.cs</FilePath>
+            <Location Line="11" Character="42" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Location.cs</FilePath>
+            <Location Line="12" Character="38" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\MaintenanceGate.cs</FilePath>
+            <Location Line="8" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\MaintenanceGate.cs</FilePath>
+            <Location Line="11" Character="25" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Order.cs</FilePath>
+            <Location Line="18" Character="36" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Order.cs</FilePath>
+            <Location Line="19" Character="41" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Organization.cs</FilePath>
+            <Location Line="9" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Organization.cs</FilePath>
+            <Location Line="10" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Organization.cs</FilePath>
+            <Location Line="11" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Organization.cs</FilePath>
+            <Location Line="12" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Organization.cs</FilePath>
+            <Location Line="13" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Organization.cs</FilePath>
+            <Location Line="15" Character="36" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Organization.cs</FilePath>
+            <Location Line="16" Character="41" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\RefreshToken.cs</FilePath>
+            <Location Line="5" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\RefreshToken.cs</FilePath>
+            <Location Line="6" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Role.cs</FilePath>
+            <Location Line="5" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Role.cs</FilePath>
+            <Location Line="7" Character="42" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Room.cs</FilePath>
+            <Location Line="8" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Room.cs</FilePath>
+            <Location Line="9" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Room.cs</FilePath>
+            <Location Line="12" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Room.cs</FilePath>
+            <Location Line="14" Character="29" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Room.cs</FilePath>
+            <Location Line="15" Character="38" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Subscription.cs</FilePath>
+            <Location Line="8" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Subscription.cs</FilePath>
+            <Location Line="12" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\Subscription.cs</FilePath>
+            <Location Line="19" Character="32" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\SupportTicket.cs</FilePath>
+            <Location Line="10" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\SupportTicket.cs</FilePath>
+            <Location Line="11" Character="19" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\SupportTicket.cs</FilePath>
+            <Location Line="13" Character="25" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\SupportTicket.cs</FilePath>
+            <Location Line="14" Character="36" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\TimeSlot.cs</FilePath>
+            <Location Line="9" Character="29" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\TimeSlot.cs</FilePath>
+            <Location Line="10" Character="37" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\TimeSlot.cs</FilePath>
+            <Location Line="11" Character="43" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\UserRole.cs</FilePath>
+            <Location Line="8" Character="36" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Entities\UserRole.cs</FilePath>
+            <Location Line="9" Character="25" />
+          </Diagnostic>
+          <Diagnostic Id="CA1806">
+            <Severity>Info</Severity>
+            <Message>Do not ignore method results</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Repositories\BaseRepository.cs</FilePath>
+            <Location Line="128" Character="9" />
+          </Diagnostic>
+          <Diagnostic Id="CA2016">
+            <Severity>Info</Severity>
+            <Message>Forward the 'CancellationToken' parameter to methods</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Repositories\BaseRepository.cs</FilePath>
+            <Location Line="40" Character="28" />
+          </Diagnostic>
+          <Diagnostic Id="CS8603">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference return.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Repositories\BaseRepository.cs</FilePath>
+            <Location Line="141" Character="16" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Repositories\BaseRepository.cs</FilePath>
+            <Location Line="15" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS0108">
+            <Severity>Warning</Severity>
+            <Message>Member hides inherited member; missing new keyword</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Repositories\CompanyTypeRepo\CompanyTypeRepository.cs</FilePath>
+            <Location Line="17" Character="34" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Repositories\CompanyTypeRepo\CompanyTypeRepository.cs</FilePath>
+            <Location Line="19" Character="16" />
+          </Diagnostic>
+          <Diagnostic Id="CS0108">
+            <Severity>Warning</Severity>
+            <Message>Member hides inherited member; missing new keyword</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Repositories\OrganizationRepo\OrganizationRepository.cs</FilePath>
+            <Location Line="17" Character="34" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Repositories\OrganizationRepo\OrganizationRepository.cs</FilePath>
+            <Location Line="19" Character="16" />
+          </Diagnostic>
+          <Diagnostic Id="CS8603">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference return.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Repositories\RoleRepository.cs</FilePath>
+            <Location Line="21" Character="20" />
+          </Diagnostic>
+          <Diagnostic Id="CS0108">
+            <Severity>Warning</Severity>
+            <Message>Member hides inherited member; missing new keyword</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Repositories\SubscriptionRepo\SubscriptionRepository.cs</FilePath>
+            <Location Line="13" Character="30" />
+          </Diagnostic>
+          <Diagnostic Id="CS8618">
+            <Severity>Warning</Severity>
+            <Message>Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Repositories\SubscriptionRepo\SubscriptionRepository.cs</FilePath>
+            <Location Line="15" Character="12" />
+          </Diagnostic>
+          <Diagnostic Id="CS8603">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference return.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\Repositories\UserRepository.cs</FilePath>
+            <Location Line="20" Character="16" />
+          </Diagnostic>
+          <Diagnostic Id="CS8600">
+            <Severity>Warning</Severity>
+            <Message>Converting null literal or possible null value to non-nullable type.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\UnitOfWorks\BaseUnitOfWork.cs</FilePath>
+            <Location Line="66" Character="29" />
+          </Diagnostic>
+          <Diagnostic Id="CS8603">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference return.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\UnitOfWorks\BaseUnitOfWork.cs</FilePath>
+            <Location Line="52" Character="20" />
+          </Diagnostic>
+          <Diagnostic Id="CS8603">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference return.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\UnitOfWorks\BaseUnitOfWork.cs</FilePath>
+            <Location Line="55" Character="16" />
+          </Diagnostic>
+          <Diagnostic Id="CS8603">
+            <Severity>Warning</Severity>
+            <Message>Possible null reference return.</Message>
+            <FilePath>D:\SEP490\BE-SmartAIDoor\IntelligentDoorManagementSystem.DataAccessLayer\UnitOfWorks\BaseUnitOfWork.cs</FilePath>
+            <Location Line="67" Character="24" />
+          </Diagnostic>
+        </Diagnostics>
+      </Project>
+    </Projects>
+  </CodeAnalysis>
+</Roslynator>

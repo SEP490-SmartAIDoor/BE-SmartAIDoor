@@ -21,7 +21,6 @@ public class SubscriptionService
     private readonly ILogger<
         BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>
     > _logger;
-    private readonly IBaseRepository<CompanyType> _companyTypeRepository;
 
     public SubscriptionService(
         IUnitOfWork unitOfWork,
@@ -34,7 +33,6 @@ public class SubscriptionService
     {
         _unitOfWork = unitOfWork;
         _logger = logger;
-        _companyTypeRepository = _unitOfWork.GetRepositoryByEntity<CompanyType>();
     }
 
     public override async Task<BaseResponse<SubscriptionResponse>> CreateAsync(
@@ -43,7 +41,9 @@ public class SubscriptionService
     {
         try
         {
-            var companyType = await _companyTypeRepository.GetById(request.CompanyTypeID);
+            var companyType = await _unitOfWork
+                .GetRepository<ICompanyTypeRepository>()
+                .GetById(request.CompanyTypeID);
             if (companyType == null)
             {
                 return BaseResponse<SubscriptionResponse>.ErrorResult(
@@ -58,7 +58,7 @@ public class SubscriptionService
             subscription.CreatedDate = GetLocalTime();
             subscription.IsDeleted = false;
 
-            await _repository.AddAsync(subscription);
+            await _unitOfWork.GetRepository<ISubscriptionRepository>().AddAsync(subscription);
             await _unitOfWork.SaveChangesAsync();
 
             var response = _mapper.Map<SubscriptionResponse>(subscription);
@@ -84,7 +84,8 @@ public class SubscriptionService
     {
         try
         {
-            var existingSubscription = await _repository
+            var existingSubscription = await _unitOfWork
+                .GetRepository<ISubscriptionRepository>()
                 .GetQueryable()
                 .Include(s => s.CompanyType)
                 .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
@@ -96,7 +97,9 @@ public class SubscriptionService
                 );
             }
 
-            var companyType = await _companyTypeRepository.GetById(request.CompanyTypeID);
+            var companyType = await _unitOfWork
+                .GetRepository<ICompanyTypeRepository>()
+                .GetById(request.CompanyTypeID);
             if (companyType == null)
             {
                 return BaseResponse<SubscriptionResponse>.ErrorResult(
@@ -104,12 +107,8 @@ public class SubscriptionService
                 );
             }
 
-            _mapper.Map(request, existingSubscription);
-            existingSubscription.CompanyType = companyType;
-            existingSubscription.CompanyTypeID = companyType.Id;
-            existingSubscription.LastUpdatedDate = GetLocalTime();
+            MappingToSubscription(request, existingSubscription, companyType);
 
-            _repository.Update(existingSubscription);
             await _unitOfWork.SaveChangesAsync();
 
             var response = _mapper.Map<SubscriptionResponse>(existingSubscription);
@@ -128,13 +127,35 @@ public class SubscriptionService
         }
     }
 
+    private void MappingToSubscription(
+        CreateOrUpdateSubscriptionRequest request,
+        Subscription? existingSubscription,
+        CompanyType companyType
+    )
+    {
+        existingSubscription.SubscriptionName = request.SubscriptionName;
+        existingSubscription.Description = request.Description;
+        existingSubscription.TotalPrice = request.TotalPrice;
+        existingSubscription.DurationMonths = request.DurationMonths;
+        existingSubscription.CompanyTypeID = request.CompanyTypeID;
+        existingSubscription.DeviceCount = request.DeviceCount;
+        existingSubscription.MinEmployees = request.MinEmployees;
+        existingSubscription.MaxEmployees = request.MaxEmployees;
+        existingSubscription.FaceCount = request.FaceCount;
+        existingSubscription.Level = request.Level;
+        existingSubscription.PackageType = request.PackageType;
+        existingSubscription.CompanyType = companyType;
+        existingSubscription.LastUpdatedDate = GetLocalTime();
+    }
+
     public override async Task<BaseResponse<List<SubscriptionResponse>>> GetAllAsync(
         CancellationToken cancellationToken = default
     )
     {
         try
         {
-            var subscriptions = await _repository
+            var subscriptions = await _unitOfWork
+                .GetRepository<ISubscriptionRepository>()
                 .GetQueryable(cancellationToken)
                 .Include(s => s.CompanyType)
                 .Where(s => !s.IsDeleted)
@@ -156,7 +177,8 @@ public class SubscriptionService
     {
         try
         {
-            var subscription = await _repository
+            var subscription = await _unitOfWork
+                .GetRepository<ISubscriptionRepository>()
                 .GetQueryable()
                 .Include(s => s.CompanyType)
                 .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);

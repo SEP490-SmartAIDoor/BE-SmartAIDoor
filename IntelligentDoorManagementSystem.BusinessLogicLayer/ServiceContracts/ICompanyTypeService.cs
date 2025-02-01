@@ -11,5 +11,6 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 namespace BusinessLogicLayer.ServiceContracts
 {
     public interface ICompanyTypeService
-        : IBaseService<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest> { }
+        : IBaseService<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest>
+    { }
 }

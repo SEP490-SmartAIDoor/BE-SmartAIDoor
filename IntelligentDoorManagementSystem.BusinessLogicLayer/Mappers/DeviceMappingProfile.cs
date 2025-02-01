@@ -33,8 +33,6 @@ public class DeviceMappingProfile : Profile
                 opt => opt.MapFrom(src => src.DeviceName))
             .ForMember(dest => dest.SerialNumber, 
                 opt => opt.MapFrom(src => src.SerialNumber))
-            .ForMember(dest => dest.InstallDate, 
-                opt => opt.MapFrom(src => (DateTime?)null))
             .ForMember(dest => dest.Manufacturer, 
                 opt => opt.MapFrom(src => src.Manufacturer))
             .ForMember(dest => dest.Model, 
@@ -51,7 +49,7 @@ public class DeviceMappingProfile : Profile
                 opt => opt.MapFrom(src => src.TotalQuantity))
             .ForMember(dest => dest.TotalAssigned, 
                 opt => opt.MapFrom(src => src.DeviceAssigments.Sum(da => da.AssignedQuantity)))
-            .ForMember(dest => dest.Assignments, 
+            .ForMember(dest => dest.DeviceAssigments, 
                 opt => opt.MapFrom(src => src.DeviceAssigments));
 
         CreateMap<DeviceAssigment, DeviceAssignmentResponse>()

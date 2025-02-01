@@ -8,5 +8,10 @@ public record DeviceAssignmentResponse(
     string CompanyName,
     string OrganizationName,
     int AssignedQuantity,
-    DateTime InstallDate
-);
+    DateTime InstallDate)
+{
+    public DeviceAssignmentResponse() : this(default, default, default, default
+        , default, default, default, default)
+    {
+    }
+}

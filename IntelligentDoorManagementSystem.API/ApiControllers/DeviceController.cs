@@ -9,7 +9,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Roles = "ADMIN")]
 public class DeviceController : BaseController<Device, DeviceDetailResponse, CreateOrUpdateDeviceRequest>
 {
     private readonly IDeviceService _deviceService;
@@ -23,7 +23,6 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
     }
 
     [HttpPost]
-    [Authorize(Roles = "ADMIN")]
     public override async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> Create(
         [FromBody] CreateOrUpdateDeviceRequest request)
     {
@@ -33,7 +32,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
             if (!response.Success)
                 return BadRequest(response);
 
-            return CreatedAtAction(nameof(GetById), new { id = response.Data.DeviceID }, response);
+            return StatusCode(201, response);
         }
         catch (Exception ex)
         {
@@ -63,7 +62,6 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
     }
 
     [HttpPost("{id}/assign-batch")]
-    [Authorize(Roles = "ADMIN")]
     public async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> AssignDeviceBatchToGate(
         Guid id,
         [FromBody] List<AssignDeviceBatchRequest> batchRequest)

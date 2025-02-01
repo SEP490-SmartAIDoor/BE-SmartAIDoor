@@ -4,6 +4,7 @@ using DataAccessLayer.Repositories.CompanyTypeRepo;
 using DataAccessLayer.Repositories.SubscriptionRepo;
 using DataAccessLayer.RepositoryContracts.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
@@ -18,19 +19,19 @@ public class SubscriptionService
         ISubscriptionService
 {
     private readonly IUnitOfWork _unitOfWork;
-    private readonly ILogger<
-        BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>
-    > _logger;
+
+    private readonly ILogger<BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>>
+        _logger;
+
     private readonly IBaseRepository<CompanyType> _companyTypeRepository;
 
     public SubscriptionService(
         IUnitOfWork unitOfWork,
         IMapper mapper,
-        ILogger<
-            BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>
-        > logger
+        ILogger<BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>> logger,
+        IDistributedCache cache
     )
-        : base(unitOfWork, mapper, logger)
+        : base(unitOfWork, mapper, logger, cache)
     {
         _unitOfWork = unitOfWork;
         _logger = logger;

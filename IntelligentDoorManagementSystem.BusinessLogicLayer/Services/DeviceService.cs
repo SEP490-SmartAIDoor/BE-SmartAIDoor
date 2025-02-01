@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Security.Claims;
 using AutoMapper;
 using BusinessLogicLayer.Models.Requests.DeviceRequest;
@@ -7,6 +8,7 @@ using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.DeviceResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
@@ -25,6 +27,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
     private readonly IValidator<CreateOrUpdateDeviceRequest> _createOrUpdateDeviceValidator;
     private readonly IValidator<AssignDeviceBatchRequest> _assignDeviceValidator;
     private readonly IBaseRepository<Gate> _gateRepository;
+    private readonly IBaseRepository<Role> _roleRepository;
 
     public DeviceService(
         IUnitOfWork unitOfWork,
@@ -32,8 +35,9 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         ILogger<BaseService<Device, DeviceDetailResponse, CreateOrUpdateDeviceRequest>> logger,
         IHttpContextAccessor httpContextAccessor,
         IValidator<CreateOrUpdateDeviceRequest> createOrUpdateDeviceValidator,
-        IValidator<AssignDeviceBatchRequest> assignDeviceValidator)
-        : base(unitOfWork, mapper, logger)
+        IValidator<AssignDeviceBatchRequest> assignDeviceValidator,
+        IDistributedCache cache)
+        : base(unitOfWork, mapper, logger, cache)
     {
         _unitOfWork = unitOfWork;
         _logger = logger;
@@ -41,6 +45,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         _createOrUpdateDeviceValidator = createOrUpdateDeviceValidator;
         _assignDeviceValidator = assignDeviceValidator;
         _gateRepository = _unitOfWork.GetRepositoryByEntity<Gate>();
+        _roleRepository = _unitOfWork.GetRepositoryByEntity<Role>();
     }
 
     public override async Task<BaseResponse<List<DeviceDetailResponse>>> GetAllAsync(
@@ -48,35 +53,40 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
     {
         try
         {
-            var devices = await _repository.GetQueryable()
-                .Where(d => !d.IsDeleted)
-                .Select(d => new DeviceDetailResponse(
-                    d.Id,
-                    d.DeviceName,
-                    d.SerialNumber,
-                    d.DeviceAssigments.OrderByDescending(da => da.InstallDate)
-                        .Select(da => da.InstallDate)
-                        .FirstOrDefault(),
-                    d.Manufacturer,
-                    d.Model,
-                    d.Status,
-                    d.Price,
-                    d.ManufactureDate,
-                    d.LastMaintenanceDate,
-                    d.TotalQuantity,
-                    d.DeviceAssigments.Sum(da => da.AssignedQuantity),
-                    d.DeviceAssigments.Select(da => new DeviceAssignmentResponse(
-                        da.Gate.Id,
-                        da.Gate.GateName,
-                        da.Gate.Room.RoomNumber,
-                        da.Gate.Room.Floor,
-                        da.Gate.Room.Location.Company.CompanyName,
-                        da.Gate.Room.Location.Company.Organization.OrganizationName,
-                        da.AssignedQuantity,
-                        da.InstallDate
-                    )).ToList()
-                ))
-                .ToListAsync(cancellationToken);
+            var cacheKey = GetAllItemsCacheKey();
+            var devices = await GetFromCacheOrDatabase<List<DeviceDetailResponse>>(
+                cacheKey,
+                async () =>
+                {
+                    var devicesFromDb = await _repository.GetQueryable()
+                        .Where(d => !d.IsDeleted)
+                        .OrderByDescending(d => d.CreatedDate)
+                        .Select(d => new DeviceDetailResponse(
+                            d.Id,
+                            d.DeviceName,
+                            d.SerialNumber,
+                            d.Manufacturer,
+                            d.Model,
+                            d.Status,
+                            d.Price,
+                            d.ManufactureDate,
+                            d.LastMaintenanceDate,
+                            d.TotalQuantity,
+                            d.DeviceAssigments.Sum(da => da.AssignedQuantity),
+                            d.DeviceAssigments.Select(da => new DeviceAssignmentResponse(
+                                da.Gate.Id,
+                                da.Gate.GateName,
+                                da.Gate.Room.RoomNumber,
+                                da.Gate.Room.Floor,
+                                da.Gate.Room.Location.Company.CompanyName,
+                                da.Gate.Room.Location.Company.Organization.OrganizationName,
+                                da.AssignedQuantity,
+                                da.InstallDate
+                            )).ToList()
+                        ))
+                        .ToListAsync(cancellationToken);
+                    return devicesFromDb;
+                });
 
             return BaseResponse<List<DeviceDetailResponse>>.SuccessResult(devices);
         }
@@ -91,35 +101,43 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
     {
         try
         {
-            var device = await _repository.GetQueryable()
-                .Where(d => d.Id == id && !d.IsDeleted)
-                .Select(d => new DeviceDetailResponse(
-                    d.Id,
-                    d.DeviceName,
-                    d.SerialNumber,
-                    d.DeviceAssigments.OrderByDescending(da => da.InstallDate)
-                        .Select(da => da.InstallDate)
-                        .FirstOrDefault(),
-                    d.Manufacturer,
-                    d.Model,
-                    d.Status,
-                    d.Price,
-                    d.ManufactureDate,
-                    d.LastMaintenanceDate,
-                    d.TotalQuantity,
-                    d.DeviceAssigments.Sum(da => da.AssignedQuantity),
-                    d.DeviceAssigments.Select(da => new DeviceAssignmentResponse(
-                        da.Gate.Id,
-                        da.Gate.GateName,
-                        da.Gate.Room.RoomNumber,
-                        da.Gate.Room.Floor,
-                        da.Gate.Room.Location.Company.CompanyName,
-                        da.Gate.Room.Location.Company.Organization.OrganizationName,
-                        da.AssignedQuantity,
-                        da.InstallDate
-                    )).ToList()
-                ))
-                .SingleOrDefaultAsync();
+            var cacheKey = GetItemCacheKey(id);
+            var device = await GetFromCacheOrDatabase<DeviceDetailResponse>(
+                cacheKey,
+                async () =>
+                {
+                    var deviceFromDb = await _repository.GetQueryable()
+                        .Where(d => d.Id == id && !d.IsDeleted)
+                        .Select(d => new DeviceDetailResponse(
+                            d.Id,
+                            d.DeviceName,
+                            d.SerialNumber,
+                            d.Manufacturer,
+                            d.Model,
+                            d.Status,
+                            d.Price,
+                            d.ManufactureDate,
+                            d.LastMaintenanceDate,
+                            d.TotalQuantity,
+                            d.DeviceAssigments.Sum(da => da.AssignedQuantity),
+                            d.DeviceAssigments.Select(da => new DeviceAssignmentResponse(
+                                da.Gate.Id,
+                                da.Gate.GateName,
+                                da.Gate.Room.RoomNumber,
+                                da.Gate.Room.Floor,
+                                da.Gate.Room.Location.Company.CompanyName,
+                                da.Gate.Room.Location.Company.Organization.OrganizationName,
+                                da.AssignedQuantity,
+                                da.InstallDate
+                            )).ToList()
+                        ))
+                        .SingleOrDefaultAsync();
+
+                    if (deviceFromDb == null)
+                        return null;
+
+                    return deviceFromDb;
+                });
 
             if (device == null)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult($"Device not found");
@@ -133,6 +151,78 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         }
     }
 
+    public override async Task<BaseListResponse<DeviceDetailResponse>> GetPagedListAsync(
+        Expression<Func<Device, bool>> filter = null,
+        string orderBy = null,
+        string includeProperties = null,
+        int pageIndex = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var cacheKey = GetPagedCacheKey(pageIndex, pageSize, filter?.ToString(), orderBy);
+
+            var pagedResult = await GetFromCacheOrDatabase<BaseListResponse<DeviceDetailResponse>>(
+                cacheKey,
+                async () =>
+                {
+                    var query = _repository.GetQueryable()
+                        .Where(d => !d.IsDeleted);
+
+                    if (filter != null)
+                    {
+                        query = query.Where(filter);
+                    }
+
+                    var totalCount = await query.CountAsync(cancellationToken);
+
+                    var devices = await query
+                        .OrderByDescending(d => d.CreatedDate)
+                        .Skip((pageIndex - 1) * pageSize)
+                        .Take(pageSize)
+                        .Select(d => new DeviceDetailResponse(
+                            d.Id,
+                            d.DeviceName,
+                            d.SerialNumber,
+                            d.Manufacturer,
+                            d.Model,
+                            d.Status,
+                            d.Price,
+                            d.ManufactureDate,
+                            d.LastMaintenanceDate,
+                            d.TotalQuantity,
+                            d.DeviceAssigments.Sum(da => da.AssignedQuantity),
+                            d.DeviceAssigments.Select(da => new DeviceAssignmentResponse(
+                                da.Gate.Id,
+                                da.Gate.GateName,
+                                da.Gate.Room.RoomNumber,
+                                da.Gate.Room.Floor,
+                                da.Gate.Room.Location.Company.CompanyName,
+                                da.Gate.Room.Location.Company.Organization.OrganizationName,
+                                da.AssignedQuantity,
+                                da.InstallDate
+                            )).ToList()
+                        ))
+                        .ToListAsync(cancellationToken);
+
+                    return BaseListResponse<DeviceDetailResponse>.SuccessResult(
+                        data: devices,
+                        totalCount: totalCount,
+                        pageSize: pageSize,
+                        currentPage: pageIndex
+                    );
+                });
+
+            return pagedResult;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in GetPagedListAsync for Device");
+            return BaseListResponse<DeviceDetailResponse>.ErrorResult("Error retrieving paged device list");
+        }
+    }
+
     public override async Task<BaseResponse<DeviceDetailResponse>> CreateAsync(CreateOrUpdateDeviceRequest request)
     {
         try
@@ -141,6 +231,9 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             {
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Only ADMIN can create devices");
             }
+
+            if (request == null)
+                throw new ArgumentNullException(nameof(request));
 
             ValidationResult createOrUpdateDeviceRequestValidationResult =
                 await _createOrUpdateDeviceValidator.ValidateAsync(request);
@@ -162,16 +255,17 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             var device = _mapper.Map<Device>(request);
             device.Code = GenerateCode(typeof(Device).Name.ToUpper());
             device.CreatedDate = GetLocalTime();
-            device.CreatedBy = GetCurrentUserId();
+            device.CreatedBy = await GetAdminRoleName();
 
             await _repository.AddAsync(device);
             var result = await _unitOfWork.SaveChangesAsync();
             if (!result)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Error saving device");
 
-            var createdDevice = await GetByIdAsync(device.Id);
+            await InvalidateAllDeviceCache();
+
             return BaseResponse<DeviceDetailResponse>.SuccessResult(
-                createdDevice.Data,
+                null,
                 $"Device {device.DeviceName} has been successfully created"
             );
         }
@@ -193,6 +287,9 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Only ADMIN can update devices");
             }
 
+            if (request == null)
+                throw new ArgumentNullException(nameof(request));
+
             ValidationResult createOrUpdateDeviceRequestValidationResult =
                 await _createOrUpdateDeviceValidator.ValidateAsync(request);
             if (!createOrUpdateDeviceRequestValidationResult.IsValid)
@@ -206,7 +303,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             var device = await _repository.GetQueryable()
                 .Include(d => d.DeviceAssigments)
                 .FirstOrDefaultAsync(d => d.Id == id);
-            
+
             if (device == null)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Device not found");
 
@@ -225,14 +322,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     $"Cannot reduce quantity below number of assigned devices ({totalAssigned})");
             }
 
-            device.DeviceName = request.DeviceName;
-            device.SerialNumber = request.SerialNumber;
-            device.Manufacturer = request.Manufacturer;
-            device.Model = request.Model;
-            device.Price = request.Price;
-            device.ManufactureDate = request.ManufactureDate;
-            device.TotalQuantity = request.Quantity;
-            device.LastMaintenanceDate = request.LastMaintenanceDate;
+            _mapper.Map(request, device);
 
             if (request.Status.HasValue)
             {
@@ -241,20 +331,22 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     return BaseResponse<DeviceDetailResponse>.ErrorResult(
                         "Cannot set device to maintenance while it has assigned units");
                 }
+
                 device.Status = request.Status.Value;
             }
 
             device.LastUpdatedDate = GetLocalTime();
-            device.LastUpdatedBy = GetCurrentUserId();
+            device.LastUpdatedBy = await GetAdminRoleName();
 
             await _repository.UpdateAsync(device);
             var result = await _unitOfWork.SaveChangesAsync();
             if (!result)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Error updating device");
 
-            var updatedDevice = await GetByIdAsync(id);
+            await InvalidateAllDeviceCache();
+
             return BaseResponse<DeviceDetailResponse>.SuccessResult(
-                updatedDevice.Data,
+                null,
                 "Device updated successfully"
             );
         }
@@ -275,6 +367,10 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             {
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Only ADMIN can assign devices");
             }
+
+
+            if (batchRequest == null)
+                throw new ArgumentNullException(nameof(batchRequest));
 
             foreach (var request in batchRequest)
             {
@@ -297,17 +393,17 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Device not found");
 
             // Check if enough devices are available
-            int totalAssigned = device.DeviceAssigments.Sum(da => da.AssignedQuantity);
-            int totalRequested = batchRequest.Sum(r => r.Quantity);
-            int availableQuantity = device.TotalQuantity - totalAssigned;
+            int totalCurrentlyAssigned = device.DeviceAssigments.Sum(da => da.AssignedQuantity);
+            int totalNewRequested = batchRequest.Sum(r => r.Quantity);
+            int availableQuantity = device.TotalQuantity - totalCurrentlyAssigned;
 
-            if (availableQuantity < totalRequested)
+            if (availableQuantity < totalNewRequested)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                    $"Not enough available devices. Requested: {totalRequested}, Available: {availableQuantity}");
+                    $"Not enough available devices. Requested: {totalNewRequested}, Available: {availableQuantity}");
 
-            if (device.Status != DeviceStatus.AVAILABLE)
+            if (device.Status == DeviceStatus.MAINTENANCE)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                    $"Device {device.DeviceName} is not available for installation");
+                    $"Device {device.DeviceName} is under maintenance and cannot be installed");
 
             var gateIds = batchRequest.Select(r => r.GateID).ToList();
             var gates = await _gateRepository.GetQueryable()
@@ -317,43 +413,68 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             if (gates.Count != gateIds.Count)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("One or more gates not found");
 
+            var deviceAssignmentRepo = _unitOfWork.GetRepositoryByEntity<DeviceAssigment>();
+            var now = GetLocalTime();
+            var userId = await GetAdminRoleName();
+
             foreach (var gate in gates)
             {
                 if (gate.Status != GateStatus.ACTIVE)
                     return BaseResponse<DeviceDetailResponse>.ErrorResult($"Gate {gate.GateName} is not active");
+
+                // Get all requests for this gate (there might be multiple)
+                var requestsForGate = batchRequest.Where(r => r.GateID == gate.Id).ToList();
+
+                foreach (var request in requestsForGate)
+                {
+                    // Check for existing assignment to this gate
+                    var existingAssignment = device.DeviceAssigments
+                        .FirstOrDefault(da => da.GateID == gate.Id);
+
+                    if (existingAssignment != null)
+                    {
+                        existingAssignment.AssignedQuantity += request.Quantity;
+                        existingAssignment.LastUpdatedDate = now;
+                        existingAssignment.LastUpdatedBy = userId;
+                    }
+                    else
+                    {
+                        var newAssignment = new DeviceAssigment
+                        {
+                            DeviceID = device.Id,
+                            GateID = request.GateID,
+                            AssignedQuantity = request.Quantity,
+                            InstallDate = request.InstallDate,
+                            InstalledBy = userId,
+                            CreatedDate = now,
+                            CreatedBy = userId
+                        };
+                        await deviceAssignmentRepo.AddAsync(newAssignment);
+                        device.DeviceAssigments.Add(newAssignment);
+                    }
+                }
             }
-            
-            var deviceAssigments = batchRequest.Select(request => new DeviceAssigment
-            {
-                DeviceID = device.Id,
-                GateID = request.GateID,
-                AssignedQuantity = request.Quantity,
-                InstallDate = request.InstallDate,
-                InstalledBy = GetCurrentUserId(),
-                CreatedDate = GetLocalTime(),
-                CreatedBy = GetCurrentUserId()
-            }).ToList();
-            
-            device.Status = (totalAssigned + totalRequested) == device.TotalQuantity 
-                ? DeviceStatus.INSTALLED 
+
+            int totalFinalAssigned = device.DeviceAssigments.Sum(da => da.AssignedQuantity);
+            device.Status = totalFinalAssigned == device.TotalQuantity
+                ? DeviceStatus.INSTALLED
                 : DeviceStatus.AVAILABLE;
-        
-            device.LastUpdatedDate = GetLocalTime();
-            device.LastUpdatedBy = GetCurrentUserId();
 
-            var deviceAssignmentRepo = _unitOfWork.GetRepositoryByEntity<DeviceAssigment>();
-            await deviceAssignmentRepo.AddRangeAsync(deviceAssigments);
+            device.LastUpdatedDate = now;
+            device.LastUpdatedBy = userId;
+
             await _repository.UpdateAsync(device);
-
             var result = await _unitOfWork.SaveChangesAsync();
             if (!result)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Error assigning devices");
 
-            var updatedDevice = await GetByIdAsync(id);
+            await InvalidateCache(GetAllItemsCacheKey(), GetItemCacheKey(id));
+
             return BaseResponse<DeviceDetailResponse>.SuccessResult(
-                updatedDevice.Data,
-                $"Successfully assigned devices to {deviceAssigments.Count} gates. " +
-                $"Remaining available: {device.TotalQuantity - (totalAssigned + totalRequested)}"
+                null,
+                $"Successfully assigned devices. Total assigned: {totalFinalAssigned}. " +
+                $"Remaining available: {device.TotalQuantity - totalFinalAssigned}. " +
+                $"Status: {device.Status}"
             );
         }
         catch (Exception ex)
@@ -370,7 +491,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             var device = await _repository.GetQueryable()
                 .Include(d => d.DeviceAssigments)
                 .FirstOrDefaultAsync(d => d.Id == id);
-            
+
             if (device == null)
                 return BaseResponse<bool>.ErrorResult("Device not found");
 
@@ -380,7 +501,14 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             if (device.Status == DeviceStatus.INSTALLED)
                 return BaseResponse<bool>.ErrorResult("Cannot delete device that is installed");
 
-            return await base.DeleteAsync(id);
+            var result = await base.DeleteAsync(id);
+
+            if (result.Success)
+            {
+                await InvalidateAllDeviceCache();
+            }
+
+            return result;
         }
         catch (Exception ex)
         {
@@ -388,6 +516,8 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             return BaseResponse<bool>.ErrorResult("Error deleting device");
         }
     }
+
+    #region Helper Method
 
     private ClaimsPrincipal GetAuthenticatedUser()
     {
@@ -417,15 +547,27 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         }
     }
 
-    private string GetCurrentUserId()
+    private async Task InvalidateAllDeviceCache()
     {
-        var user = GetAuthenticatedUser();
-        var userIdClaim = user.FindFirst("uid")?.Value;
-        if (string.IsNullOrEmpty(userIdClaim))
-        {
-            throw new UnauthorizedAccessException("User ID not found");
-        }
-
-        return userIdClaim;
+        await InvalidateCache(GetAllItemsCacheKey());
+        await InvalidatePagedCache();
     }
+
+    private async Task<string> GetAdminRoleName()
+    {
+        try
+        {
+            var adminRole = await _roleRepository.GetQueryable()
+                .FirstOrDefaultAsync(r => r.RoleName == "ADMIN");
+
+            return adminRole?.RoleName ?? "ADMIN";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting admin role name");
+            return "ADMIN";
+        }
+    }
+
+    #endregion
 }

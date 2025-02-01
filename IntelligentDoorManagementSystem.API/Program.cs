@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -13,18 +12,36 @@ using Microsoft.OpenApi.Models;
 using StackExchange.Redis;
 using IntelligentDoorManagementSystem.API.OperationFilters;
 using System.Text.Json.Serialization;
+using IntelligentDoorManagementSystem.API.TransformOutbound;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = builder.Configuration["RedisServer"];
+    options.ConfigurationOptions = new StackExchange.Redis.ConfigurationOptions
+    {
+        ConnectTimeout = 500,
+        SyncTimeout = 1000,
+        ResponseTimeout = 1000,
+        ConnectRetry = 1,
+        AbortOnConnectFail = false
+    };
+});
 
 // Add DAL and BLL services
 builder.Services.AddDataAccessLayer(builder.Configuration);
 builder.Services.AddBusinessLogicLayer(builder.Configuration);
 
-builder.Services.AddControllers()
-    .AddJsonOptions(options =>
+builder
+    .Services.AddControllers(options =>
     {
-        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
-    });
+        options.Conventions.Add(
+            new RouteTokenTransformerConvention(new SlugifyParameterTransformer())
+        );
+    })
+    .AddJsonOptions(options => { options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()); });
 
 // Add services to the container.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
@@ -34,11 +51,12 @@ builder.Services.AddEndpointsApiExplorer();
 var jwtSettings = builder.Configuration.GetSection("JWT");
 var secretKey = jwtSettings.GetValue<string>("SecretKey");
 
-builder.Services.AddAuthentication(options =>
-{
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
+builder
+    .Services.AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    })
     .AddJwtBearer(options =>
     {
         options.TokenValidationParameters = new TokenValidationParameters
@@ -50,7 +68,7 @@ builder.Services.AddAuthentication(options =>
             ValidIssuer = jwtSettings.GetValue<string>("ValidIssuer"),
             ValidAudience = jwtSettings.GetValue<string>("ValidAudience"),
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
-            RoleClaimType = ClaimTypes.Role
+            RoleClaimType = "r"
         };
     });
 builder.Services.AddSwaggerGen(options =>
@@ -88,7 +106,6 @@ builder.Services.AddSwaggerGen(options =>
     options.SwaggerDoc("v1", new OpenApiInfo { Title = "Smart AI Door API", Version = "v1" });
     options.OperationFilter<GenericResponseTypeOperationFilter>();
 });
-
 
 //FluentValidations
 builder.Services.AddFluentValidationAutoValidation();

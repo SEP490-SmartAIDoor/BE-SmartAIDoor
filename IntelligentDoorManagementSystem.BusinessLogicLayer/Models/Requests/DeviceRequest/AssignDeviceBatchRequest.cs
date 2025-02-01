@@ -1,6 +1,6 @@
 namespace BusinessLogicLayer.Models.Requests.DeviceRequest;
 
-public class AssignDeviceRequest : BaseRequest
+public class AssignDeviceBatchRequest : BaseRequest
 {
     public Guid GateID { get; set; }
     public DateTime InstallDate { get; set; }

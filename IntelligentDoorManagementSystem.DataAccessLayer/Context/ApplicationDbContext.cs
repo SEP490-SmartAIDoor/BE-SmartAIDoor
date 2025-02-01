@@ -58,6 +58,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<SupportTicket> SupportTickets { get; set; }
     public DbSet<TimeSlot> TimeSlots { get; set; }
     public DbSet<UserRole> UserRoles { get; set; }
+    public DbSet<DeviceAssigment> DeviceAssigments { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -87,17 +88,20 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<ScheduleType>());
         modelBuilder.Entity<Gate>().Property(g => g.Direction)
             .HasConversion(new EnumToStringConverter<GateDirection>());
-        modelBuilder.Entity<Gate>().Property(g => g.Status).HasConversion(new EnumToStringConverter<GateStatus>());
+        modelBuilder.Entity<Gate>().Property(g => g.Status)
+            .HasConversion(new EnumToStringConverter<GateStatus>());
         modelBuilder.Entity<Gate>().Property(g => g.PermissionLevel)
             .HasConversion(new EnumToStringConverter<PermissionLevel>());
         modelBuilder.Entity<MaintenanceGate>().Property(mg => mg.Status)
             .HasConversion(new EnumToStringConverter<MaintenanceStatus>());
-        modelBuilder.Entity<Order>().Property(o => o.OrderType).HasConversion(new EnumToStringConverter<OrderType>());
+        modelBuilder.Entity<Order>().Property(o => o.OrderType)
+            .HasConversion(new EnumToStringConverter<OrderType>());
         modelBuilder.Entity<Order>().Property(o => o.OrderStatus)
             .HasConversion(new EnumToStringConverter<OrderStatus>());
         modelBuilder.Entity<Organization>().Property(o => o.Status)
             .HasConversion(new EnumToStringConverter<OrganizationStatus>());
-        modelBuilder.Entity<Room>().Property(r => r.RoomType).HasConversion(new EnumToStringConverter<RoomType>());
+        modelBuilder.Entity<Room>().Property(r => r.RoomType)
+            .HasConversion(new EnumToStringConverter<RoomType>());
         modelBuilder.Entity<Subscription>().Property(s => s.SubscriptionType)
             .HasConversion(new EnumToStringConverter<SubscriptionType>());
         modelBuilder.Entity<Subscription>().Property(s => s.PackageType)
@@ -106,6 +110,8 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<TicketType>());
         modelBuilder.Entity<CompanyType>().Property(ct => ct.TypeName)
             .HasConversion(new EnumToStringConverter<TypeName>());
+        modelBuilder.Entity<Device>().Property(dv => dv.Status)
+            .HasConversion(new EnumToStringConverter<DeviceStatus>());
     }
 
     private void ConfigureRelationships(ModelBuilder modelBuilder)
@@ -145,10 +151,15 @@ public class ApplicationDbContext : DbContext
             .WithMany(r => r.Gates)
             .HasForeignKey(g => g.RoomID);
 
-        modelBuilder.Entity<Device>()
-            .HasOne(d => d.Gate)
-            .WithMany(g => g.Devices)
-            .HasForeignKey(d => d.GateID);
+        modelBuilder.Entity<DeviceAssigment>()
+            .HasOne(da => da.Device)
+            .WithMany(d => d.DeviceAssigments)
+            .HasForeignKey(da => da.DeviceID);
+
+        modelBuilder.Entity<DeviceAssigment>()
+            .HasOne(da => da.Gate)
+            .WithMany(g => g.DeviceAssigments)
+            .HasForeignKey(da => da.GateID);
 
         modelBuilder.Entity<MaintenanceGate>()
             .HasOne(mg => mg.Gate)

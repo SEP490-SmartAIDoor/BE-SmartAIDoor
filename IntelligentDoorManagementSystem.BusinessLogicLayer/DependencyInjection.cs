@@ -22,6 +22,10 @@ public static class DependencyInjection
         services.AddScoped<IEmailService, EmailService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
         services.AddScoped<ICompanyTypeService, CompanyTypeService>();
+        services.AddScoped<IDeviceService, DeviceService>();
+
+        // HttpContextAccessor
+        services.AddHttpContextAccessor();
 
         // Validators
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();

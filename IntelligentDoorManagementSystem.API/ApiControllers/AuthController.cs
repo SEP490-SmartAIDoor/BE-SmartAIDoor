@@ -57,7 +57,6 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("token")]
-    [Authorize]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest refresh)
     {
         try

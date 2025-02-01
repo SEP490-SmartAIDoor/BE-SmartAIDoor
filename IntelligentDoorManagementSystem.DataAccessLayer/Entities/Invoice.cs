@@ -7,6 +7,6 @@ public class Invoice : BaseEntity
     public string Description { get; set; }
     public DateTime InvoiceDate { get; set; }
     public string PaymentMethod { get; set; }
-    
+
     public virtual Order Order { get; set; }
 }

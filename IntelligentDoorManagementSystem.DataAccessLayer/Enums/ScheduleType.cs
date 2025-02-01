@@ -4,5 +4,5 @@ public enum ScheduleType
 {
     REGULAR,
     OVERTIME,
-    TEMPORARY
+    TEMPORARY,
 }

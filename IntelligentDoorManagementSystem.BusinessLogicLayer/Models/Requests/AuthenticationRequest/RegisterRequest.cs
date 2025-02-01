@@ -5,11 +5,23 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.Aut
 public class RegisterRequest
 {
     public string PersonName { get; set; }
-    
+
     [Required]
     [EmailAddress]
     public string Email { get; set; }
-    
+
     [Required]
-    public string Password  { get; set; }
+    public string Password { get; set; }
+
+    [Required]
+    public string Address { get; set; }
+
+    [Required]
+    public string Gender { get; set; }
+
+    [Required]
+    public int PhoneNumber { get; set; }
+
+    [Required]
+    public DateTime DateOfBirth { get; set; }
 }

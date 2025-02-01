@@ -4,6 +4,5 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 
-public interface ISubscriptionService : IBaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>
-{
-}
+public interface ISubscriptionService
+    : IBaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest> { }

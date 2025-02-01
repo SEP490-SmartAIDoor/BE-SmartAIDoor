@@ -5,5 +5,5 @@ public enum PermissionLevel
     BASIC, // OFFICER
     ADVANCED, // MANAGER
     FULL, // DIRECTOR
-    RETRICTED
+    RETRICTED,
 }

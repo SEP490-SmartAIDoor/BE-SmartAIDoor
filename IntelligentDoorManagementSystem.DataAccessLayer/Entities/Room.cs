@@ -10,7 +10,7 @@ public class Room : BaseEntity
     public RoomType RoomType { get; set; }
     public int Capacity { get; set; }
     public string Floor { get; set; }
-    
+
     public virtual Location Location { get; set; }
     public virtual ICollection<Gate> Gates { get; set; }
 }

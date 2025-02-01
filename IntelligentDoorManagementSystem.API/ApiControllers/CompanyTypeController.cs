@@ -9,32 +9,40 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class CompanyTypeController : BaseController<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest>
+    public class CompanyTypeController
+        : BaseController<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest>
     {
         private readonly ICompanyTypeService _service;
         private readonly CreateOrUpdateCompanyTypeValidator _validator;
 
         public CompanyTypeController(
             ICompanyTypeService service,
-            ILogger<BaseController<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest>> logger) :
-            base(service, logger)
+            ILogger<
+                BaseController<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest>
+            > logger
+        )
+            : base(service, logger)
         {
             _service = service;
             _validator = new CreateOrUpdateCompanyTypeValidator();
         }
 
         [HttpPost]
-        public override async Task<ActionResult<BaseResponse<CompanyTypeResponse>>> Create([FromBody] CreateOrUpdateCompanyTypeRequest request)
+        public override async Task<ActionResult<BaseResponse<CompanyTypeResponse>>> Create(
+            [FromBody] CreateOrUpdateCompanyTypeRequest request
+        )
         {
             try
             {
                 var validationResult = await _validator.ValidateAsync(request);
                 if (!validationResult.IsValid)
                 {
-                    return BadRequest(BaseResponse<CompanyTypeResponse>.ErrorResult(
-                        "Validation failed",
-                        validationResult.Errors.Select(e => e.ErrorMessage).ToList()
-                    ));
+                    return BadRequest(
+                        BaseResponse<CompanyTypeResponse>.ErrorResult(
+                            "Validation failed",
+                            validationResult.Errors.Select(e => e.ErrorMessage).ToList()
+                        )
+                    );
                 }
 
                 var response = await _service.CreateAsync(request);
@@ -46,22 +54,30 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error creating company type");
-                return StatusCode(500, BaseResponse<CompanyTypeResponse>.ErrorResult("Internal server error"));
+                return StatusCode(
+                    500,
+                    BaseResponse<CompanyTypeResponse>.ErrorResult("Internal server error")
+                );
             }
         }
 
         [HttpPut("{id}")]
-        public override async Task<ActionResult<BaseResponse<CompanyTypeResponse>>> Update(Guid id, [FromBody] CreateOrUpdateCompanyTypeRequest request)
+        public override async Task<ActionResult<BaseResponse<CompanyTypeResponse>>> Update(
+            Guid id,
+            [FromBody] CreateOrUpdateCompanyTypeRequest request
+        )
         {
             try
             {
                 var validationResult = await _validator.ValidateAsync(request);
                 if (!validationResult.IsValid)
                 {
-                    return BadRequest(BaseResponse<CompanyTypeResponse>.ErrorResult(
-                        "Validation failed",
-                        validationResult.Errors.Select(e => e.ErrorMessage).ToList()
-                    ));
+                    return BadRequest(
+                        BaseResponse<CompanyTypeResponse>.ErrorResult(
+                            "Validation failed",
+                            validationResult.Errors.Select(e => e.ErrorMessage).ToList()
+                        )
+                    );
                 }
 
                 var response = await _service.UpdateAsync(id, request);
@@ -73,7 +89,10 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error updating company type with ID {Id}", id);
-                return StatusCode(500, BaseResponse<CompanyTypeResponse>.ErrorResult("Internal server error"));
+                return StatusCode(
+                    500,
+                    BaseResponse<CompanyTypeResponse>.ErrorResult("Internal server error")
+                );
             }
         }
     }

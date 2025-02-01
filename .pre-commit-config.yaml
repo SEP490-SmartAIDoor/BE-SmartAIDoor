@@ -1,0 +1,28 @@
+repos:
+-   repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v2.3.0
+    hooks:
+    -   id: check-yaml
+    -   id: end-of-file-fixer
+    -   id: trailing-whitespace
+
+-   repo: https://github.com/psf/black
+    rev: 22.10.0
+    hooks:
+    -   id: black
+
+-   repo: local
+    hooks:
+    -   id: dotnet-format
+        name: dotnet format
+        language: system
+        entry: dotnet format
+        files: \.cs$
+        pass_filenames: false
+
+    -   id: roslynator-analyze
+        name: Roslynator Analyze
+        language: system
+        entry: roslynator analyze
+        files: \.cs$
+        pass_filenames: false

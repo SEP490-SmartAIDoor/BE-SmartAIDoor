@@ -11,7 +11,7 @@ public class AccessLog : BaseEntity
     public bool AccessGranted { get; set; }
     public AccessType AccessType { get; set; }
     public DateTime Timestamp { get; set; }
-    
+
     public virtual EmployeeFace EmployeeFace { get; set; }
     public virtual Gate Gate { get; set; }
     public virtual Employee Employee { get; set; }

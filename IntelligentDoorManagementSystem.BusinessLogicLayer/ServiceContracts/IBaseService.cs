@@ -1,10 +1,9 @@
 using System.Linq.Expressions;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
-
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 
-public interface IBaseService<TEntity, TResponse, T> 
+public interface IBaseService<TEntity, TResponse, T>
     where TEntity : BaseEntity
     where TResponse : class
     where T : class
@@ -23,6 +22,6 @@ public interface IBaseService<TEntity, TResponse, T>
         string includeProperties = null,
         int pageIndex = 1,
         int pageSize = 10,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default
+    );
 }
-

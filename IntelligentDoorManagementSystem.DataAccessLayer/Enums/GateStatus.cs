@@ -4,5 +4,5 @@ public enum GateStatus
 {
     ACTIVE,
     INACTIVE,
-    MAINTENANCE
+    MAINTENANCE,
 }

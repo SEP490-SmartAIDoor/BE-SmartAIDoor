@@ -3,5 +3,5 @@
 public enum SubscriptionType
 {
     MAIN,
-    SUB
+    SUB,
 }

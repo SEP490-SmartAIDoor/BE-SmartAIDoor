@@ -12,19 +12,26 @@ namespace BusinessLogicLayer.Models.Requests
     {
         [JsonIgnore]
         public Guid? Id { get; set; }
+
         [JsonIgnore]
         public string? Code { get; set; }
         public string? CreatedBy { get; set; }
+
         [JsonIgnore]
         public DateTime? CreatedDate { get; set; }
+
         [JsonIgnore]
         public DateTime? StartDate { get; set; }
+
         [JsonIgnore]
         public DateTime? EndDate { get; set; }
+
         [JsonIgnore]
         public string? LastUpdatedBy { get; set; }
+
         [JsonIgnore]
         public DateTime? LastUpdatedDate { get; set; }
+
         [JsonIgnore]
         public bool? IsDeleted { get; set; }
     }

@@ -4,5 +4,5 @@ public enum GateDirection
 {
     IN,
     OUT,
-    BOTH
+    BOTH,
 }

@@ -1,10 +1,7 @@
-﻿namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.AuthenticationResponse;
+namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.AuthenticationResponse;
 
-public record SeedRolesResponse(
-    bool IsSucceed,
-    string? Token)
+public record SeedRolesResponse(bool IsSucceed, string? Token)
 {
-    public SeedRolesResponse() : this(default, default)
-    {
-    }
+    public SeedRolesResponse()
+        : this(default, default) { }
 }

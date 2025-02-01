@@ -17,15 +17,13 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         [HttpGet]
         public async Task<IActionResult> GetData()
         {
-            var data = new
-            {
-                timestamp = DateTime.UtcNow,
-                value = new Random().Next(1, 100)
-            };
+            var data = new { timestamp = DateTime.UtcNow, value = new Random().Next(1, 100) };
 
             // Send notification through SignalR
-            await _hubContext.Clients.All.SendAsync("ReceiveMessage",
-                $"New data available: {data.value} at {data.timestamp}");
+            await _hubContext.Clients.All.SendAsync(
+                "ReceiveMessage",
+                $"New data available: {data.value} at {data.timestamp}"
+            );
 
             return Ok(data);
         }

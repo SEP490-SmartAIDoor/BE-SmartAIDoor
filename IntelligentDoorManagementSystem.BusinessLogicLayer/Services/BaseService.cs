@@ -22,7 +22,8 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
     protected BaseService(
         IUnitOfWork unitOfWork,
         IMapper mapper,
-        ILogger<BaseService<TEntity, TResponse, T>> logger)
+        ILogger<BaseService<TEntity, TResponse, T>> logger
+    )
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
@@ -32,7 +33,9 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
 
     #region Get Methods
 
-    public virtual async Task<BaseResponse<List<TResponse>>> GetAllAsync(CancellationToken cancellationToken = default)
+    public virtual async Task<BaseResponse<List<TResponse>>> GetAllAsync(
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -44,7 +47,9 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in GetAllAsync for {EntityType}", typeof(TEntity).Name);
-            return BaseResponse<List<TResponse>>.ErrorResult($"Error retrieving {typeof(TEntity).Name} list");
+            return BaseResponse<List<TResponse>>.ErrorResult(
+                $"Error retrieving {typeof(TEntity).Name} list"
+            );
         }
     }
 
@@ -61,7 +66,12 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in GetByIdAsync for {EntityType} with ID {Id}", typeof(TEntity).Name, id);
+            _logger.LogError(
+                ex,
+                "Error in GetByIdAsync for {EntityType} with ID {Id}",
+                typeof(TEntity).Name,
+                id
+            );
             return BaseResponse<TResponse>.ErrorResult($"Error retrieving {typeof(TEntity).Name}");
         }
     }
@@ -78,7 +88,9 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in GetByIdsAsync for {EntityType}", typeof(TEntity).Name);
-            return BaseResponse<List<TResponse>>.ErrorResult($"Error retrieving {typeof(TEntity).Name} list");
+            return BaseResponse<List<TResponse>>.ErrorResult(
+                $"Error retrieving {typeof(TEntity).Name} list"
+            );
         }
     }
 
@@ -88,7 +100,8 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
         string includeProperties = null,
         int pageIndex = 1,
         int pageSize = 10,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -101,7 +114,12 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
             // Include properties
             if (!string.IsNullOrEmpty(includeProperties))
             {
-                foreach (var includeProperty in includeProperties.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                foreach (
+                    var includeProperty in includeProperties.Split(
+                        new[] { ',' },
+                        StringSplitOptions.RemoveEmptyEntries
+                    )
+                )
                 {
                     query = query.Include(includeProperty.Trim());
                 }
@@ -116,10 +134,7 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
             var totalCount = await query.CountAsync();
             var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
-            var items = await query
-                .Skip((pageIndex - 1) * pageSize)
-                .Take(pageSize)
-                .ToListAsync();
+            var items = await query.Skip((pageIndex - 1) * pageSize).Take(pageSize).ToListAsync();
 
             var responses = _mapper.Map<List<TResponse>>(items);
 
@@ -132,8 +147,14 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in GetPagedListAsync for {EntityType}", typeof(TEntity).Name);
-            return BaseListResponse<TResponse>.ErrorResult($"Error retrieving paged {typeof(TEntity).Name} list");
+            _logger.LogError(
+                ex,
+                "Error in GetPagedListAsync for {EntityType}",
+                typeof(TEntity).Name
+            );
+            return BaseListResponse<TResponse>.ErrorResult(
+                $"Error retrieving paged {typeof(TEntity).Name} list"
+            );
         }
     }
 
@@ -158,7 +179,10 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
                 return BaseResponse<TResponse>.ErrorResult($"Error saving {typeof(TEntity).Name}");
 
             var response = _mapper.Map<TResponse>(request);
-            return BaseResponse<TResponse>.SuccessResult(response, $"{typeof(TEntity).Name} created successfully");
+            return BaseResponse<TResponse>.SuccessResult(
+                response,
+                $"{typeof(TEntity).Name} created successfully"
+            );
         }
         catch (Exception ex)
         {
@@ -184,15 +208,26 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
             await _repository.AddRangeAsync(requests);
             var result = await _unitOfWork.SaveChangesAsync();
             if (!result)
-                return BaseResponse<List<TResponse>>.ErrorResult($"Error saving {typeof(TEntity).Name} list");
+                return BaseResponse<List<TResponse>>.ErrorResult(
+                    $"Error saving {typeof(TEntity).Name} list"
+                );
 
             var responses = _mapper.Map<List<TResponse>>(requests);
-            return BaseResponse<List<TResponse>>.SuccessResult(responses, $"{typeof(TEntity).Name} list created successfully");
+            return BaseResponse<List<TResponse>>.SuccessResult(
+                responses,
+                $"{typeof(TEntity).Name} list created successfully"
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in CreateRangeAsync for {EntityType}", typeof(TEntity).Name);
-            return BaseResponse<List<TResponse>>.ErrorResult($"Error creating {typeof(TEntity).Name} list");
+            _logger.LogError(
+                ex,
+                "Error in CreateRangeAsync for {EntityType}",
+                typeof(TEntity).Name
+            );
+            return BaseResponse<List<TResponse>>.ErrorResult(
+                $"Error creating {typeof(TEntity).Name} list"
+            );
         }
     }
 
@@ -220,11 +255,19 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
                 return BaseResponse<TResponse>.ErrorResult($"Error saving {typeof(TEntity).Name}");
 
             var response = _mapper.Map<TResponse>(existingEntity);
-            return BaseResponse<TResponse>.SuccessResult(response, $"{typeof(TEntity).Name} updated successfully");
+            return BaseResponse<TResponse>.SuccessResult(
+                response,
+                $"{typeof(TEntity).Name} updated successfully"
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in UpdateAsync for {EntityType} with ID {Id}", typeof(TEntity).Name, id);
+            _logger.LogError(
+                ex,
+                "Error in UpdateAsync for {EntityType} with ID {Id}",
+                typeof(TEntity).Name,
+                id
+            );
             return BaseResponse<TResponse>.ErrorResult($"Error updating {typeof(TEntity).Name}");
         }
     }
@@ -241,11 +284,19 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
             if (!result)
                 return BaseResponse<bool>.ErrorResult($"{typeof(TEntity).Name} not found");
 
-            return BaseResponse<bool>.SuccessResult(true, $"{typeof(TEntity).Name} deleted successfully");
+            return BaseResponse<bool>.SuccessResult(
+                true,
+                $"{typeof(TEntity).Name} deleted successfully"
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in DeleteAsync for {EntityType} with ID {Id}", typeof(TEntity).Name, id);
+            _logger.LogError(
+                ex,
+                "Error in DeleteAsync for {EntityType} with ID {Id}",
+                typeof(TEntity).Name,
+                id
+            );
             return BaseResponse<bool>.ErrorResult($"Error deleting {typeof(TEntity).Name}");
         }
     }
@@ -259,13 +310,22 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
 
             var result = await _unitOfWork.SaveChangesAsync();
             if (!result)
-                return BaseResponse<bool>.ErrorResult($"Error deleting {typeof(TEntity).Name} list");
+                return BaseResponse<bool>.ErrorResult(
+                    $"Error deleting {typeof(TEntity).Name} list"
+                );
 
-            return BaseResponse<bool>.SuccessResult(true, $"{typeof(TEntity).Name} list deleted successfully");
+            return BaseResponse<bool>.SuccessResult(
+                true,
+                $"{typeof(TEntity).Name} list deleted successfully"
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in DeleteRangeAsync for {EntityType}", typeof(TEntity).Name);
+            _logger.LogError(
+                ex,
+                "Error in DeleteRangeAsync for {EntityType}",
+                typeof(TEntity).Name
+            );
             return BaseResponse<bool>.ErrorResult($"Error deleting {typeof(TEntity).Name} list");
         }
     }
@@ -286,7 +346,8 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
             // Get current count of entities for today
             var today = now.Date;
             var tomorrow = today.AddDays(1);
-            var currentCount = _repository.GetQueryable()
+            var currentCount = _repository
+                .GetQueryable()
                 .Count(e => e.CreatedDate >= today && e.CreatedDate < tomorrow);
 
             // Generate sequence number

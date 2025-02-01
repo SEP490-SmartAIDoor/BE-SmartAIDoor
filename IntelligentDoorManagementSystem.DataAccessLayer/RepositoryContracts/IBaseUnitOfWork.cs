@@ -4,9 +4,11 @@ namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.In
 
 public interface IBaseUnitOfWork : IDisposable
 {
-    IBaseRepository<TEntity> GetRepositoryByEntity<TEntity>() where TEntity : BaseEntity;
+    IBaseRepository<TEntity> GetRepositoryByEntity<TEntity>()
+        where TEntity : BaseEntity;
 
-    TRepository GetRepository<TRepository>() where TRepository : IBaseRepository;
+    TRepository GetRepository<TRepository>()
+        where TRepository : IBaseRepository;
 
     Task<bool> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

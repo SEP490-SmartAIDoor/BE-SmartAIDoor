@@ -11,12 +11,15 @@ public class SubscriptionRepository : BaseRepository<Subscription>, ISubscriptio
 {
     private readonly ApplicationDbContext _context;
     private readonly IMapper _mapper;
-    public SubscriptionRepository(ApplicationDbContext dbContext) : base(dbContext)
+
+    public SubscriptionRepository(ApplicationDbContext dbContext)
+        : base(dbContext)
     {
         _context = dbContext;
     }
 
-    public SubscriptionRepository(ApplicationDbContext dbContext, IMapper mapper) : base(dbContext, mapper)
+    public SubscriptionRepository(ApplicationDbContext dbContext, IMapper mapper)
+        : base(dbContext, mapper)
     {
         _context = dbContext;
         _mapper = mapper;

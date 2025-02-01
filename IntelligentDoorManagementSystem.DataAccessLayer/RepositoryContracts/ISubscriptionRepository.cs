@@ -2,6 +2,4 @@
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 
-public interface ISubscriptionRepository : IBaseRepository<Subscription>
-{
-}
+public interface ISubscriptionRepository : IBaseRepository<Subscription> { }

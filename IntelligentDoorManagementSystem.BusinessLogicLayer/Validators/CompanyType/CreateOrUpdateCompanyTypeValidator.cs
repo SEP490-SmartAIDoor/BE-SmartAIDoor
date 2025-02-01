@@ -1,14 +1,15 @@
-﻿using BusinessLogicLayer.Models.Requests.CompanyTypeRequest;
-using FluentValidation;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using BusinessLogicLayer.Models.Requests.CompanyTypeRequest;
+using FluentValidation;
 
 namespace BusinessLogicLayer.Validators.CompanyType
 {
-    public class CreateOrUpdateCompanyTypeValidator : AbstractValidator<CreateOrUpdateCompanyTypeRequest>
+    public class CreateOrUpdateCompanyTypeValidator
+        : AbstractValidator<CreateOrUpdateCompanyTypeRequest>
     {
         public CreateOrUpdateCompanyTypeValidator()
         {

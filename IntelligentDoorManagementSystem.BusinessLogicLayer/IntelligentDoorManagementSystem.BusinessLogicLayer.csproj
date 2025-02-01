@@ -9,7 +9,7 @@
 
     <!-- Include Folder Structure if needed -->
     <ItemGroup>
-        <Folder Include="Validators\" />
+        <Folder Include="Models\Requests\CompanyRequest\" />
     </ItemGroup>
 
     <!-- Package References -->

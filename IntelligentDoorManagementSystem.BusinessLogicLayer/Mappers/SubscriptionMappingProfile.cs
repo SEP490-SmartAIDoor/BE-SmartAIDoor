@@ -9,7 +9,10 @@ public class SubscriptionMappingProfile : Profile
 {
     public SubscriptionMappingProfile()
     {
-        CreateMap<CreateOrUpdateSubscriptionRequest, Subscription>().ReverseMap();
+        CreateMap<CreateOrUpdateSubscriptionRequest, Subscription>()
+            .ReverseMap()
+            .ForMember(dest => dest.Id, opt => opt.Ignore());
+        ;
         CreateMap<Subscription, SubscriptionResponse>().ReverseMap();
     }
 }

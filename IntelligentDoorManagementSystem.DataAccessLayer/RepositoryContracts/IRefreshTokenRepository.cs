@@ -2,6 +2,4 @@
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 
-public interface IRefreshTokenRepository : IBaseRepository<RefreshToken>
-{
-}
+public interface IRefreshTokenRepository : IBaseRepository<RefreshToken> { }

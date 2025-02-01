@@ -4,5 +4,5 @@ public enum MaintenanceStatus
 {
     INPROGRESS,
     CANCELLED,
-    COMPLETED
+    COMPLETED,
 }

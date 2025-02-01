@@ -10,7 +10,7 @@ public class Gate : BaseEntity
     public DateTime InstallDate { get; set; }
     public GateStatus Status { get; set; }
     public PermissionLevel PermissionLevel { get; set; }
-    
+
     public virtual Room Room { get; set; }
     public virtual ICollection<AccessLog> AccessLogs { get; set; }
     public virtual ICollection<Device> Devices { get; set; }

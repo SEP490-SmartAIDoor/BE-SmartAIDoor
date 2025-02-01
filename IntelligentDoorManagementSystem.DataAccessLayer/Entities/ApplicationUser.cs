@@ -4,7 +4,7 @@ public class ApplicationUser : BaseEntity
 {
     public string PersonName { get; set; }
     public string Email { get; set; }
-    public string PasswordHash  { get; set; }
+    public string PasswordHash { get; set; }
     public DateTime? DateOfBirth { get; set; }
     public string? Gender { get; set; }
     public string? PhoneNumber { get; set; }

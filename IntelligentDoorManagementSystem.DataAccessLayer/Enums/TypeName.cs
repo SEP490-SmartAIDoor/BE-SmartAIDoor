@@ -5,5 +5,5 @@ public enum TypeName
     SMALL,
     MEDIUM,
     LARGE,
-    ENTERPRISE
+    ENTERPRISE,
 }

@@ -2,9 +2,8 @@
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 
-public interface IBaseRepository
-{
-}
+public interface IBaseRepository { }
+
 public interface IBaseRepository<TEntity> : IBaseRepository
     where TEntity : BaseEntity
 {

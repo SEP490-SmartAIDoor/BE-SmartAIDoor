@@ -2,6 +2,4 @@
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 
-public interface IUserRoleRepository : IBaseRepository<UserRole>
-{
-}
+public interface IUserRoleRepository : IBaseRepository<UserRole> { }

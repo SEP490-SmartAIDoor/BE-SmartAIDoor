@@ -8,10 +8,9 @@ public record LoginResponse(
     string? Message,
     string? Role,
     Guid? UserId,
-    string Email)
+    string Email
+)
 {
-    public LoginResponse() : this(default, default, default, default, default,
-        default, default, default)
-    {
-    }
+    public LoginResponse()
+        : this(default, default, default, default, default, default, default, default) { }
 }

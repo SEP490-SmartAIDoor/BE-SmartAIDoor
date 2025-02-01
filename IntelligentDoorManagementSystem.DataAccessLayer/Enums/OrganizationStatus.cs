@@ -3,5 +3,5 @@
 public enum OrganizationStatus
 {
     ACTIVE,
-    INACTIVE
+    INACTIVE,
 }

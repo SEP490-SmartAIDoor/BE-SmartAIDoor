@@ -3,5 +3,5 @@
 public enum TicketType
 {
     GATE,
-    DEVICE
+    DEVICE,
 }

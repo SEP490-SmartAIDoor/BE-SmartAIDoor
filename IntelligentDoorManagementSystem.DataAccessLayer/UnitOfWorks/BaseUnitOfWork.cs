@@ -7,7 +7,8 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interf
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks;
 
-public class BaseUnitOfWork<TContext> : IBaseUnitOfWork where TContext : ApplicationDbContext
+public class BaseUnitOfWork<TContext> : IBaseUnitOfWork
+    where TContext : ApplicationDbContext
 {
     private readonly TContext _context;
     private readonly IServiceProvider _serviceProvider;
@@ -34,14 +35,16 @@ public class BaseUnitOfWork<TContext> : IBaseUnitOfWork where TContext : Applica
 
     protected virtual void Dispose(bool disposing)
     {
-        if (disposing) _context.Dispose();
+        if (disposing)
+            _context.Dispose();
     }
 
     #endregion
 
     #region GetRepository<TRepository>() + GetRepositoryByEntity<TEntity>()
 
-    public TRepository GetRepository<TRepository>() where TRepository : IBaseRepository
+    public TRepository GetRepository<TRepository>()
+        where TRepository : IBaseRepository
     {
         if (_serviceProvider != null)
         {
@@ -52,7 +55,8 @@ public class BaseUnitOfWork<TContext> : IBaseUnitOfWork where TContext : Applica
         return default;
     }
 
-    public IBaseRepository<TEntity> GetRepositoryByEntity<TEntity>() where TEntity : BaseEntity
+    public IBaseRepository<TEntity> GetRepositoryByEntity<TEntity>()
+        where TEntity : BaseEntity
     {
         var properties = GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance);
         var type = typeof(IBaseRepository<TEntity>);

@@ -15,11 +15,16 @@ public class EmailService : IEmailService
 
     public async Task SendEmailAsync(string to, string subject, string otp, int expiryMinutes)
     {
-        var htmlTemplatePath = Path.Combine(Directory.GetCurrentDirectory(), "Templates", "OtpEmailTemplate.html");
+        var htmlTemplatePath = Path.Combine(
+            Directory.GetCurrentDirectory(),
+            "Templates",
+            "OtpEmailTemplate.html"
+        );
         var emailBody = await File.ReadAllTextAsync(htmlTemplatePath);
 
         // Replace placeholders in the email template
-        emailBody = emailBody.Replace("{{OTP}}", otp)
+        emailBody = emailBody
+            .Replace("{{OTP}}", otp)
             .Replace("{{ExpiryMinutes}}", expiryMinutes.ToString());
 
         var smtpClient = new SmtpClient
@@ -30,7 +35,7 @@ public class EmailService : IEmailService
                 _configuration["SMTP:Username"],
                 _configuration["SMTP:Password"]
             ),
-            EnableSsl = true
+            EnableSsl = true,
         };
 
         var mailMessage = new MailMessage
@@ -38,7 +43,7 @@ public class EmailService : IEmailService
             From = new MailAddress(_configuration["SMTP:Username"]),
             Subject = subject,
             Body = emailBody,
-            IsBodyHtml = true
+            IsBodyHtml = true,
         };
 
         mailMessage.To.Add(to);

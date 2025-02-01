@@ -13,16 +13,23 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 
-public class SubscriptionService : BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>, ISubscriptionService
+public class SubscriptionService
+    : BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>,
+        ISubscriptionService
 {
     private readonly IUnitOfWork _unitOfWork;
-    private readonly ILogger<BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>> _logger;
+    private readonly ILogger<
+        BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>
+    > _logger;
     private readonly IBaseRepository<CompanyType> _companyTypeRepository;
 
     public SubscriptionService(
         IUnitOfWork unitOfWork,
         IMapper mapper,
-        ILogger<BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>> logger)
+        ILogger<
+            BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>
+        > logger
+    )
         : base(unitOfWork, mapper, logger)
     {
         _unitOfWork = unitOfWork;
@@ -30,7 +37,9 @@ public class SubscriptionService : BaseService<Subscription, SubscriptionRespons
         _companyTypeRepository = _unitOfWork.GetRepositoryByEntity<CompanyType>();
     }
 
-    public override async Task<BaseResponse<SubscriptionResponse>> CreateAsync(CreateOrUpdateSubscriptionRequest request)
+    public override async Task<BaseResponse<SubscriptionResponse>> CreateAsync(
+        CreateOrUpdateSubscriptionRequest request
+    )
     {
         try
         {
@@ -38,7 +47,8 @@ public class SubscriptionService : BaseService<Subscription, SubscriptionRespons
             if (companyType == null)
             {
                 return BaseResponse<SubscriptionResponse>.ErrorResult(
-                    $"CompanyType with ID {request.CompanyTypeID} not found.");
+                    $"CompanyType with ID {request.CompanyTypeID} not found."
+                );
             }
 
             var subscription = _mapper.Map<Subscription>(request);
@@ -52,36 +62,46 @@ public class SubscriptionService : BaseService<Subscription, SubscriptionRespons
             await _unitOfWork.SaveChangesAsync();
 
             var response = _mapper.Map<SubscriptionResponse>(subscription);
-            return BaseResponse<SubscriptionResponse>.SuccessResult(response, "Subscription created successfully");
+            return BaseResponse<SubscriptionResponse>.SuccessResult(
+                response,
+                "Subscription created successfully"
+            );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error creating subscription");
             return BaseResponse<SubscriptionResponse>.ErrorResult(
                 "An error occurred while creating the subscription",
-                new List<string> { ex.Message });
+                new List<string> { ex.Message }
+            );
         }
     }
 
-    public override async Task<BaseResponse<SubscriptionResponse>> UpdateAsync(Guid id, CreateOrUpdateSubscriptionRequest request)
+    public override async Task<BaseResponse<SubscriptionResponse>> UpdateAsync(
+        Guid id,
+        CreateOrUpdateSubscriptionRequest request
+    )
     {
         try
         {
-            var existingSubscription = await _repository.GetQueryable()
+            var existingSubscription = await _repository
+                .GetQueryable()
                 .Include(s => s.CompanyType)
                 .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
 
             if (existingSubscription == null)
             {
                 return BaseResponse<SubscriptionResponse>.ErrorResult(
-                    $"Subscription with ID {id} not found.");
+                    $"Subscription with ID {id} not found."
+                );
             }
 
             var companyType = await _companyTypeRepository.GetById(request.CompanyTypeID);
             if (companyType == null)
             {
                 return BaseResponse<SubscriptionResponse>.ErrorResult(
-                    $"CompanyType with ID {request.CompanyTypeID} not found.");
+                    $"CompanyType with ID {request.CompanyTypeID} not found."
+                );
             }
 
             _mapper.Map(request, existingSubscription);
@@ -93,22 +113,29 @@ public class SubscriptionService : BaseService<Subscription, SubscriptionRespons
             await _unitOfWork.SaveChangesAsync();
 
             var response = _mapper.Map<SubscriptionResponse>(existingSubscription);
-            return BaseResponse<SubscriptionResponse>.SuccessResult(response, "Subscription updated successfully");
+            return BaseResponse<SubscriptionResponse>.SuccessResult(
+                response,
+                "Subscription updated successfully"
+            );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error updating subscription");
             return BaseResponse<SubscriptionResponse>.ErrorResult(
                 "An error occurred while updating the subscription",
-                new List<string> { ex.Message });
+                new List<string> { ex.Message }
+            );
         }
     }
 
-    public override async Task<BaseResponse<List<SubscriptionResponse>>> GetAllAsync(CancellationToken cancellationToken = default)
+    public override async Task<BaseResponse<List<SubscriptionResponse>>> GetAllAsync(
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
-            var subscriptions = await _repository.GetQueryable(cancellationToken)
+            var subscriptions = await _repository
+                .GetQueryable(cancellationToken)
                 .Include(s => s.CompanyType)
                 .Where(s => !s.IsDeleted)
                 .ToListAsync(cancellationToken);
@@ -119,7 +146,9 @@ public class SubscriptionService : BaseService<Subscription, SubscriptionRespons
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error retrieving subscriptions");
-            return BaseResponse<List<SubscriptionResponse>>.ErrorResult("Error retrieving subscriptions");
+            return BaseResponse<List<SubscriptionResponse>>.ErrorResult(
+                "Error retrieving subscriptions"
+            );
         }
     }
 
@@ -127,13 +156,16 @@ public class SubscriptionService : BaseService<Subscription, SubscriptionRespons
     {
         try
         {
-            var subscription = await _repository.GetQueryable()
+            var subscription = await _repository
+                .GetQueryable()
                 .Include(s => s.CompanyType)
                 .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
 
             if (subscription == null)
             {
-                return BaseResponse<SubscriptionResponse>.ErrorResult($"Subscription with ID {id} not found");
+                return BaseResponse<SubscriptionResponse>.ErrorResult(
+                    $"Subscription with ID {id} not found"
+                );
             }
 
             var response = _mapper.Map<SubscriptionResponse>(subscription);

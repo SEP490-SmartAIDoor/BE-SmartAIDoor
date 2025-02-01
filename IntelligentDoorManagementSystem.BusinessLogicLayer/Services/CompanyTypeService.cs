@@ -1,4 +1,9 @@
-﻿using AutoMapper;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using AutoMapper;
 using BusinessLogicLayer.Models.Requests.CompanyTypeRequest;
 using BusinessLogicLayer.Models.Requests.SubscriptionRequest;
 using BusinessLogicLayer.ServiceContracts;
@@ -8,20 +13,27 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscr
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace BusinessLogicLayer.Services
 {
-    public class CompanyTypeService : BaseService<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest>, ICompanyTypeService
+    public class CompanyTypeService
+        : BaseService<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest>,
+            ICompanyTypeService
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
-        private readonly ILogger<BaseService<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest>> _logger;
-        public CompanyTypeService(IUnitOfWork unitOfWork, IMapper mapper, ILogger<BaseService<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest>> logger) : base(unitOfWork, mapper, logger)
+        private readonly ILogger<
+            BaseService<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest>
+        > _logger;
+
+        public CompanyTypeService(
+            IUnitOfWork unitOfWork,
+            IMapper mapper,
+            ILogger<
+                BaseService<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest>
+            > logger
+        )
+            : base(unitOfWork, mapper, logger)
         {
             _unitOfWork = unitOfWork;
             _mapper = mapper;

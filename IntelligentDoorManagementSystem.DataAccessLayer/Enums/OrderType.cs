@@ -5,5 +5,5 @@ public enum OrderType
     NEW,
     UPGRADE,
     FACE,
-    DEVICE
+    DEVICE,
 }

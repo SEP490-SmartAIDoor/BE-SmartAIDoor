@@ -8,7 +8,8 @@ public class RefreshTokenRepository : BaseRepository<RefreshToken>, IRefreshToke
 {
     private readonly ApplicationDbContext _context;
 
-    public RefreshTokenRepository(ApplicationDbContext context) : base(context)
+    public RefreshTokenRepository(ApplicationDbContext context)
+        : base(context)
     {
         _context = context;
     }

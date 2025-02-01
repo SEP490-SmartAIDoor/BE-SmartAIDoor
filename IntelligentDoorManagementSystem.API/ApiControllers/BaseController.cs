@@ -16,7 +16,8 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
 
     protected BaseController(
         IBaseService<TEntity, TResponse, T> service,
-        ILogger<BaseController<TEntity, TResponse, T>> logger)
+        ILogger<BaseController<TEntity, TResponse, T>> logger
+    )
     {
         _service = service;
         _logger = logger;
@@ -26,7 +27,8 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
 
     [HttpGet]
     public virtual async Task<ActionResult<BaseResponse<List<TResponse>>>> GetAll(
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -39,7 +41,10 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in GetAll for {EntityType}", typeof(TEntity).Name);
-            return StatusCode(500, BaseResponse<List<TResponse>>.ErrorResult("Internal server error"));
+            return StatusCode(
+                500,
+                BaseResponse<List<TResponse>>.ErrorResult("Internal server error")
+            );
         }
     }
 
@@ -56,7 +61,12 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in GetById for {EntityType} with ID {Id}", typeof(TEntity).Name, id);
+            _logger.LogError(
+                ex,
+                "Error in GetById for {EntityType} with ID {Id}",
+                typeof(TEntity).Name,
+                id
+            );
             return StatusCode(500, BaseResponse<TResponse>.ErrorResult("Internal server error"));
         }
     }
@@ -67,7 +77,8 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
         [FromQuery] int pageSize = 10,
         [FromQuery] string searchTerm = "",
         [FromQuery] string orderBy = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -75,7 +86,8 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
                 pageIndex: pageIndex,
                 pageSize: pageSize,
                 orderBy: orderBy,
-                cancellationToken: cancellationToken);
+                cancellationToken: cancellationToken
+            );
 
             if (!response.Success)
                 return BadRequest(response);
@@ -85,7 +97,10 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in GetPaged for {EntityType}", typeof(TEntity).Name);
-            return StatusCode(500, BaseListResponse<TResponse>.ErrorResult("Internal server error"));
+            return StatusCode(
+                500,
+                BaseListResponse<TResponse>.ErrorResult("Internal server error")
+            );
         }
     }
 
@@ -100,13 +115,15 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
         {
             if (!ModelState.IsValid)
             {
-                return BadRequest(BaseResponse<TResponse>.ErrorResult(
-                    "Invalid request",
-                    ModelState.Values
-                        .SelectMany(v => v.Errors)
-                        .Select(e => e.ErrorMessage)
-                        .ToList()
-                ));
+                return BadRequest(
+                    BaseResponse<TResponse>.ErrorResult(
+                        "Invalid request",
+                        ModelState
+                            .Values.SelectMany(v => v.Errors)
+                            .Select(e => e.ErrorMessage)
+                            .ToList()
+                    )
+                );
             }
             var response = await _service.CreateAsync(entity);
             if (!response.Success)
@@ -122,19 +139,23 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
     }
 
     [HttpPost("bulk")]
-    public virtual async Task<ActionResult<BaseResponse<List<TResponse>>>> CreateRange([FromBody] List<T> entities)
+    public virtual async Task<ActionResult<BaseResponse<List<TResponse>>>> CreateRange(
+        [FromBody] List<T> entities
+    )
     {
         try
         {
             if (!ModelState.IsValid)
             {
-                return BadRequest(BaseResponse<List<TResponse>>.ErrorResult(
-                    "Invalid request",
-                    ModelState.Values
-                        .SelectMany(v => v.Errors)
-                        .Select(e => e.ErrorMessage)
-                        .ToList()
-                ));
+                return BadRequest(
+                    BaseResponse<List<TResponse>>.ErrorResult(
+                        "Invalid request",
+                        ModelState
+                            .Values.SelectMany(v => v.Errors)
+                            .Select(e => e.ErrorMessage)
+                            .ToList()
+                    )
+                );
             }
 
             var response = await _service.CreateRangeAsync(entities);
@@ -146,7 +167,10 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in CreateRange for {EntityType}", typeof(TEntity).Name);
-            return StatusCode(500, BaseResponse<List<TResponse>>.ErrorResult("Internal server error"));
+            return StatusCode(
+                500,
+                BaseResponse<List<TResponse>>.ErrorResult("Internal server error")
+            );
         }
     }
 
@@ -155,19 +179,24 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
     #region PUT Methods
 
     [HttpPut("{id}")]
-    public virtual async Task<ActionResult<BaseResponse<TResponse>>> Update(Guid id, [FromBody] T entity)
+    public virtual async Task<ActionResult<BaseResponse<TResponse>>> Update(
+        Guid id,
+        [FromBody] T entity
+    )
     {
         try
         {
             if (!ModelState.IsValid)
             {
-                return BadRequest(BaseResponse<TResponse>.ErrorResult(
-                    "Invalid request",
-                    ModelState.Values
-                        .SelectMany(v => v.Errors)
-                        .Select(e => e.ErrorMessage)
-                        .ToList()
-                ));
+                return BadRequest(
+                    BaseResponse<TResponse>.ErrorResult(
+                        "Invalid request",
+                        ModelState
+                            .Values.SelectMany(v => v.Errors)
+                            .Select(e => e.ErrorMessage)
+                            .ToList()
+                    )
+                );
             }
 
             var response = await _service.UpdateAsync(id, entity);
@@ -178,7 +207,12 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in Update for {EntityType} with ID {Id}", typeof(TEntity).Name, id);
+            _logger.LogError(
+                ex,
+                "Error in Update for {EntityType} with ID {Id}",
+                typeof(TEntity).Name,
+                id
+            );
             return StatusCode(500, BaseResponse<TResponse>.ErrorResult("Internal server error"));
         }
     }
@@ -200,13 +234,20 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in Delete for {EntityType} with ID {Id}", typeof(TEntity).Name, id);
+            _logger.LogError(
+                ex,
+                "Error in Delete for {EntityType} with ID {Id}",
+                typeof(TEntity).Name,
+                id
+            );
             return StatusCode(500, BaseResponse<bool>.ErrorResult("Internal server error"));
         }
     }
 
     [HttpDelete("bulk")]
-    public virtual async Task<ActionResult<BaseResponse<bool>>> DeleteRange([FromBody] List<Guid> ids)
+    public virtual async Task<ActionResult<BaseResponse<bool>>> DeleteRange(
+        [FromBody] List<Guid> ids
+    )
     {
         try
         {

@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
-using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Auth;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 
@@ -25,22 +25,24 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             var seedRoles = await _authService.SeedRolesAsync();
             return Ok(seedRoles);
         }
-        
+
         [HttpPost("google")]
         public async Task<IActionResult> LoginGoogle([FromBody] ExternalAuthRequest request)
         {
             var result = await _authService.HandleExternalLogin(request);
             if (!result.IsSucceed)
             {
-                return BadRequest(new ExternalAuthResponse
-                {
-                    IsSucceed = false,
-                    ErrorMessage = result.ErrorMessage,
-                    Token = null,
-                    Email = null,
-                    Role = null,
-                    UserId = null,
-                });
+                return BadRequest(
+                    new ExternalAuthResponse
+                    {
+                        IsSucceed = false,
+                        ErrorMessage = result.ErrorMessage,
+                        Token = null,
+                        Email = null,
+                        Role = null,
+                        UserId = null,
+                    }
+                );
             }
 
             return Ok(result);
@@ -53,17 +55,13 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             try
             {
                 await _authService.SetPasswordAsync(request);
-                return Ok(new
-                {
-                    message = "Password updated successfully."
-                });
+                return Ok(new { message = "Password updated successfully." });
             }
             catch (Exception e)
             {
                 return BadRequest(new { message = e.Message });
             }
         }
-
 
         [HttpPost("register")]
         public async Task<IActionResult> Register([FromBody] RegisterRequest model)
@@ -82,7 +80,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
-
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest model)
         {
@@ -96,7 +93,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 return BadRequest(new { message = "Username or password is incorrect" });
             }
         }
-
 
         [HttpPost("token")]
         [Authorize]
@@ -113,7 +109,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
-
         [HttpPut("role")]
         public async Task<IActionResult> UpdateRole([FromBody] UpdateRoleRequest model)
         {
@@ -128,7 +123,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
-
         [HttpPost("otp")]
         public async Task<IActionResult> VerifyOtp([FromBody] VerifyOtpRequest model)
         {
@@ -141,7 +135,9 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 if (!isValid)
                     return BadRequest(new { message = "Invalid or expired OTP." });
 
-                return Ok(new { message = "OTP verified successfully. Your account is now active." });
+                return Ok(
+                    new { message = "OTP verified successfully. Your account is now active." }
+                );
             }
             catch (Exception ex)
             {

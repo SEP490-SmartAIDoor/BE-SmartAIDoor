@@ -15,7 +15,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddDataAccessLayer(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration
+    )
     {
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();

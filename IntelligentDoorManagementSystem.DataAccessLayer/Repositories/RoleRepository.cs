@@ -10,7 +10,8 @@ namespace DataAccessLayer.Repositories
     {
         private readonly ApplicationDbContext _context;
 
-        public RoleRepository(ApplicationDbContext context) : base(context)
+        public RoleRepository(ApplicationDbContext context)
+            : base(context)
         {
             _context = context;
         }

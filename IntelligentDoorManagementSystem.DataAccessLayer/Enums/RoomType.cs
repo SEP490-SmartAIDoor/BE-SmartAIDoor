@@ -3,5 +3,5 @@
 public enum RoomType
 {
     OFFICE,
-    MEETING
+    MEETING,
 }

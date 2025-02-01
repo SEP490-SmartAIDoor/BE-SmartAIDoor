@@ -8,6 +8,6 @@ public class Device : BaseEntity
     public DateTime InstallDate { get; set; }
     public string Manufacturer { get; set; }
     public string Model { get; set; }
-    
+
     public virtual Gate Gate { get; set; }
 }

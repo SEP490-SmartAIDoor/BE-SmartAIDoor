@@ -11,7 +11,11 @@ namespace IntelligentDoorManagementSystem.API
 
         public override async Task OnConnectedAsync()
         {
-            await Clients.All.SendAsync("ReceiveMessage", "System", "A new user has joined the chat");
+            await Clients.All.SendAsync(
+                "ReceiveMessage",
+                "System",
+                "A new user has joined the chat"
+            );
             await base.OnConnectedAsync();
         }
 

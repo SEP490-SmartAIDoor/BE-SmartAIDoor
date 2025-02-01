@@ -8,7 +8,7 @@ on:
 env:
   AZURE_CONTAINER_REGISTRY: smartaidoor
   RESOURCE_GROUP: SmartDoorAI
-  AZURE_WEB_APP_NAME: smartaidoorapi
+  AZURE_WEB_APP_NAME: smartaidoor-api
 
 jobs:
   build-and-deploy:

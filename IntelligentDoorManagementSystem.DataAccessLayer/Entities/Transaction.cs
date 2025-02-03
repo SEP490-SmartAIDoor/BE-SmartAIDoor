@@ -1,0 +1,14 @@
+﻿using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
+
+namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+
+public class Transaction : BaseEntity
+{
+    public decimal Amount { get; set; }
+    public Guid UserID { get; set; }
+    public Guid PaymentId { get; set; }
+    public Payment Payment { get; set; }
+    public PaymentTransactionStatus Status { get; set; }
+        
+    public virtual ApplicationUser ApplicationUser { get; set; }
+}

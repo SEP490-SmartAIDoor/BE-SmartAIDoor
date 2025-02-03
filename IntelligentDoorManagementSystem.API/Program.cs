@@ -13,6 +13,7 @@ using Microsoft.OpenApi.Models;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
 using StackExchange.Redis;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -36,7 +37,8 @@ builder
 // Add services to the container.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
-
+// Connect MoMoAPI
+builder.Services.Configure<MomoOptionModel>(builder.Configuration.GetSection("MomoAPI"));
 // Configure JWT authentication
 var jwtSettings = builder.Configuration.GetSection("JWT");
 var secretKey = jwtSettings.GetValue<string>("SecretKey");

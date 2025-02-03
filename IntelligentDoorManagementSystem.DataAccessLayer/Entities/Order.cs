@@ -4,7 +4,6 @@ namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
 public class Order : BaseEntity
 {
-    public Guid OrderDetailID { get; set; }
     public Guid UserID { get; set; }
     public DateTime OrderDate { get; set; }
     public double TotalPrice { get; set; }
@@ -14,7 +13,8 @@ public class Order : BaseEntity
     public OrderType OrderType { get; set; }
     public OrderStatus OrderStatus { get; set; }
     public int AddonQuantity { get; set; }
-
+    
+    public virtual Payment Payment { get; set; }
     public virtual ApplicationUser ApplicationUser { get; set; }
     public virtual ICollection<Invoice> Invoices { get; set; }
 }

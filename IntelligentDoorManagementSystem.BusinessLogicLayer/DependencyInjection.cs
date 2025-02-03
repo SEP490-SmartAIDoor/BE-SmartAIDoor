@@ -1,5 +1,7 @@
 using BusinessLogicLayer.ServiceContracts;
+using BusinessLogicLayer.ServiceContracts.Momo;
 using BusinessLogicLayer.Services;
+using BusinessLogicLayer.Services.Momo;
 using BusinessLogicLayer.Validators.CompanyType;
 using BusinessLogicLayer.Validators.Organization;
 using BusinessLogicLayer.Validators.Subscription;
@@ -25,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<ISubscriptionService, SubscriptionService>();
         services.AddScoped<ICompanyTypeService, CompanyTypeService>();
         services.AddScoped<IOrganizationService, OrganizationService>();
+        services.AddScoped<IMomoService, MomoService>();
 
         // Validators
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();

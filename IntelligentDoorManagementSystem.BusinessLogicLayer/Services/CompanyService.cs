@@ -68,7 +68,6 @@ namespace BusinessLogicLayer.Services
                     .GetRepositoryByEntity<Organization>()
                     .GetQueryable()
                     .FirstOrDefaultAsync(o => o.Id == request.OrganizationID && !o.IsDeleted);
-
                 if (organization == null)
                 {
                     return BaseResponse<CompanyResponse>.ErrorResult("Organization not found");
@@ -88,7 +87,6 @@ namespace BusinessLogicLayer.Services
                     .GetRepositoryByEntity<CompanyType>()
                     .GetQueryable()
                     .FirstOrDefaultAsync(ct => ct.Id == request.CompanyTypeID && !ct.IsDeleted);
-
                 if (companyType == null)
                 {
                     return BaseResponse<CompanyResponse>.ErrorResult("Company type not found");
@@ -106,37 +104,26 @@ namespace BusinessLogicLayer.Services
                 // Create location
                 var location = _mapper.Map<Location>(request.Location);
                 location.Code = GenerateCode(typeof(Location).Name.ToUpper());
-                location.CompanyID = company.Id; // Link to new company
+                location.CompanyID = company.Id;
                 location.CreatedBy = userPersonName;
                 location.LastUpdatedBy = userPersonName;
                 location.CreatedDate = DateTime.UtcNow;
                 location.LastUpdatedDate = DateTime.UtcNow;
                 location.IsDeleted = false;
 
-                // Save both entities
-                using (
-                    var transaction = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled)
-                )
+                CompanyResponse response = null;
+                await _unitOfWork.ExecuteInTransactionAsync(async () =>
                 {
-                    try
-                    {
-                        await _unitOfWork.GetRepositoryByEntity<Company>().AddAsync(company);
-                        await _unitOfWork.SaveChangesAsync();
+                    await _unitOfWork.GetRepositoryByEntity<Company>().AddAsync(company);
+                    await _unitOfWork.SaveChangesAsync();
 
-                        location.CompanyID = company.Id;
-                        await _unitOfWork.GetRepositoryByEntity<Location>().AddAsync(location);
-                        await _unitOfWork.SaveChangesAsync();
+                    location.CompanyID = company.Id;
+                    await _unitOfWork.GetRepositoryByEntity<Location>().AddAsync(location);
+                    await _unitOfWork.SaveChangesAsync();
 
-                        transaction.Complete();
-                    }
-                    catch (Exception)
-                    {
-                        // Transaction will automatically rollback if not completed
-                        throw;
-                    }
-                }
+                    response = _mapper.Map<CompanyResponse>(company);
+                });
 
-                var response = _mapper.Map<CompanyResponse>(company);
                 return BaseResponse<CompanyResponse>.SuccessResult(
                     response,
                     "Company created successfully"

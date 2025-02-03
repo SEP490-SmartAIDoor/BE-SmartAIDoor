@@ -475,6 +475,7 @@ public class AuthService : IAuthService
         var claims = new List<Claim>
         {
             new Claim("uid", user.Id.ToString()),
+            new Claim(ClaimTypes.Email, user.Email),
             new Claim("r", userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER"),
         };
 

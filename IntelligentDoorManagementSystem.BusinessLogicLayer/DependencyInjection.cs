@@ -36,6 +36,9 @@ public static class DependencyInjection
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
 
+        // Add Http Context Accessor
+        services.AddHttpContextAccessor();
+
         return services;
     }
 }

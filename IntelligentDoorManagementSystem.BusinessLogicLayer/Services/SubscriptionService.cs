@@ -1,8 +1,10 @@
 ﻿using AutoMapper;
+using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.SubscriptionRequest;
 using DataAccessLayer.Repositories.CompanyTypeRepo;
 using DataAccessLayer.Repositories.SubscriptionRepo;
 using DataAccessLayer.RepositoryContracts.Interfaces;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription;
@@ -18,31 +20,43 @@ public class SubscriptionService
         ISubscriptionService
 {
     private readonly IUnitOfWork _unitOfWork;
-    private readonly ILogger<
-        BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>
-    > _logger;
+    private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly ILogger<BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>> _logger;
 
     public SubscriptionService(
         IUnitOfWork unitOfWork,
         IMapper mapper,
-        ILogger<
-            BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>
-        > logger
-    )
-        : base(unitOfWork, mapper, logger)
+        ILogger<BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>> logger,
+        IHttpContextAccessor httpContextAccessor
+    ) : base(unitOfWork, mapper, logger)
     {
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _httpContextAccessor = httpContextAccessor;
     }
 
-    public override async Task<BaseResponse<SubscriptionResponse>> CreateAsync(
-        CreateOrUpdateSubscriptionRequest request
-    )
+    private async Task<string> GetUserPersonName(string userId)
+    {
+        var user = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>()
+            .GetQueryable()
+            .FirstOrDefaultAsync(u => u.Id.ToString() == userId);
+
+        if (user == null)
+        {
+            throw new UnauthorizedAccessException("User not found.");
+        }
+
+        return user.PersonName;
+    }
+
+    public override async Task<BaseResponse<SubscriptionResponse>> CreateAsync(CreateOrUpdateSubscriptionRequest request)
     {
         try
         {
-            var companyType = await _unitOfWork
-                .GetRepository<ICompanyTypeRepository>()
+            var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
+            var userPersonName = await GetUserPersonName(currentUserId);
+
+            var companyType = await _unitOfWork.GetRepository<ICompanyTypeRepository>()
                 .GetById(request.CompanyTypeID);
             if (companyType == null)
             {
@@ -57,15 +71,19 @@ public class SubscriptionService
             subscription.Code = GenerateCode(typeof(Subscription).Name.ToUpper());
             subscription.CreatedDate = GetLocalTime();
             subscription.IsDeleted = false;
+            subscription.CreatedBy = userPersonName;
+            subscription.LastUpdatedBy = userPersonName;
 
             await _unitOfWork.GetRepository<ISubscriptionRepository>().AddAsync(subscription);
             await _unitOfWork.SaveChangesAsync();
 
             var response = _mapper.Map<SubscriptionResponse>(subscription);
-            return BaseResponse<SubscriptionResponse>.SuccessResult(
-                response,
-                "Subscription created successfully"
-            );
+            return BaseResponse<SubscriptionResponse>.SuccessResult(response, "Subscription created successfully");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _logger.LogError(ex, "Authorization error creating subscription");
+            return BaseResponse<SubscriptionResponse>.ErrorResult(ex.Message);
         }
         catch (Exception ex)
         {
@@ -77,6 +95,57 @@ public class SubscriptionService
         }
     }
 
+    public override async Task<BaseResponse<List<SubscriptionResponse>>> CreateRangeAsync(List<CreateOrUpdateSubscriptionRequest> requests)
+    {
+        try
+        {
+            var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
+            var userPersonName = await GetUserPersonName(currentUserId);
+
+            var subscriptions = new List<Subscription>();
+            foreach (var request in requests)
+            {
+                var companyType = await _unitOfWork.GetRepository<ICompanyTypeRepository>()
+                    .GetById(request.CompanyTypeID);
+                if (companyType == null)
+                {
+                    return BaseResponse<List<SubscriptionResponse>>.ErrorResult(
+                        $"CompanyType with ID {request.CompanyTypeID} not found."
+                    );
+                }
+
+                var subscription = _mapper.Map<Subscription>(request);
+                subscription.CompanyType = companyType;
+                subscription.CompanyTypeID = companyType.Id;
+                subscription.Code = GenerateCode(typeof(Subscription).Name.ToUpper());
+                subscription.CreatedDate = GetLocalTime();
+                subscription.IsDeleted = false;
+                subscription.CreatedBy = userPersonName;
+                subscription.LastUpdatedBy = userPersonName;
+
+                subscriptions.Add(subscription);
+            }
+
+            await _unitOfWork.GetRepository<ISubscriptionRepository>().AddRangeAsync(subscriptions);
+            await _unitOfWork.SaveChangesAsync();
+
+            var responses = _mapper.Map<List<SubscriptionResponse>>(subscriptions);
+            return BaseResponse<List<SubscriptionResponse>>.SuccessResult(responses, "Subscriptions created successfully");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _logger.LogError(ex, "Authorization error creating subscriptions");
+            return BaseResponse<List<SubscriptionResponse>>.ErrorResult(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating subscriptions");
+            return BaseResponse<List<SubscriptionResponse>>.ErrorResult(
+                "An error occurred while creating the subscriptions",
+                new List<string> { ex.Message }
+            );
+        }
+    }
     public override async Task<BaseResponse<SubscriptionResponse>> UpdateAsync(
         Guid id,
         CreateOrUpdateSubscriptionRequest request
@@ -84,8 +153,10 @@ public class SubscriptionService
     {
         try
         {
-            var existingSubscription = await _unitOfWork
-                .GetRepository<ISubscriptionRepository>()
+            var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
+            var userPersonName = await GetUserPersonName(currentUserId);
+
+            var existingSubscription = await _unitOfWork.GetRepository<ISubscriptionRepository>()
                 .GetQueryable()
                 .Include(s => s.CompanyType)
                 .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
@@ -97,8 +168,7 @@ public class SubscriptionService
                 );
             }
 
-            var companyType = await _unitOfWork
-                .GetRepository<ICompanyTypeRepository>()
+            var companyType = await _unitOfWork.GetRepository<ICompanyTypeRepository>()
                 .GetById(request.CompanyTypeID);
             if (companyType == null)
             {
@@ -107,15 +177,18 @@ public class SubscriptionService
                 );
             }
 
+            existingSubscription.LastUpdatedBy = userPersonName;
             MappingToSubscription(request, existingSubscription, companyType);
 
             await _unitOfWork.SaveChangesAsync();
 
             var response = _mapper.Map<SubscriptionResponse>(existingSubscription);
-            return BaseResponse<SubscriptionResponse>.SuccessResult(
-                response,
-                "Subscription updated successfully"
-            );
+            return BaseResponse<SubscriptionResponse>.SuccessResult(response, "Subscription updated successfully");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _logger.LogError(ex, "Authorization error updating subscription");
+            return BaseResponse<SubscriptionResponse>.ErrorResult(ex.Message);
         }
         catch (Exception ex)
         {

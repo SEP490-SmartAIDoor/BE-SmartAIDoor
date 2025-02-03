@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<ISubscriptionService, SubscriptionService>();
         services.AddScoped<ICompanyTypeService, CompanyTypeService>();
         services.AddScoped<IOrganizationService, OrganizationService>();
+        services.AddScoped<IUserService, UserService>();
 
         // Validators
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();

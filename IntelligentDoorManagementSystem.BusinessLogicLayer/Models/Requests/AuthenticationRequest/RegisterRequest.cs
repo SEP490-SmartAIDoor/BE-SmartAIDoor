@@ -20,7 +20,7 @@ public class RegisterRequest
     public string Gender { get; set; }
 
     [Required]
-    public int PhoneNumber { get; set; }
+    public string PhoneNumber { get; set; }
 
     [Required]
     public DateTime DateOfBirth { get; set; }

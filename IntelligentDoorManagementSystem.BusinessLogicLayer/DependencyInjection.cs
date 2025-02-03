@@ -1,6 +1,8 @@
 using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.Services;
+using BusinessLogicLayer.Validators.Company;
 using BusinessLogicLayer.Validators.CompanyType;
+using BusinessLogicLayer.Validators.Location;
 using BusinessLogicLayer.Validators.Organization;
 using BusinessLogicLayer.Validators.Subscription;
 using FluentValidation;
@@ -25,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<ISubscriptionService, SubscriptionService>();
         services.AddScoped<ICompanyTypeService, CompanyTypeService>();
         services.AddScoped<IOrganizationService, OrganizationService>();
+        services.AddScoped<ICompanyService, CompanyService>();
 
         // Validators
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();
@@ -32,6 +35,8 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
         services.AddValidatorsFromAssemblyContaining<SetPasswordRequestValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateOrganizationValidator>();
+        services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyValidator>();
+        services.AddValidatorsFromAssemblyContaining<CreateOrUpdateLocationValidator>();
 
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

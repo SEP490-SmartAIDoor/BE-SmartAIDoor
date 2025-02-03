@@ -35,7 +35,9 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
 
         [HttpGet]
         [Authorize]
-        public override async Task<ActionResult<BaseResponse<List<OrganizationResponse>>>> GetAll(CancellationToken cancellationToken = default)
+        public override async Task<ActionResult<BaseResponse<List<OrganizationResponse>>>> GetAll(
+            CancellationToken cancellationToken = default
+        )
         {
             try
             {
@@ -48,7 +50,10 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error retrieving organizations");
-                return StatusCode(500, BaseResponse<List<OrganizationResponse>>.ErrorResult("Internal server error"));
+                return StatusCode(
+                    500,
+                    BaseResponse<List<OrganizationResponse>>.ErrorResult("Internal server error")
+                );
             }
         }
 
@@ -59,7 +64,8 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             [FromQuery] int pageSize = 10,
             [FromQuery] string searchTerm = "",
             [FromQuery] string orderBy = null,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             try
             {
@@ -78,7 +84,10 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error retrieving paged organizations");
-                return StatusCode(500, BaseListResponse<OrganizationResponse>.ErrorResult("Internal server error"));
+                return StatusCode(
+                    500,
+                    BaseListResponse<OrganizationResponse>.ErrorResult("Internal server error")
+                );
             }
         }
 
@@ -118,7 +127,8 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         [Authorize]
         public override async Task<ActionResult<BaseResponse<OrganizationResponse>>> Update(
             Guid id,
-            [FromBody] CreateOrUpdateOrganizationRequest request)
+            [FromBody] CreateOrUpdateOrganizationRequest request
+        )
         {
             try
             {
@@ -127,7 +137,8 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                     return BadRequest(
                         BaseResponse<OrganizationResponse>.ErrorResult(
                             "Invalid request",
-                            ModelState.Values.SelectMany(v => v.Errors)
+                            ModelState
+                                .Values.SelectMany(v => v.Errors)
                                 .Select(e => e.ErrorMessage)
                                 .ToList()
                         )
@@ -147,7 +158,10 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error updating organization with ID {Id}", id);
-                return StatusCode(500, BaseResponse<OrganizationResponse>.ErrorResult("Internal server error"));
+                return StatusCode(
+                    500,
+                    BaseResponse<OrganizationResponse>.ErrorResult("Internal server error")
+                );
             }
         }
 
@@ -176,7 +190,9 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
 
         [HttpDelete("bulk")]
         [Authorize]
-        public override async Task<ActionResult<BaseResponse<bool>>> DeleteRange([FromBody] List<Guid> ids)
+        public override async Task<ActionResult<BaseResponse<bool>>> DeleteRange(
+            [FromBody] List<Guid> ids
+        )
         {
             try
             {

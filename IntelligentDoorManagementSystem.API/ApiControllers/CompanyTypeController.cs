@@ -1,6 +1,7 @@
 ﻿using BusinessLogicLayer.Models.Requests.CompanyTypeRequest;
 using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.Validators.CompanyType;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.CompanyType;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
@@ -28,6 +29,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpPost]
+        [Authorize(Roles = "ADMIN")]
         public override async Task<ActionResult<BaseResponse<CompanyTypeResponse>>> Create(
             [FromBody] CreateOrUpdateCompanyTypeRequest request
         )
@@ -62,6 +64,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpPut("{id}")]
+        [Authorize(Roles = "ADMIN")]
         public override async Task<ActionResult<BaseResponse<CompanyTypeResponse>>> Update(
             Guid id,
             [FromBody] CreateOrUpdateCompanyTypeRequest request

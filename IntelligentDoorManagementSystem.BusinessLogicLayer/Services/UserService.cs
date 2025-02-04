@@ -50,9 +50,18 @@ public class UserService : IUserService
     public async Task<UserDetailResponse> GetByIdAsync(Guid id)
     {
         var repository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
-        var user = await repository.GetById(id);
+        var user = await repository.GetQueryable()
+            .Include(u => u.UserRoles)
+            .ThenInclude(ur => ur.Role)
+            .Include(u => u.Orders)
+            .ThenInclude(o => o.Subscription)
+            .Include(u => u.Organizations)
+            .Include(u => u.SupportTickets)
+            .FirstOrDefaultAsync(u => u.Id == id);
         if (user == null)
             throw new Exception("User not found!");
+        if (user.IsDeleted == true)
+            throw new Exception("User has been deleted!");
         var response = _mapper.Map<UserDetailResponse>(user);
             return response;
     }
@@ -71,12 +80,30 @@ public class UserService : IUserService
 
     public async Task<bool> DeleteAsync(Guid id)
     {
-        var repository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
-        var user = await repository.GetById(id);
+        var userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
+        var user = await userRepository.GetById(id);
         if (user == null)
             throw new Exception("User not found!");
+        var subscriptionRepository = _unitOfWork.GetRepositoryByEntity<Subscription>();
+        var processedSubscriptions = new HashSet<Guid>();
+        if (user.Orders != null)
+        {
+            foreach (var order in user.Orders)
+            {
+                if (order.SubscriptionId.HasValue && !processedSubscriptions.Contains(order.SubscriptionId.Value))
+                {
+                    var subscription = await subscriptionRepository.GetById(order.SubscriptionId.Value);
+                    if (subscription != null)
+                    {
+                        subscription.IsDeleted = true;
+                        await subscriptionRepository.UpdateAsync(subscription);
+                        processedSubscriptions.Add(order.SubscriptionId.Value);
+                    }
+                }
+            }
+        }
         user.IsDeleted = true;
-        repository.UpdateAsync(user);
+        await userRepository.UpdateAsync(user);
         await _unitOfWork.SaveChangesAsync();
         return true;
     }

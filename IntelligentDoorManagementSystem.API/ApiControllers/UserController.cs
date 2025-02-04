@@ -5,7 +5,7 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserRe
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers;
 [ApiController]
-[Route("api/[controller]")]
+[Route("api/[controller]s")]
 public class UserController : ControllerBase
 {
     private readonly IUserService _userService;
@@ -16,7 +16,7 @@ public class UserController : ControllerBase
     }
     
     [HttpGet]
-    public async Task<IActionResult> GetAll(
+    public async Task<IActionResult> GetUsers(
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 10,
         [FromQuery] string? sortBy = "PersonName",

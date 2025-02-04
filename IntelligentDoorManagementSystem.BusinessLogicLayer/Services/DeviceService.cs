@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.DeviceResponse;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.GateResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
@@ -76,10 +77,11 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             d.DeviceAssigments.Select(da => new DeviceAssignmentResponse(
                                 da.Gate.Id,
                                 da.Gate.GateName,
-                                da.Gate.Room.RoomNumber,
-                                da.Gate.Room.Floor,
-                                da.Gate.Room.Location.Company.CompanyName,
-                                da.Gate.Room.Location.Company.Organization.OrganizationName,
+                                da.Gate.GateAssignments.FirstOrDefault().Room.RoomNumber,
+                                da.Gate.GateAssignments.FirstOrDefault().Room.Floor,
+                                da.Gate.GateAssignments.FirstOrDefault().Room.Location.Company.CompanyName,
+                                da.Gate.GateAssignments.FirstOrDefault().Room.Location.Company.Organization
+                                    .OrganizationName,
                                 da.AssignedQuantity,
                                 da.InstallDate
                             )).ToList()
@@ -123,10 +125,11 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             d.DeviceAssigments.Select(da => new DeviceAssignmentResponse(
                                 da.Gate.Id,
                                 da.Gate.GateName,
-                                da.Gate.Room.RoomNumber,
-                                da.Gate.Room.Floor,
-                                da.Gate.Room.Location.Company.CompanyName,
-                                da.Gate.Room.Location.Company.Organization.OrganizationName,
+                                da.Gate.GateAssignments.FirstOrDefault().Room.RoomNumber,
+                                da.Gate.GateAssignments.FirstOrDefault().Room.Floor,
+                                da.Gate.GateAssignments.FirstOrDefault().Room.Location.Company.CompanyName,
+                                da.Gate.GateAssignments.FirstOrDefault().Room.Location.Company.Organization
+                                    .OrganizationName,
                                 da.AssignedQuantity,
                                 da.InstallDate
                             )).ToList()
@@ -148,6 +151,47 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         {
             _logger.LogError(ex, "Error in GetByIdAsync for Device with ID {Id}", id);
             return BaseResponse<DeviceDetailResponse>.ErrorResult($"Error retrieving device");
+        }
+    }
+
+    public async Task<BaseResponse<List<GateDetailResponse>>> GetAllActiveGatesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var activeGates = await _gateRepository.GetQueryable()
+                .Where(g => !g.IsDeleted && g.Status == GateStatus.ACTIVE)
+                .OrderByDescending(g => g.CreatedDate)
+                .Select(g => new GateDetailResponse(
+                    g.Id,
+                    g.GateName,
+                    g.Direction,
+                    g.Status,
+                    g.Price,
+                    g.Model,
+                    g.PermissionLevel,
+                    g.LastMaintenanceDate,
+                    g.TotalQuantity,
+                    g.GateAssignments.Sum(ga => ga.AssignedQuantity),
+                    g.GateAssignments.Select(ga => new GateAssignmentResponse(
+                        ga.Room.Id,
+                        ga.Room.RoomNumber,
+                        ga.Room.Floor,
+                        ga.Room.Location.Address,
+                        ga.Room.Location.Company.CompanyName,
+                        ga.Room.Location.Company.Organization.OrganizationName,
+                        ga.InstallDate,
+                        ga.AssignedQuantity
+                    )).ToList()
+                ))
+                .ToListAsync(cancellationToken);
+
+            return BaseResponse<List<GateDetailResponse>>.SuccessResult(activeGates);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error retrieving active gates");
+            return BaseResponse<List<GateDetailResponse>>.ErrorResult("Error retrieving active gates");
         }
     }
 
@@ -196,10 +240,11 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             d.DeviceAssigments.Select(da => new DeviceAssignmentResponse(
                                 da.Gate.Id,
                                 da.Gate.GateName,
-                                da.Gate.Room.RoomNumber,
-                                da.Gate.Room.Floor,
-                                da.Gate.Room.Location.Company.CompanyName,
-                                da.Gate.Room.Location.Company.Organization.OrganizationName,
+                                da.Gate.GateAssignments.FirstOrDefault().Room.RoomNumber,
+                                da.Gate.GateAssignments.FirstOrDefault().Room.Floor,
+                                da.Gate.GateAssignments.FirstOrDefault().Room.Location.Company.CompanyName,
+                                da.Gate.GateAssignments.FirstOrDefault().Room.Location.Company.Organization
+                                    .OrganizationName,
                                 da.AssignedQuantity,
                                 da.InstallDate
                             )).ToList()
@@ -405,9 +450,24 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 return BaseResponse<DeviceDetailResponse>.ErrorResult(
                     $"Device {device.DeviceName} is under maintenance and cannot be installed");
 
-            var gateIds = batchRequest.Select(r => r.GateID).ToList();
+            var gateIds = batchRequest.Select(r => r.GateID).Distinct().ToList();
             var gates = await _gateRepository.GetQueryable()
                 .Where(g => gateIds.Contains(g.Id) && !g.IsDeleted)
+                .Select(g => new
+                {
+                    Gate = g,
+                    RoomInfo = g.GateAssignments
+                        .Where(ga => !ga.IsDeleted)
+                        .Select(ga => new
+                        {
+                            Room = ga.Room,
+                            Company = ga.Room.Location.Company,
+                            Organization = ga.Room.Location.Company.Organization
+                        })
+                        .FirstOrDefault(),
+                    DeviceAssignments = g.DeviceAssigments
+                        .Where(da => !da.IsDeleted)
+                })
                 .ToListAsync();
 
             if (gates.Count != gateIds.Count)
@@ -417,16 +477,31 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             var now = GetLocalTime();
             var userId = await GetAdminRoleName();
 
-            foreach (var gate in gates)
+            foreach (var gateInfo in gates)
             {
+                var gate = gateInfo.Gate;
                 if (gate.Status != GateStatus.ACTIVE)
                     return BaseResponse<DeviceDetailResponse>.ErrorResult($"Gate {gate.GateName} is not active");
 
-                // Get all requests for this gate (there might be multiple)
-                var requestsForGate = batchRequest.Where(r => r.GateID == gate.Id).ToList();
+                if (gateInfo.RoomInfo == null)
+                    return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                        $"Gate {gate.GateName} must be assigned to a room before devices can be assigned");
 
+                if (gateInfo.RoomInfo.Company == null)
+                    return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                        $"Gate {gate.GateName} must belong to a valid company location");
+
+                // Get all requests for this gate
+                var requestsForGate = batchRequest.Where(r => r.GateID == gate.Id).ToList();
                 foreach (var request in requestsForGate)
                 {
+                    var gateAssignedDevices = gateInfo.DeviceAssignments.Sum(da => da.AssignedQuantity);
+                    if (gateAssignedDevices + request.Quantity > gate.TotalQuantity)
+                    {
+                        return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                            $"Gate {gate.GateName} has insufficient capacity. Available: {gate.TotalQuantity - gateAssignedDevices}");
+                    }
+
                     // Check for existing assignment to this gate
                     var existingAssignment = device.DeviceAssigments
                         .FirstOrDefault(da => da.GateID == gate.Id);

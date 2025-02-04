@@ -59,6 +59,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<TimeSlot> TimeSlots { get; set; }
     public DbSet<UserRole> UserRoles { get; set; }
     public DbSet<DeviceAssigment> DeviceAssigments { get; set; }
+    public DbSet<GateAssignment> GateAssignments { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -146,11 +147,6 @@ public class ApplicationDbContext : DbContext
             .WithMany(l => l.Rooms)
             .HasForeignKey(r => r.LocationID);
 
-        modelBuilder.Entity<Gate>()
-            .HasOne(g => g.Room)
-            .WithMany(r => r.Gates)
-            .HasForeignKey(g => g.RoomID);
-
         modelBuilder.Entity<DeviceAssigment>()
             .HasOne(da => da.Device)
             .WithMany(d => d.DeviceAssigments)
@@ -160,6 +156,16 @@ public class ApplicationDbContext : DbContext
             .HasOne(da => da.Gate)
             .WithMany(g => g.DeviceAssigments)
             .HasForeignKey(da => da.GateID);
+
+        modelBuilder.Entity<GateAssignment>()
+            .HasOne(ga => ga.Gate)
+            .WithMany(g => g.GateAssignments)
+            .HasForeignKey(da => da.GateID);
+
+        modelBuilder.Entity<GateAssignment>()
+            .HasOne(ga => ga.Room)
+            .WithMany(g => g.GateAssignments)
+            .HasForeignKey(da => da.RoomID);
 
         modelBuilder.Entity<MaintenanceGate>()
             .HasOne(mg => mg.Gate)

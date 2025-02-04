@@ -11,8 +11,7 @@ public class AssignDeviceRequestValidator : AbstractValidator<AssignDeviceBatchR
             .NotEmpty().WithMessage("Gate ID is required");
 
         RuleFor(x => x.InstallDate)
-            .NotEmpty().WithMessage("Install date is required")
-            .LessThanOrEqualTo(DateTime.UtcNow).WithMessage("Install date cannot be in the future");
+            .NotEmpty().WithMessage("Install date is required");
 
         RuleFor(x => x.Quantity)
             .NotEmpty().WithMessage("Quantity is required")

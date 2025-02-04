@@ -1,4 +1,5 @@
 using BusinessLogicLayer.Models.Requests.DeviceRequest;
+using BusinessLogicLayer.Models.Responses.DeviceResponse;
 using BusinessLogicLayer.ServiceContracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,6 +21,24 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
         base(deviceService, logger)
     {
         _deviceService = deviceService;
+    }
+
+    [HttpGet("gate")]
+    public async Task<ActionResult<BaseResponse<List<DeviceAssignmentResponse>>>> GetAvailableGates()
+    {
+        try
+        {
+            var response = await _deviceService.GetAllActiveGatesAsync();
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error retrieving available gates");
+            return StatusCode(500, BaseResponse<List<DeviceAssignmentResponse>>.ErrorResult("Internal server error"));
+        }
     }
 
     [HttpPost]
@@ -61,7 +80,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
         }
     }
 
-    [HttpPost("{id}/assign-batch")]
+    [HttpPost("{id}/batch")]
     public async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> AssignDeviceBatchToGate(
         Guid id,
         [FromBody] List<AssignDeviceBatchRequest> batchRequest)

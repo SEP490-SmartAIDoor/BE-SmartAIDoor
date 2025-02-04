@@ -21,4 +21,5 @@ public class UnitOfWork : BaseUnitOfWork<ApplicationDbContext>, IUnitOfWork
     public ICompanyTypeRepository CompanyTypeRepository => GetRepository<ICompanyTypeRepository>();
     public IDeviceRepository DeviceRepository => GetRepository<IDeviceRepository>();
     public IGateRepository GateRepository => GetRepository<IGateRepository>();
+    public IRoomRepository RoomRepository => GetRepository<IRoomRepository>();
 }

@@ -11,4 +11,5 @@ public interface IUnitOfWork : IBaseUnitOfWork
     public IRefreshTokenRepository RefreshTokenRepository { get; }
     public IDeviceRepository DeviceRepository { get; }
     public IGateRepository GateRepository { get; }
+    public IRoomRepository RoomRepository { get; }
 }

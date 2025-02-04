@@ -34,8 +34,7 @@ builder.Services.AddStackExchangeRedisCache(options =>
 builder.Services.AddDataAccessLayer(builder.Configuration);
 builder.Services.AddBusinessLogicLayer(builder.Configuration);
 
-builder
-    .Services.AddControllers(options =>
+builder.Services.AddControllers(options =>
     {
         options.Conventions.Add(
             new RouteTokenTransformerConvention(new SlugifyParameterTransformer())

@@ -16,5 +16,6 @@ public class Subscription : BaseEntity
     public int MinEmployees { get; set; }
     public int MaxEmployees { get; set; }
     public int DurationMonths { get; set; }
+
     public virtual CompanyType CompanyType { get; set; }
 }

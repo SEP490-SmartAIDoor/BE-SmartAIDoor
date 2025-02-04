@@ -15,7 +15,8 @@ public record DeviceDetailResponse(
     DateTime? LastMaintenanceDate,
     int TotalQuantity,
     int TotalAssigned,
-    List<DeviceAssignmentResponse>? DeviceAssigments)
+    List<DeviceAssignmentResponse>? DeviceAssignments
+)
 {
     public DeviceDetailResponse() : this(
         default, default, default, default, default, default

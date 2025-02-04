@@ -11,8 +11,9 @@ public class CreateOrUpdateDeviceRequestValidator : AbstractValidator<CreateOrUp
         RuleFor(x => x.DeviceName)
             .NotEmpty().WithMessage("Device name is required")
             .MaximumLength(100).WithMessage("Device name cannot exceed 100 characters")
-            .Matches(@"^[a-zA-Z0-9\s\-_\.]+$")
-            .WithMessage("Device name can only contain letters, numbers, spaces, hyphens, underscores, and dots");
+            .Matches(@"^[\p{L}0-9\s\-_\.]+$")
+            .WithMessage(
+                "Device name can only contain letters (including Vietnamese), numbers, spaces, hyphens, underscores, and dots");
 
         RuleFor(x => x.SerialNumber)
             .NotEmpty().WithMessage("Serial number is required")

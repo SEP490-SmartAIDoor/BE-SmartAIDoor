@@ -21,4 +21,5 @@ public class Subscription : BaseEntity
     public virtual CompanyType CompanyType { get; set; }
     public virtual Subscription ParentSubscription { get; set; }
     public virtual ICollection<Subscription> ChildSubscriptions { get; set; }
+    public virtual ICollection<Order> Orders { get; set; }
 }

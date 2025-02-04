@@ -1,7 +1,10 @@
 using DataAccessLayer.Repositories;
 using DataAccessLayer.Repositories.CompanyTypeRepo;
+using DataAccessLayer.Repositories.OrderRepo;
 using DataAccessLayer.Repositories.OrganizationRepo;
+using DataAccessLayer.Repositories.PaymentRepo;
 using DataAccessLayer.Repositories.SubscriptionRepo;
+using DataAccessLayer.Repositories.TransactionRepo;
 using DataAccessLayer.RepositoryContracts;
 using DataAccessLayer.RepositoryContracts.Interfaces;
 using Microsoft.Extensions.Configuration;
@@ -28,6 +31,9 @@ public static class DependencyInjection
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<ICompanyTypeRepository, CompanyTypeRepository>();
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+        services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<ITransactionRepository, TransactionRepository>();
         return services;
     }
 }

@@ -1,7 +1,6 @@
 using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.ServiceContracts.Momo;
 using BusinessLogicLayer.Services;
-using BusinessLogicLayer.Services.Momo;
 using BusinessLogicLayer.Validators.CompanyType;
 using BusinessLogicLayer.Validators.Organization;
 using BusinessLogicLayer.Validators.Subscription;
@@ -10,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Momo;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.AuthenticationValidator;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer;
@@ -21,6 +21,7 @@ public static class DependencyInjection
         IConfiguration configuration
     )
     {
+        services.AddHttpClient<IMomoService, MomoService>();
         // Register services
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IEmailService, EmailService>();
@@ -28,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<ICompanyTypeService, CompanyTypeService>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<IMomoService, MomoService>();
+        services.AddScoped<IOrderService, OrderService>();
 
         // Validators
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();

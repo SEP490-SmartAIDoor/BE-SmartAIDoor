@@ -7,8 +7,11 @@ public class Transaction : BaseEntity
     public decimal Amount { get; set; }
     public Guid UserID { get; set; }
     public Guid PaymentId { get; set; }
+    public Guid OrderId { get; set; }
+
     public Payment Payment { get; set; }
+    public Order Order { get; set; }
     public PaymentTransactionStatus Status { get; set; }
-        
+
     public virtual ApplicationUser ApplicationUser { get; set; }
 }

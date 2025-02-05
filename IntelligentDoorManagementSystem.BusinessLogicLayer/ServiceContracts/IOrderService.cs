@@ -10,7 +10,6 @@ namespace BusinessLogicLayer.ServiceContracts
     public interface IOrderService : IBaseService<Order, OrderResponseModel, OrderRequestModel>
     {
         Task<BaseResponse<OrderResponseModel>> CreateOrderAsync(OrderRequestModel request);
-        Task<BaseResponse<bool>> ProcessPaymentAsync(PaymentRequestModel request);
         Task<BaseResponse<List<OrderResponseModel>>> GetOrdersByUserIdAsync(Guid userId);
     }
 }

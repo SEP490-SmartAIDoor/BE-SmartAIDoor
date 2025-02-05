@@ -1,30 +1,42 @@
 ﻿using System;
+using System.Security.Claims;
+using System.Text.Json;
 using System.Threading.Tasks;
+using BusinessLogicLayer.Models.Requests.PaymentRequest;
+using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.ServiceContracts.Momo;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
 
 [Route("api/[controller]")]
 [ApiController]
-public class MomoController : ControllerBase
+public class PaymentController : ControllerBase
 {
     private readonly IMomoService _momoService;
+    private readonly IPaymentService _paymentService;
+    private readonly ILogger<PaymentController> _logger;
 
-    public MomoController(IMomoService momoService)
+    public PaymentController(IMomoService momoService, IPaymentService paymentService,
+        ILogger<PaymentController> logger)
     {
         _momoService = momoService;
+        _paymentService = paymentService;
+        _logger = logger;
     }
 
-    /// <summary>
-    /// Tạo đơn hàng và lấy link thanh toán MoMo
-    /// </summary>
-    [HttpPost("create-payment")]
+    [HttpPost]
     public async Task<IActionResult> CreatePayment([FromBody] OrderInfo model)
     {
         try
         {
             var response = await _momoService.CreatePaymentAsync(model);
+
+            // 🛠 Debug: Kiểm tra giá trị response trước khi return
+            Console.WriteLine($"[DEBUG] Full Momo Response: {JsonSerializer.Serialize(response)}");
+
             if (response == null)
             {
                 return BadRequest(new { Message = "Không thể tạo thanh toán MoMo." });
@@ -34,7 +46,8 @@ public class MomoController : ControllerBase
             {
                 Message = "Tạo thanh toán thành công",
                 PayUrl = response.PayUrl,
-                Deeplink = response.Deeplink
+                Deeplink = response.Deeplink,
+                QrCodeUrl = response.QrCodeUrl // ✅ Thêm QR code
             });
         }
         catch (Exception ex)
@@ -43,26 +56,15 @@ public class MomoController : ControllerBase
         }
     }
 
-    /// <summary>
-    /// Xử lý phản hồi thanh toán từ MoMo
-    /// </summary>
-    [HttpGet("payment-callback")]
-    public IActionResult PaymentCallback()
+    [HttpGet("callback")]
+    public async Task<IActionResult> ProcessPaymentCallback()
     {
-        try
+        var response = await _paymentService.HandlePaymentCallbackAsync(Request.Query);
+        if (!response.Success)
         {
-            var paymentResponse = _momoService.PaymentExecuteAsync(Request.Query);
-            return Ok(new
-            {
-                Message = "Xác nhận thanh toán thành công",
-                OrderId = paymentResponse.OrderId,
-                Amount = paymentResponse.Amount,
-                OrderInfo = paymentResponse.OrderInfo
-            });
+            return BadRequest(response);
         }
-        catch (Exception ex)
-        {
-            return StatusCode(500, new { Message = "Lỗi xử lý callback", Error = ex.Message });
-        }
+        return Ok(response);
     }
+
 }

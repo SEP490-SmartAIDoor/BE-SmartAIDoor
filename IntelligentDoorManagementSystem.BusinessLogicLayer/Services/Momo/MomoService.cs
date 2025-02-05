@@ -1,81 +1,137 @@
-﻿using System.Net.Http;
+﻿using System;
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using AutoMapper;
+using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.ServiceContracts.Momo;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Momo;
 
 public class MomoService : IMomoService
 {
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IMapper _mapper;
     private readonly IOptions<MomoOptionModel> _options;
     private readonly HttpClient _httpClient;
-    private IMomoService _momoServiceImplementation;
+    private readonly ILogger<MomoService> _logger;
+    private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public MomoService(IOptions<MomoOptionModel> options, HttpClient httpClient)
+    public MomoService(
+        IUnitOfWork unitOfWork,
+        IMapper mapper,
+        IOptions<MomoOptionModel> options,
+        HttpClient httpClient,
+        ILogger<MomoService> logger,
+        IHttpContextAccessor httpContextAccessor)
     {
+        _unitOfWork = unitOfWork;
+        _mapper = mapper;
         _options = options;
         _httpClient = httpClient;
+        _logger = logger;
+        _httpContextAccessor = httpContextAccessor;
     }
 
     public async Task<MomoCreatePaymentResponseModel> CreatePaymentAsync(OrderInfo model)
     {
-        model.OrderInfomation = $"Khách hàng: {model.PersonName}. Nội dung: {model.OrderInfomation}";
-
-        var rawData =
-            $"accessKey={_options.Value.AccessKey}" +
-            $"&amount={model.Amount}" +
-            $"&extraData=" +
-            $"&ipnUrl={_options.Value.NotifyUrl}" +
-            $"&orderId={model.OrderId}" +
-            $"&orderInfo={model.OrderInfomation}" +
-            $"&partnerCode={_options.Value.PartnerCode}" +
-            $"&redirectUrl={_options.Value.ReturnUrl}" +
-            $"&requestId={model.OrderId}" +
-            $"&requestType={_options.Value.RequestType}";
-
-        var signature = ComputeHmacSha256(rawData, _options.Value.SecretKey);
-
-        var requestData = new
+        try
         {
-            accessKey = _options.Value.AccessKey,
-            partnerCode = _options.Value.PartnerCode,
-            requestType = _options.Value.RequestType,
-            notifyUrl = _options.Value.NotifyUrl,
-            redirectUrl = _options.Value.ReturnUrl,
-            ipnUrl = _options.Value.NotifyUrl, // Fix: Thêm ipnUrl vào payload
-            orderId = model.OrderId,
-            amount = model.Amount.ToString(),
-            orderInfo = model.OrderInfomation,
-            requestId = model.OrderId,
-            extraData = "",
-            signature = signature
-        };
+            var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
+            var userPersonName = await GetUserPersonName(currentUserId);
+            var order = await _unitOfWork.GetRepositoryByEntity<Order>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(o => o.Id == model.OrderId);
 
-        var jsonRequest = JsonSerializer.Serialize(requestData);
-        var content = new StringContent(jsonRequest, Encoding.UTF8, "application/json");
+            if (order == null)
+            {
+                return null;
+            }
 
-        // 🛠 Debug: Log rawData trước khi gửi request
-        Console.WriteLine($"[DEBUG] Raw Data: {rawData}");
-        Console.WriteLine($"[DEBUG] Signature: {signature}");
+            model.OrderInfomation = $"Khách hàng: {userPersonName}. Nội dung: {model.OrderInfomation}";
+            var amount = order.TotalPrice;
 
-        var response = await _httpClient.PostAsync(_options.Value.MomoApiUrl, content);
-        var responseContent = await response.Content.ReadAsStringAsync();
+            var newPayment = new Payment
+            {
+                Id = Guid.NewGuid(),
+                Amount = amount,
+                UserId = Guid.Parse(currentUserId),
+                OrderId = model.OrderId,
+                PersonName = userPersonName,
+                Status = PaymentStatus.PENDING,
+                CreatedDate = DateTime.UtcNow
+            };
 
-        Console.WriteLine($"[DEBUG] Momo API Response: {responseContent}");
+            await _unitOfWork.GetRepositoryByEntity<Payment>().AddAsync(newPayment);
+            await _unitOfWork.SaveChangesAsync();
 
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new Exception($"Momo API returned an error: {response.StatusCode}");
+            var rawData =
+                $"accessKey={_options.Value.AccessKey}" +
+                $"&amount={amount}" +
+                $"&extraData=" +
+                $"&ipnUrl={_options.Value.NotifyUrl}" +
+                $"&orderId={model.OrderId}" +
+                $"&orderInfo={model.OrderInfomation}" +
+                $"&partnerCode={_options.Value.PartnerCode}" +
+                $"&redirectUrl={_options.Value.ReturnUrl}" +
+                $"&requestId={model.OrderId}" +
+                $"&requestType={_options.Value.RequestType}";
+
+            var signature = ComputeHmacSha256(rawData, _options.Value.SecretKey);
+
+            var requestData = new
+            {
+                accessKey = _options.Value.AccessKey,
+                partnerCode = _options.Value.PartnerCode,
+                requestType = _options.Value.RequestType,
+                notifyUrl = _options.Value.NotifyUrl,
+                redirectUrl = _options.Value.ReturnUrl,
+                ipnUrl = _options.Value.NotifyUrl,
+                orderId = model.OrderId,
+                amount = amount.ToString(),
+                orderInfo = model.OrderInfomation,
+                requestId = model.OrderId,
+                extraData = "",
+                signature = signature
+            };
+
+            var jsonRequest = JsonSerializer.Serialize(requestData);
+            Console.WriteLine($"[DEBUG] JSON Request: {jsonRequest}");
+            var content = new StringContent(jsonRequest, Encoding.UTF8, "application/json");
+
+            var response = await _httpClient.PostAsync(_options.Value.MomoApiUrl, content);
+            var responseContent = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new Exception($"Momo API returned an error: {response.StatusCode}");
+            }
+
+            var momoResponse = JsonSerializer.Deserialize<MomoCreatePaymentResponseModel>(responseContent,
+                new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+
+            Console.WriteLine($"[DEBUG] Momo API Response: {responseContent}");
+            return momoResponse;
         }
-
-        var momoResponse = JsonSerializer.Deserialize<MomoCreatePaymentResponseModel>(responseContent);
-        return momoResponse;
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in CreatePaymentAsync");
+            return null;
+        }
     }
 
 
@@ -85,24 +141,34 @@ public class MomoService : IMomoService
         var orderInfo = collection.First(s => s.Key == "orderInfo").Value;
         var orderId = collection.First(s => s.Key == "orderId").Value;
         var personName = collection.First(s => s.Key == "personName").Value;
-
+        var userId = collection.First(s => s.Key == "userId").Value;
         return new MomoExecuteResponseModel()
         {
             Amount = amount,
             OrderId = orderId,
             OrderInfo = orderInfo,
-            PersonName = personName
+            PersonName = personName,
+            UserId = userId
         };
     }
 
     private string ComputeHmacSha256(string rawData, string secretKey)
     {
-        var keyBytes = Encoding.UTF8.GetBytes(secretKey);
-        var messageBytes = Encoding.UTF8.GetBytes(rawData);
+        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secretKey));
+        return BitConverter.ToString(hmac.ComputeHash(Encoding.UTF8.GetBytes(rawData))).Replace("-", "").ToLower();
+    }
 
-        using (var hmac = new HMACSHA256(keyBytes))
+    private async Task<string> GetUserPersonName(string userId)
+    {
+        var user = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>()
+            .GetQueryable()
+            .FirstOrDefaultAsync(u => u.Id.ToString() == userId);
+
+        if (user == null)
         {
-            return BitConverter.ToString(hmac.ComputeHash(messageBytes)).Replace("-", "").ToLower();
+            throw new UnauthorizedAccessException("User not found.");
         }
+
+        return user.PersonName;
     }
 }

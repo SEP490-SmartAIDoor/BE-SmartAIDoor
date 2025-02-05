@@ -4,8 +4,6 @@ namespace BusinessLogicLayer.Models.Requests.OrderRequest;
 
 public class OrderRequestModel
 {
-    [Required]
-    public Guid UserID { get; set; }
 
     [Required]
     public Guid SubscriptionID { get; set; }

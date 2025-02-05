@@ -1,16 +1,24 @@
-﻿namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
+﻿using System.Text.Json.Serialization;
+
+namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
 
 public class MomoCreatePaymentResponseModel
 {
-    public string RequestId { get; set; }
-    public int ErrorCode { get; set; }
+    public string PartnerCode { get; set; }
     public string OrderId { get; set; }
+    public string RequestId { get; set; }
+    public int Amount { get; set; }
+    public long ResponseTime { get; set; }
     public string Message { get; set; }
-    public string LocalMessage { get; set; }
-    public string RequestType { get; set; }
-    public string PayUrl { get; set; }
-    public string Signature { get; set; }
-    public string QrCodeUrl { get; set; }
-    public string Deeplink { get; set; }
-    public string DeeplinkWebInApp { get; set; }
+    public int ResultCode { get; set; }
+
+    [JsonPropertyName("payUrl")]
+    public string PayUrl { get; set; }  // ✅ Đảm bảo tên đúng với API MoMo
+
+    [JsonPropertyName("deeplink")]
+    public string Deeplink { get; set; }  // ✅ Đảm bảo tên đúng
+
+    [JsonPropertyName("qrCodeUrl")]
+    public string QrCodeUrl { get; set; }  // ✅ Thêm QR code link
 }
+

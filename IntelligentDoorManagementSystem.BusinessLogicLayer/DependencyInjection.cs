@@ -30,7 +30,7 @@ public static class DependencyInjection
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<IMomoService, MomoService>();
         services.AddScoped<IOrderService, OrderService>();
-
+        services.AddScoped<IPaymentService, PaymentService>();
         // Validators
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyTypeValidator>();

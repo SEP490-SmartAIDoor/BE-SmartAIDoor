@@ -6,4 +6,6 @@ public class MomoExecuteResponseModel
     public string Amount { get; set; }
     public string PersonName { get; set; }
     public string OrderInfo { get; set; }
+    
+    public string UserId { get; set; }
 }

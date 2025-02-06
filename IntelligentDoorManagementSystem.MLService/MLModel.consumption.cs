@@ -6,7 +6,7 @@ using System.Linq;
 using Microsoft.ML;
 using Microsoft.ML.Data;
 
-namespace IntelligentDoorManagementSystem_API
+namespace IntelligentDoorManagementSystem_MLService
 {
     public partial class MLModel
     {
@@ -48,7 +48,9 @@ namespace IntelligentDoorManagementSystem_API
 
         #endregion
 
-        private static string MLNetModelPath = Path.GetFullPath("ML/MLModel.mlnet");
+        private static string MLNetModelPath = Path.GetFullPath(
+            "../IntelligentDoorManagementSystem.MLService/MLModel.mlnet"
+        );
 
         public static readonly Lazy<PredictionEngine<ModelInput, ModelOutput>> PredictEngine =
             new Lazy<PredictionEngine<ModelInput, ModelOutput>>(() => CreatePredictEngine(), true);

@@ -1,4 +1,4 @@
-﻿namespace IntelligentDoorManagementSystem.API.ML
+﻿namespace IntelligentDoorManagementSystem.MLService
 {
     public class ImageData
     {

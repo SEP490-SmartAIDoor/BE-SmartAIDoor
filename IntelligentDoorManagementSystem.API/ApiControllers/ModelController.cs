@@ -1,5 +1,5 @@
 ﻿using System.Text.Json;
-using IntelligentDoorManagementSystem_API;
+using IntelligentDoorManagementSystem_MLService;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.ML;
 
@@ -9,14 +9,26 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
     [ApiController]
     public class ModelController : ControllerBase
     {
-        private static string ModelPath = Path.Combine(
-            Directory.GetCurrentDirectory(),
-            "ML/MLModel.mlnet"
+        private static readonly string MlServiceBasePath = Path.GetFullPath(
+            Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory,
+                "..",
+                "..",
+                "..",
+                "../IntelligentDoorManagementSystem.MLService"
+            )
         );
-        private static string MetadataPath = Path.Combine(
-            Directory.GetCurrentDirectory(),
-            "ML/model_metadata.json"
+
+        private static readonly string DataPath = Path.Combine(MlServiceBasePath, "ML", "Data");
+
+        private static readonly string ModelPath = Path.Combine(MlServiceBasePath, "MLModel.mlnet");
+
+        private static readonly string MetadataPath = Path.Combine(
+            MlServiceBasePath,
+            "ML",
+            "model_metadata.json"
         );
+
         private readonly MLContext _mlContext;
 
         public ModelController()
@@ -29,8 +41,13 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         {
             try
             {
+                if (!Directory.Exists(DataPath))
+                {
+                    return BadRequest($"Data folder not found at path: {DataPath}");
+                }
+
                 // Load training data
-                var data = MLModel.LoadImageFromFolder(_mlContext, "ML/Data");
+                var data = MLModel.LoadImageFromFolder(_mlContext, DataPath);
 
                 // Retrain the model
                 var trainedModel = MLModel.RetrainModel(_mlContext, data);

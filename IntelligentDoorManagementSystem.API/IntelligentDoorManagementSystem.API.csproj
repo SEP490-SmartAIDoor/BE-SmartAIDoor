@@ -34,18 +34,11 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\IntelligentDoorManagementSystem.BusinessLogicLayer\IntelligentDoorManagementSystem.BusinessLogicLayer.csproj" />
+    <ProjectReference Include="..\IntelligentDoorManagementSystem.MLService\IntelligentDoorManagementSystem.MLService.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Update="docker-compose.yml">
       <DependentUpon>Dockerfile</DependentUpon>
-    </None>
-  </ItemGroup>
-  <ItemGroup>
-    <Folder Include="ML\Data\" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Update="ML\MLModel.mlnet">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
 </Project>

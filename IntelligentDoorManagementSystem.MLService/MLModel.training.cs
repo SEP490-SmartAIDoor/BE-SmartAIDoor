@@ -9,7 +9,7 @@ using Microsoft.ML;
 using Microsoft.ML.Data;
 using Microsoft.ML.Vision;
 
-namespace IntelligentDoorManagementSystem_API
+namespace IntelligentDoorManagementSystem_MLService
 {
     public partial class MLModel
     {

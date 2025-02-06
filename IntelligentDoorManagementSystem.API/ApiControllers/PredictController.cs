@@ -1,5 +1,4 @@
-﻿using IntelligentDoorManagementSystem_API;
-using IntelligentDoorManagementSystem.API.ML;
+﻿using IntelligentDoorManagementSystem_MLService;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.ML;
 

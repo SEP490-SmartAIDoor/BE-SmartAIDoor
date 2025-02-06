@@ -74,21 +74,33 @@ public class BaseUnitOfWork<TContext> : IBaseUnitOfWork
     #endregion
 
     #region ExecuteInTransactionAsync(Func<Task> operation + cancellationToken)
-    public async Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
+    public async Task<IDbContextTransaction> BeginTransactionAsync(
+        CancellationToken cancellationToken = default
+    )
     {
         return await _context.Database.BeginTransactionAsync(cancellationToken);
     }
-    public async Task CommitTransactionAsync(IDbContextTransaction transaction, CancellationToken cancellationToken = default)
+
+    public async Task CommitTransactionAsync(
+        IDbContextTransaction transaction,
+        CancellationToken cancellationToken = default
+    )
     {
         await transaction.CommitAsync(cancellationToken);
     }
-    public async Task RollbackTransactionAsync(IDbContextTransaction transaction, CancellationToken cancellationToken = default)
+
+    public async Task RollbackTransactionAsync(
+        IDbContextTransaction transaction,
+        CancellationToken cancellationToken = default
+    )
     {
         await transaction.RollbackAsync(cancellationToken);
     }
+
     public async Task ExecuteInTransactionAsync(
         Func<Task> operation,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         var strategy = _context.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>

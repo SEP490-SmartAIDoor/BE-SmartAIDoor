@@ -58,14 +58,14 @@ public class DeviceMappingProfile : Profile
             .ForMember(dest => dest.GateName,
                 opt => opt.MapFrom(src => src.Gate.GateName))
             .ForMember(dest => dest.RoomNumber,
-                opt => opt.MapFrom(src => src.Gate.GateAssignments.FirstOrDefault().Room.RoomNumber))
+                opt => opt.MapFrom(src => src.Gate.GateAssignments.SingleOrDefault().Room.RoomNumber))
             .ForMember(dest => dest.Floor,
-                opt => opt.MapFrom(src => src.Gate.GateAssignments.FirstOrDefault().Room.Floor))
+                opt => opt.MapFrom(src => src.Gate.GateAssignments.SingleOrDefault().Room.Floor))
             .ForMember(dest => dest.CompanyName,
-                opt => opt.MapFrom(src => src.Gate.GateAssignments.FirstOrDefault().Room.Location.Company.CompanyName))
+                opt => opt.MapFrom(src => src.Gate.GateAssignments.SingleOrDefault().Room.Location.Company.CompanyName))
             .ForMember(dest => dest.OrganizationName,
                 opt => opt.MapFrom(src =>
-                    src.Gate.GateAssignments.FirstOrDefault().Room.Location.Company.Organization.OrganizationName))
+                    src.Gate.GateAssignments.SingleOrDefault().Room.Location.Company.Organization.OrganizationName))
             .ForMember(dest => dest.AssignedQuantity,
                 opt => opt.MapFrom(src => src.AssignedQuantity))
             .ForMember(dest => dest.InstallDate,

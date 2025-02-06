@@ -87,11 +87,11 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<EmployeePosition>());
         modelBuilder.Entity<EmployeeSchedule>().Property(es => es.ScheduleType)
             .HasConversion(new EnumToStringConverter<ScheduleType>());
-        modelBuilder.Entity<Gate>().Property(g => g.Direction)
+        modelBuilder.Entity<GateAssignment>().Property(g => g.AssignedGateDirection)
             .HasConversion(new EnumToStringConverter<GateDirection>());
         modelBuilder.Entity<Gate>().Property(g => g.Status)
             .HasConversion(new EnumToStringConverter<GateStatus>());
-        modelBuilder.Entity<Gate>().Property(g => g.PermissionLevel)
+        modelBuilder.Entity<GateAssignment>().Property(g => g.AssignedPermissionLevel)
             .HasConversion(new EnumToStringConverter<PermissionLevel>());
         modelBuilder.Entity<MaintenanceGate>().Property(mg => mg.Status)
             .HasConversion(new EnumToStringConverter<MaintenanceStatus>());

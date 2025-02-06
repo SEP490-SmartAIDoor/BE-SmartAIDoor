@@ -28,6 +28,8 @@ public static class DependencyInjection
         services.AddScoped<ICompanyTypeRepository, CompanyTypeRepository>();
         services.AddScoped<IDeviceRepository, DeviceRepository>();
         services.AddScoped<IGateRepository, GateRepository>();
+        services.AddScoped<IRoomRepository, RoomRepository>();
+        services.AddScoped<IGateAssignmentRepository, GateAssignmentRepository>();
 
         return services;
     }

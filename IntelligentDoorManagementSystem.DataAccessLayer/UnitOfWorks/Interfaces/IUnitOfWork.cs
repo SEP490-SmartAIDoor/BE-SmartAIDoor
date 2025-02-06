@@ -12,4 +12,5 @@ public interface IUnitOfWork : IBaseUnitOfWork
     public IDeviceRepository DeviceRepository { get; }
     public IGateRepository GateRepository { get; }
     public IRoomRepository RoomRepository { get; }
+    public IGateAssignmentRepository GateAssignmentRepository { get; }
 }

@@ -15,6 +15,8 @@ namespace BusinessLogicLayer.Models.Requests
 
         [JsonIgnore]
         public string? Code { get; set; }
+        
+        [JsonIgnore]
         public string? CreatedBy { get; set; }
 
         [JsonIgnore]

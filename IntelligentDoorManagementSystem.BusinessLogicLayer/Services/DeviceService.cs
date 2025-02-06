@@ -77,10 +77,10 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             d.DeviceAssigments.Select(da => new DeviceAssignmentResponse(
                                 da.Gate.Id,
                                 da.Gate.GateName,
-                                da.Gate.GateAssignments.FirstOrDefault().Room.RoomNumber,
-                                da.Gate.GateAssignments.FirstOrDefault().Room.Floor,
-                                da.Gate.GateAssignments.FirstOrDefault().Room.Location.Company.CompanyName,
-                                da.Gate.GateAssignments.FirstOrDefault().Room.Location.Company.Organization
+                                da.Gate.GateAssignments.SingleOrDefault().Room.RoomNumber,
+                                da.Gate.GateAssignments.SingleOrDefault().Room.Floor,
+                                da.Gate.GateAssignments.SingleOrDefault().Room.Location.Company.CompanyName,
+                                da.Gate.GateAssignments.SingleOrDefault().Room.Location.Company.Organization
                                     .OrganizationName,
                                 da.AssignedQuantity,
                                 da.InstallDate
@@ -125,10 +125,10 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             d.DeviceAssigments.Select(da => new DeviceAssignmentResponse(
                                 da.Gate.Id,
                                 da.Gate.GateName,
-                                da.Gate.GateAssignments.FirstOrDefault().Room.RoomNumber,
-                                da.Gate.GateAssignments.FirstOrDefault().Room.Floor,
-                                da.Gate.GateAssignments.FirstOrDefault().Room.Location.Company.CompanyName,
-                                da.Gate.GateAssignments.FirstOrDefault().Room.Location.Company.Organization
+                                da.Gate.GateAssignments.SingleOrDefault().Room.RoomNumber,
+                                da.Gate.GateAssignments.SingleOrDefault().Room.Floor,
+                                da.Gate.GateAssignments.SingleOrDefault().Room.Location.Company.CompanyName,
+                                da.Gate.GateAssignments.SingleOrDefault().Room.Location.Company.Organization
                                     .OrganizationName,
                                 da.AssignedQuantity,
                                 da.InstallDate
@@ -165,11 +165,9 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 .Select(g => new GateDetailResponse(
                     g.Id,
                     g.GateName,
-                    g.Direction,
                     g.Status,
                     g.Price,
                     g.Model,
-                    g.PermissionLevel,
                     g.LastMaintenanceDate,
                     g.TotalQuantity,
                     g.GateAssignments.Sum(ga => ga.AssignedQuantity),
@@ -181,7 +179,9 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                         ga.Room.Location.Company.CompanyName,
                         ga.Room.Location.Company.Organization.OrganizationName,
                         ga.InstallDate,
-                        ga.AssignedQuantity
+                        ga.AssignedQuantity,
+                        ga.AssignedPermissionLevel,
+                        ga.AssignedGateDirection
                     )).ToList()
                 ))
                 .ToListAsync(cancellationToken);
@@ -197,6 +197,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
 
     public override async Task<BaseListResponse<DeviceDetailResponse>> GetPagedListAsync(
         Expression<Func<Device, bool>> filter = null,
+        string searchTerm = null,
         string orderBy = null,
         string includeProperties = null,
         int pageIndex = 1,
@@ -205,7 +206,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
     {
         try
         {
-            var cacheKey = GetPagedCacheKey(pageIndex, pageSize, filter?.ToString(), orderBy);
+            var cacheKey = GetPagedCacheKey(pageIndex, pageSize, filter?.ToString(), orderBy, searchTerm);
 
             var pagedResult = await GetFromCacheOrDatabase<BaseListResponse<DeviceDetailResponse>>(
                 cacheKey,
@@ -213,6 +214,16 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 {
                     var query = _repository.GetQueryable()
                         .Where(d => !d.IsDeleted);
+
+                    if (!string.IsNullOrWhiteSpace(searchTerm))
+                    {
+                        searchTerm = searchTerm.Trim().ToLower();
+                        var searchFilter = BuildSearchTermFilter(searchTerm);
+                        if (searchFilter != null)
+                        {
+                            query = query.Where(searchFilter);
+                        }
+                    }
 
                     if (filter != null)
                     {
@@ -240,10 +251,10 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             d.DeviceAssigments.Select(da => new DeviceAssignmentResponse(
                                 da.Gate.Id,
                                 da.Gate.GateName,
-                                da.Gate.GateAssignments.FirstOrDefault().Room.RoomNumber,
-                                da.Gate.GateAssignments.FirstOrDefault().Room.Floor,
-                                da.Gate.GateAssignments.FirstOrDefault().Room.Location.Company.CompanyName,
-                                da.Gate.GateAssignments.FirstOrDefault().Room.Location.Company.Organization
+                                da.Gate.GateAssignments.SingleOrDefault().Room.RoomNumber,
+                                da.Gate.GateAssignments.SingleOrDefault().Room.Floor,
+                                da.Gate.GateAssignments.SingleOrDefault().Room.Location.Company.CompanyName,
+                                da.Gate.GateAssignments.SingleOrDefault().Room.Location.Company.Organization
                                     .OrganizationName,
                                 da.AssignedQuantity,
                                 da.InstallDate
@@ -642,6 +653,14 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             _logger.LogError(ex, "Error getting admin role name");
             return "ADMIN";
         }
+    }
+
+    protected override Expression<Func<Device, bool>> BuildSearchTermFilter(string searchTerm)
+    {
+        return d => EF.Functions.Like(d.DeviceName ?? "", $"%{searchTerm}%") ||
+                    EF.Functions.Like(d.SerialNumber ?? "", $"%{searchTerm}%") ||
+                    EF.Functions.Like(d.Manufacturer ?? "", $"%{searchTerm}%") ||
+                    EF.Functions.Like(d.Model ?? "", $"%{searchTerm}%");
     }
 
     #endregion

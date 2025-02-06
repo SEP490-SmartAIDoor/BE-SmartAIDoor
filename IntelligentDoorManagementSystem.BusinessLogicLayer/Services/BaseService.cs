@@ -175,6 +175,7 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
 
     public virtual async Task<BaseListResponse<TResponse>> GetPagedListAsync(
         Expression<Func<TEntity, bool>> filter = null,
+        string searchTerm = "",
         string orderBy = null,
         string includeProperties = null,
         int pageIndex = 1,
@@ -194,6 +195,18 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
 
                     // Apply default filter for non-deleted items
                     query = query.Where(e => !e.IsDeleted);
+
+                    if (!string.IsNullOrWhiteSpace(searchTerm))
+                    {
+                        // Lưu ý: Đoạn này bạn cần override trong các service con 
+                        // vì mỗi entity sẽ có các trường search khác nhau
+                        searchTerm = searchTerm.Trim().ToLower();
+                        Expression<Func<TEntity, bool>> searchFilter = BuildSearchTermFilter(searchTerm);
+                        if (searchFilter != null)
+                        {
+                            query = query.Where(searchFilter);
+                        }
+                    }
 
                     // Apply custom filter
                     if (filter != null)
@@ -471,7 +484,8 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
         int pageIndex,
         int pageSize,
         string filterString = null,
-        string orderBy = null)
+        string orderBy = null,
+        string searchTerm = null)
     {
         var key = $"paged_{_entityName}_p{pageIndex}_s{pageSize}";
 
@@ -483,6 +497,16 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
                 var hashBytes = sha.ComputeHash(Encoding.UTF8.GetBytes(filterString));
                 var hash = Convert.ToBase64String(hashBytes).Substring(0, 8);
                 key += $"_f{hash}";
+            }
+        }
+
+        if (!string.IsNullOrEmpty(searchTerm))
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                var hashBytes = sha.ComputeHash(Encoding.UTF8.GetBytes(searchTerm));
+                var hash = Convert.ToBase64String(hashBytes).Substring(0, 8);
+                key += $"_st{hash}";
             }
         }
 
@@ -528,6 +552,13 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
             _logger.LogError(ex, "Error getting cache keys by pattern");
             return new List<string>();
         }
+    }
+
+    protected virtual Expression<Func<TEntity, bool>> BuildSearchTermFilter(string searchTerm)
+    {
+        // Method này sẽ được override ở các service con
+        // để implement logic search cụ thể cho từng entity
+        return null;
     }
 
     #endregion

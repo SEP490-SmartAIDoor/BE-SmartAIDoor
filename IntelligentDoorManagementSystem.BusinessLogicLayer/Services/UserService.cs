@@ -94,26 +94,26 @@ public class UserService : IUserService
     public async Task<bool> DeleteAsync(Guid id)
     {
         var userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
-        var user = await userRepository.GetById(id);
+        var user = await userRepository.GetQueryable()
+            .Include(u => u.UserRoles)
+            .ThenInclude(ur => ur.Role)
+            .Include(u => u.Orders)
+            .FirstOrDefaultAsync(u => u.Id == id);
         if (user == null)
             throw new Exception("User not found!");
-        var subscriptionRepository = _unitOfWork.GetRepositoryByEntity<Subscription>();
-        var processedSubscriptions = new HashSet<Guid>();
+        if (user.UserRoles != null && user.UserRoles.Any(ur => ur.Role.RoleName == "ADMIN"))
+        {
+            throw new Exception("Cannot delete an Admin user.");
+        }
+        var orderRepository = _unitOfWork.GetRepositoryByEntity<Order>();
         if (user.Orders != null)
         {
             foreach (var order in user.Orders)
             {
-                if (order.SubscriptionId.HasValue && !processedSubscriptions.Contains(order.SubscriptionId.Value))
-                {
-                    var subscription = await subscriptionRepository.GetById(order.SubscriptionId.Value);
-                    if (subscription != null)
-                    {
-                        subscription.IsDeleted = true;
-                        await subscriptionRepository.UpdateAsync(subscription);
-                        processedSubscriptions.Add(order.SubscriptionId.Value);
-                    }
-                }
+                order.IsDeleted = true;
+                await orderRepository.UpdateAsync(order);
             }
+            await _unitOfWork.SaveChangesAsync();
         }
         user.IsDeleted = true;
         await userRepository.UpdateAsync(user);

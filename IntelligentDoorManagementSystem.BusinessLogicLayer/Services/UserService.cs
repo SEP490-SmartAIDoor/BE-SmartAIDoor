@@ -6,6 +6,8 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserRe
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 using System.Linq.Dynamic.Core;
+using FluentValidation;
+using FluentValidation.Results;
 
 namespace BusinessLogicLayer.Services;
 
@@ -13,11 +15,13 @@ public class UserService : IUserService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
+    private readonly IValidator<UpdateUserRequest> _updateValidator;
 
-    public UserService(IUnitOfWork unitOfWork, IMapper mapper)
+    public UserService(IUnitOfWork unitOfWork, IMapper mapper, IValidator<UpdateUserRequest> updateValidator)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
+        _updateValidator = updateValidator;
     }
     public async Task<BaseListResponse<UserResponse>> GetAllAsync(int pageNumber, int pageSize, string sortBy, string sortDirection, string searchTerm)
     {
@@ -68,6 +72,15 @@ public class UserService : IUserService
 
     public async Task<bool> UpdateAsync(Guid id, UpdateUserRequest request)
     {
+        ValidationResult validationResult = await _updateValidator.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            var errorMessages = string.Join(
+                ", ",
+                validationResult.Errors.Select(e => e.ErrorMessage)
+            );
+            throw new Exception($"Validation failed: {errorMessages}");
+        }
         var repository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
         var user = await repository.GetById(id);
         if (user == null)

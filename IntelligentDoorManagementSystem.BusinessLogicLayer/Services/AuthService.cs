@@ -692,7 +692,7 @@ public class AuthService : IAuthService
                 .Include(ur => ur.Role)
                 .ToListAsync();
 
-            var roleName = logins.FirstOrDefault()?.Role.RoleName;
+            var roleName = logins.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER";
 
             // Kiểm tra nếu người dùng đã có tài khoản nhưng chưa thiết lập mật khẩu
             if (string.IsNullOrEmpty(user.PasswordHash))

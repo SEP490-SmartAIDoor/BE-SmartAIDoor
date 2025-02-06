@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.AuthenticationValidator;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.UserValidator;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer;
 
@@ -33,6 +34,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
         services.AddValidatorsFromAssemblyContaining<SetPasswordRequestValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateOrganizationValidator>();
+        services.AddValidatorsFromAssemblyContaining<UpdateUserRequestValidator>();
 
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

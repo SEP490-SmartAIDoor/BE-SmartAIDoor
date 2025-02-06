@@ -1,15 +1,10 @@
-﻿using System;
-using System.Security.Claims;
-using System.Text.Json;
-using System.Threading.Tasks;
-using BusinessLogicLayer.Models.Requests.PaymentRequest;
+﻿using System.Text.Json;
 using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.ServiceContracts.Momo;
-using Microsoft.AspNetCore.Http;
+using BusinessLogicLayer.ServiceContracts.Vnpay;
 using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models;
-using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
-using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Vnpay;
 
 [Route("api/[controller]")]
 [ApiController]
@@ -17,24 +12,24 @@ public class PaymentController : ControllerBase
 {
     private readonly IMomoService _momoService;
     private readonly IPaymentService _paymentService;
+    private readonly IVnPayService _vnPayService;
     private readonly ILogger<PaymentController> _logger;
 
     public PaymentController(IMomoService momoService, IPaymentService paymentService,
-        ILogger<PaymentController> logger)
+        IVnPayService vnPayService, ILogger<PaymentController> logger)
     {
         _momoService = momoService;
         _paymentService = paymentService;
+        _vnPayService = vnPayService;
         _logger = logger;
     }
 
-    [HttpPost]
-    public async Task<IActionResult> CreatePayment([FromBody] OrderInfo model)
+    [HttpPost("momo")]
+    public async Task<IActionResult> CreateMomoPayment([FromBody] OrderInfo model)
     {
         try
         {
             var response = await _momoService.CreatePaymentAsync(model);
-
-            // 🛠 Debug: Kiểm tra giá trị response trước khi return
             Console.WriteLine($"[DEBUG] Full Momo Response: {JsonSerializer.Serialize(response)}");
 
             if (response == null)
@@ -47,7 +42,7 @@ public class PaymentController : ControllerBase
                 Message = "Tạo thanh toán thành công",
                 PayUrl = response.PayUrl,
                 Deeplink = response.Deeplink,
-                QrCodeUrl = response.QrCodeUrl // ✅ Thêm QR code
+                QrCodeUrl = response.QrCodeUrl
             });
         }
         catch (Exception ex)
@@ -56,15 +51,30 @@ public class PaymentController : ControllerBase
         }
     }
 
-    [HttpGet("callback")]
-    public async Task<IActionResult> ProcessPaymentCallback()
+    [HttpGet]
+    public async Task<IActionResult> ProcessMomoPaymentCallback()
     {
         var response = await _paymentService.HandlePaymentCallbackAsync(Request.Query);
         if (!response.Success)
         {
             return BadRequest(response);
         }
+
         return Ok(response);
     }
 
+    [HttpPost("vnpay")]
+    public async Task<IActionResult> CreateVnpayPayment([FromBody] PaymentInformationModel model)
+    {
+        var url = await _vnPayService.CreatePaymentUrl(model, HttpContext); // ✅ Await here
+        _logger.LogInformation($"[DEBUG] VnPay Payment URL: {url}");
+        return Redirect(url);
+    }
+    
+    // [HttpGet("vnpay")]
+    // public IActionResult ProcessVnpayPaymentCallback()
+    // {
+    //     var response = _vnPayService.PaymentExecute(Request.Query);
+    //     return new JsonResult(response);
+    // }   
 }

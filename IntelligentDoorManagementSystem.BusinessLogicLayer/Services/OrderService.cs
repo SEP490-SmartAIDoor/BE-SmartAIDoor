@@ -1,10 +1,8 @@
 ﻿using AutoMapper;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.OrderRequest;
-using BusinessLogicLayer.Models.Requests.PaymentRequest;
 using BusinessLogicLayer.Models.Responses.OrderResponse;
 using BusinessLogicLayer.ServiceContracts;
-using DataAccessLayer.RepositoryContracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -16,31 +14,15 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
 {
     public class OrderService : BaseService<Order, OrderResponseModel, OrderRequestModel>, IOrderService
     {
-        private readonly IOrderRepository _orderRepository;
-        private readonly IPaymentRepository _paymentRepository;
-        private readonly ITransactionRepository _transactionRepository;
-        private readonly IUnitOfWork _unitOfWork;
-        private readonly IMapper _mapper;
-        private readonly ILogger<OrderService> _logger;
         private readonly IHttpContextAccessor _httpContextAccessor;
 
         public OrderService(
             IUnitOfWork unitOfWork,
             IMapper mapper,
             ILogger<OrderService> logger,
-            IOrderRepository orderRepository,
-            IPaymentRepository paymentRepository,
-            ITransactionRepository transactionRepository,
             IHttpContextAccessor httpContextAccessor
-        )
-            : base(unitOfWork, mapper, logger)
+        ) : base(unitOfWork, mapper, logger)
         {
-            _unitOfWork = unitOfWork;
-            _orderRepository = orderRepository;
-            _paymentRepository = paymentRepository;
-            _transactionRepository = transactionRepository;
-            _mapper = mapper;
-            _logger = logger;
             _httpContextAccessor = httpContextAccessor;
         }
 
@@ -48,38 +30,69 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
         {
             try
             {
-                var currentUserId =
-                    UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
+                var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
                 var userPersonName = await GetUserPersonName(currentUserId);
 
-                var order = _mapper.Map<Order>(request);
+                // 🔹 Fetch subscriptions
+                var subscriptions = await _unitOfWork
+                    .GetRepositoryByEntity<Subscription>()
+                    .GetQueryable()
+                    .Where(s => request.SubscriptionIDs.Contains(s.Id) && !s.IsDeleted)
+                    .ToListAsync();
 
-                order.UserID = Guid.Parse(currentUserId);
-                order.OrderDate = DateTime.UtcNow;
-                order.OrderStatus = OrderStatus.PENDING;
-                order.CreatedBy = userPersonName;
-                order.LastUpdatedBy = userPersonName;
-                order.CreatedDate = DateTime.UtcNow;
-                order.LastUpdatedDate = DateTime.UtcNow;
+                if (!subscriptions.Any())
+                {
+                    return BaseResponse<OrderResponseModel>.ErrorResult("No valid subscriptions found.");
+                }
 
-                await _orderRepository.AddAsync(order);
+                // 🔹 Calculate total price from selected subscriptions
+                var totalPrice = subscriptions.Sum(s => s.TotalPrice);
+
+                // 🔹 Create Order
+                var order = new Order
+                {
+                    Id = Guid.NewGuid(),
+                    UserID = Guid.Parse(currentUserId),
+                    Code = GenerateCode("ORD"),
+                    TotalPrice = totalPrice,
+                    OrderStatus = OrderStatus.PENDING,
+                    CreatedBy = userPersonName,
+                    LastUpdatedBy = userPersonName,
+                    CreatedDate = DateTime.UtcNow,
+                    LastUpdatedDate = DateTime.UtcNow
+                };
+
+                // 🔹 Create OrderSubscription entries
+                order.OrderSubscriptions = subscriptions.Select(s => new OrderSubscription
+                {
+                    OrderId = order.Id,
+                    SubscriptionId = s.Id
+                }).ToList();
+
+                // 🔹 Save Order
+                await _unitOfWork.GetRepositoryByEntity<Order>().AddAsync(order);
                 await _unitOfWork.SaveChangesAsync();
 
                 var response = _mapper.Map<OrderResponseModel>(order);
-                return BaseResponse<OrderResponseModel>.SuccessResult(response, "Order created successfully");
+                return BaseResponse<OrderResponseModel>.SuccessResult(response, "Order created successfully.");
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error in CreateOrderAsync");
-                return BaseResponse<OrderResponseModel>.ErrorResult("Error creating order");
+                return BaseResponse<OrderResponseModel>.ErrorResult("Error creating order.");
             }
         }
+
 
         public async Task<BaseResponse<List<OrderResponseModel>>> GetOrdersByUserIdAsync(Guid userId)
         {
             try
             {
-                var orders = await _orderRepository.GetOrdersByUserIdAsync(userId);
+                var orders = await _repository
+                    .GetQueryable()
+                    .Where(o => o.UserID == userId)
+                    .ToListAsync();
+
                 var response = _mapper.Map<List<OrderResponseModel>>(orders);
 
                 return BaseResponse<List<OrderResponseModel>>.SuccessResult(response);
@@ -93,7 +106,8 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
 
         private async Task<string> GetUserPersonName(string userId)
         {
-            var user = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>()
+            var user = await _unitOfWork
+                .GetRepositoryByEntity<ApplicationUser>()
                 .GetQueryable()
                 .FirstOrDefaultAsync(u => u.Id.ToString() == userId);
 
@@ -103,6 +117,13 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             }
 
             return user.PersonName;
+        }
+
+        protected virtual string GenerateCode(string entityPrefix, int length = 6)
+        {
+            var now = DateTime.UtcNow;
+            var sequence = Guid.NewGuid().ToString().Substring(0, length);
+            return $"{entityPrefix}-{now:ddMMyyyy}-{sequence}";
         }
     }
 }

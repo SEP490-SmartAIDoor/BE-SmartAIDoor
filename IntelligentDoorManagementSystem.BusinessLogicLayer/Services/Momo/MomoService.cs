@@ -50,6 +50,7 @@ public class MomoService : IMomoService
         {
             var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
             var userPersonName = await GetUserPersonName(currentUserId);
+
             var order = await _unitOfWork.GetRepositoryByEntity<Order>()
                 .GetQueryable()
                 .FirstOrDefaultAsync(o => o.Id == model.OrderId);
@@ -59,17 +60,22 @@ public class MomoService : IMomoService
                 return null;
             }
 
-            model.OrderInfomation = $"Khách hàng: {userPersonName}. Nội dung: {model.OrderInfomation}";
+            var orderInfo = $"{userPersonName} - Order: {order.Code}";
             var amount = order.TotalPrice;
+
+            // ✅ Generate Payment Code
+            var paymentCode = GeneratePaymentCode("PAY");
 
             var newPayment = new Payment
             {
                 Id = Guid.NewGuid(),
+                Code = paymentCode,
                 Amount = amount,
                 UserId = Guid.Parse(currentUserId),
                 OrderId = model.OrderId,
                 PersonName = userPersonName,
                 Status = PaymentStatus.PENDING,
+                Method = PaymentMethod.MOMO,
                 CreatedDate = DateTime.UtcNow
             };
 
@@ -82,7 +88,7 @@ public class MomoService : IMomoService
                 $"&extraData=" +
                 $"&ipnUrl={_options.Value.NotifyUrl}" +
                 $"&orderId={model.OrderId}" +
-                $"&orderInfo={model.OrderInfomation}" +
+                $"&orderInfo={orderInfo}" +
                 $"&partnerCode={_options.Value.PartnerCode}" +
                 $"&redirectUrl={_options.Value.ReturnUrl}" +
                 $"&requestId={model.OrderId}" +
@@ -100,7 +106,7 @@ public class MomoService : IMomoService
                 ipnUrl = _options.Value.NotifyUrl,
                 orderId = model.OrderId,
                 amount = amount.ToString(),
-                orderInfo = model.OrderInfomation,
+                orderInfo = orderInfo,
                 requestId = model.OrderId,
                 extraData = "",
                 signature = signature
@@ -133,8 +139,7 @@ public class MomoService : IMomoService
             return null;
         }
     }
-
-
+    
     public MomoExecuteResponseModel PaymentExecuteAsync(IQueryCollection collection)
     {
         var amount = collection.First(s => s.Key == "amount").Value;
@@ -170,5 +175,12 @@ public class MomoService : IMomoService
         }
 
         return user.PersonName;
+    }
+
+    protected virtual string GeneratePaymentCode(string entityPrefix, int length = 6)
+    {
+        var now = DateTime.UtcNow;
+        var sequence = Guid.NewGuid().ToString().Substring(0, length);
+        return $"{entityPrefix}-{now:ddMMyyyy}-{sequence}";
     }
 }

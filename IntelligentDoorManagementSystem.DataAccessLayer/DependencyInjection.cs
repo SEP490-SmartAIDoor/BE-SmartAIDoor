@@ -1,5 +1,7 @@
 using DataAccessLayer.Repositories;
+using DataAccessLayer.Repositories.CompanyRepo;
 using DataAccessLayer.Repositories.CompanyTypeRepo;
+using DataAccessLayer.Repositories.LocationRepo;
 using DataAccessLayer.Repositories.OrderRepo;
 using DataAccessLayer.Repositories.OrganizationRepo;
 using DataAccessLayer.Repositories.PaymentRepo;
@@ -34,6 +36,8 @@ public static class DependencyInjection
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<ITransactionRepository, TransactionRepository>();
+        services.AddScoped<ICompanyRepository, CompanyRepository>();
+        services.AddScoped<ILocationRepository, LocationRepository>();
         return services;
     }
 }

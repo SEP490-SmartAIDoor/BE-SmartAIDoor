@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+﻿using System.Linq.Expressions;
+using AutoMapper;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.ServiceContracts;
 using Microsoft.AspNetCore.Http;
@@ -10,13 +11,12 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
-using System.Linq.Expressions;
 
 namespace BusinessLogicLayer.Services
 {
     public class OrganizationService
-    : BaseService<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>,
-        IOrganizationService
+        : BaseService<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>,
+            IOrganizationService
     {
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IUnitOfWork _unitOfWork;
@@ -24,7 +24,9 @@ namespace BusinessLogicLayer.Services
         public OrganizationService(
             IUnitOfWork unitOfWork,
             IMapper mapper,
-            ILogger<BaseService<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>> logger,
+            ILogger<
+                BaseService<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>
+            > logger,
             IHttpContextAccessor httpContextAccessor
         )
             : base(unitOfWork, mapper, logger)
@@ -33,7 +35,9 @@ namespace BusinessLogicLayer.Services
             _httpContextAccessor = httpContextAccessor;
         }
 
-        public override async Task<BaseResponse<OrganizationResponse>> CreateAsync(CreateOrUpdateOrganizationRequest request)
+        public override async Task<BaseResponse<OrganizationResponse>> CreateAsync(
+            CreateOrUpdateOrganizationRequest request
+        )
         {
             try
             {
@@ -65,7 +69,10 @@ namespace BusinessLogicLayer.Services
             }
         }
 
-        public override async Task<BaseResponse<OrganizationResponse>> UpdateAsync(Guid id, CreateOrUpdateOrganizationRequest request)
+        public override async Task<BaseResponse<OrganizationResponse>> UpdateAsync(
+            Guid id,
+            CreateOrUpdateOrganizationRequest request
+        )
         {
             try
             {
@@ -73,7 +80,8 @@ namespace BusinessLogicLayer.Services
                 var currentUserRole = _httpContextAccessor.HttpContext.User.FindFirst("r")?.Value;
                 var userPersonName = await GetUserPersonName(currentUserId);
 
-                var organization = await _unitOfWork.GetRepositoryByEntity<Organization>()
+                var organization = await _unitOfWork
+                    .GetRepositoryByEntity<Organization>()
                     .GetQueryable()
                     .FirstOrDefaultAsync(o => o.Id == id && !o.IsDeleted);
 
@@ -85,7 +93,9 @@ namespace BusinessLogicLayer.Services
                 // Allow update if user is ADMIN or if they own the organization
                 if (currentUserRole != "ADMIN" && organization.UserID != Guid.Parse(currentUserId))
                 {
-                    return BaseResponse<OrganizationResponse>.ErrorResult("You don't have permission to update this organization");
+                    return BaseResponse<OrganizationResponse>.ErrorResult(
+                        "You don't have permission to update this organization"
+                    );
                 }
 
                 organization.OrganizationName = request.OrganizationName;
@@ -109,6 +119,7 @@ namespace BusinessLogicLayer.Services
                 return BaseResponse<OrganizationResponse>.ErrorResult("Internal server error");
             }
         }
+
         public override async Task<BaseResponse<bool>> DeleteAsync(Guid id)
         {
             try
@@ -116,7 +127,8 @@ namespace BusinessLogicLayer.Services
                 var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
                 var currentUserRole = _httpContextAccessor.HttpContext.User.FindFirst("r")?.Value;
 
-                var organization = await _unitOfWork.GetRepositoryByEntity<Organization>()
+                var organization = await _unitOfWork
+                    .GetRepositoryByEntity<Organization>()
                     .GetQueryable()
                     .FirstOrDefaultAsync(o => o.Id == id && !o.IsDeleted);
 
@@ -128,7 +140,9 @@ namespace BusinessLogicLayer.Services
                 // Allow deletion if user is ADMIN or if they own the organization
                 if (currentUserRole != "ADMIN" && organization.UserID != Guid.Parse(currentUserId))
                 {
-                    return BaseResponse<bool>.ErrorResult("You don't have permission to delete this organization");
+                    return BaseResponse<bool>.ErrorResult(
+                        "You don't have permission to delete this organization"
+                    );
                 }
 
                 var userPersonName = await GetUserPersonName(currentUserId);
@@ -155,7 +169,8 @@ namespace BusinessLogicLayer.Services
                 var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
                 var currentUserRole = _httpContextAccessor.HttpContext.User.FindFirst("r")?.Value;
 
-                var organizations = await _unitOfWork.GetRepositoryByEntity<Organization>()
+                var organizations = await _unitOfWork
+                    .GetRepositoryByEntity<Organization>()
                     .GetQueryable()
                     .Where(o => ids.Contains(o.Id) && !o.IsDeleted)
                     .ToListAsync();
@@ -168,10 +183,14 @@ namespace BusinessLogicLayer.Services
                 if (currentUserRole != "ADMIN")
                 {
                     var currentUserGuid = Guid.Parse(currentUserId);
-                    var unauthorizedOrgs = organizations.Where(o => o.UserID != currentUserGuid).ToList();
+                    var unauthorizedOrgs = organizations
+                        .Where(o => o.UserID != currentUserGuid)
+                        .ToList();
                     if (unauthorizedOrgs.Any())
                     {
-                        return BaseResponse<bool>.ErrorResult("You don't have permission to delete one or more organizations");
+                        return BaseResponse<bool>.ErrorResult(
+                            "You don't have permission to delete one or more organizations"
+                        );
                     }
                 }
 
@@ -194,9 +213,11 @@ namespace BusinessLogicLayer.Services
                 return BaseResponse<bool>.ErrorResult("Internal server error");
             }
         }
+
         private async Task<string> GetUserPersonName(string userId)
         {
-            var user = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>()
+            var user = await _unitOfWork
+                .GetRepositoryByEntity<ApplicationUser>()
                 .GetQueryable()
                 .FirstOrDefaultAsync(u => u.Id.ToString() == userId);
 
@@ -208,14 +229,17 @@ namespace BusinessLogicLayer.Services
             return user.PersonName;
         }
 
-        public override async Task<BaseResponse<List<OrganizationResponse>>> GetAllAsync(CancellationToken cancellationToken = default)
+        public override async Task<BaseResponse<List<OrganizationResponse>>> GetAllAsync(
+            CancellationToken cancellationToken = default
+        )
         {
             try
             {
                 var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
                 var currentUserRole = _httpContextAccessor.HttpContext.User.FindFirst("r")?.Value;
 
-                var query = _unitOfWork.GetRepositoryByEntity<Organization>()
+                var query = _unitOfWork
+                    .GetRepositoryByEntity<Organization>()
                     .GetQueryable()
                     .Where(o => !o.IsDeleted);
 
@@ -233,7 +257,9 @@ namespace BusinessLogicLayer.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error retrieving organizations");
-                return BaseResponse<List<OrganizationResponse>>.ErrorResult("Error retrieving organizations");
+                return BaseResponse<List<OrganizationResponse>>.ErrorResult(
+                    "Error retrieving organizations"
+                );
             }
         }
 
@@ -243,14 +269,16 @@ namespace BusinessLogicLayer.Services
             string includeProperties = null,
             int pageIndex = 1,
             int pageSize = 10,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default
+        )
         {
             try
             {
                 var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
                 var currentUserRole = _httpContextAccessor.HttpContext.User.FindFirst("r")?.Value;
 
-                var query = _unitOfWork.GetRepositoryByEntity<Organization>()
+                var query = _unitOfWork
+                    .GetRepositoryByEntity<Organization>()
                     .GetQueryable(cancellationToken)
                     .Where(o => !o.IsDeleted);
 
@@ -269,7 +297,12 @@ namespace BusinessLogicLayer.Services
                 // Include properties
                 if (!string.IsNullOrEmpty(includeProperties))
                 {
-                    foreach (var includeProperty in includeProperties.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                    foreach (
+                        var includeProperty in includeProperties.Split(
+                            new[] { ',' },
+                            StringSplitOptions.RemoveEmptyEntries
+                        )
+                    )
                     {
                         query = query.Include(includeProperty.Trim());
                     }
@@ -301,7 +334,9 @@ namespace BusinessLogicLayer.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error retrieving paged organizations");
-                return BaseListResponse<OrganizationResponse>.ErrorResult("Error retrieving paged organizations");
+                return BaseListResponse<OrganizationResponse>.ErrorResult(
+                    "Error retrieving paged organizations"
+                );
             }
         }
     }

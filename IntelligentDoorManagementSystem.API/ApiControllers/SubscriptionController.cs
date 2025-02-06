@@ -69,8 +69,9 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
 
         [HttpPost("bulk")]
         [Authorize(Roles = "ADMIN")]
-        public override async Task<ActionResult<BaseResponse<List<SubscriptionResponse>>>> CreateRange(
-            [FromBody] List<CreateOrUpdateSubscriptionRequest> requests)
+        public override async Task<
+            ActionResult<BaseResponse<List<SubscriptionResponse>>>
+        > CreateRange([FromBody] List<CreateOrUpdateSubscriptionRequest> requests)
         {
             try
             {
@@ -155,10 +156,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error deleting subscription with ID {Id}", id);
-                return StatusCode(
-                    500,
-                    BaseResponse<bool>.ErrorResult("Internal server error")
-                );
+                return StatusCode(500, BaseResponse<bool>.ErrorResult("Internal server error"));
             }
         }
 
@@ -179,10 +177,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error in bulk deleting subscriptions");
-                return StatusCode(
-                    500,
-                    BaseResponse<bool>.ErrorResult("Internal server error")
-                );
+                return StatusCode(500, BaseResponse<bool>.ErrorResult("Internal server error"));
             }
         }
     }

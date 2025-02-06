@@ -115,10 +115,10 @@ public class ApplicationDbContext : DbContext
             .Entity<MaintenanceGate>()
             .Property(mg => mg.Status)
             .HasConversion(new EnumToStringConverter<MaintenanceStatus>());
-        modelBuilder
-            .Entity<Order>()
-            .Property(o => o.OrderType)
-            .HasConversion(new EnumToStringConverter<OrderType>());
+//         modelBuilder
+//             .Entity<Order>()
+//             .Property(o => o.OrderType)
+//             .HasConversion(new EnumToStringConverter<OrderType>());
         modelBuilder
             .Entity<Order>()
             .Property(o => o.OrderStatus)
@@ -274,11 +274,18 @@ public class ApplicationDbContext : DbContext
             .WithMany(u => u.Orders)
             .HasForeignKey(o => o.UserID);
 
-        modelBuilder
-            .Entity<Order>()
-            .HasOne(o => o.Subscription)
-            .WithMany()
-            .HasForeignKey(o => o.SubscriptionID);
+        modelBuilder.Entity<OrderSubscription>()
+            .HasKey(os => new { os.OrderId, os.SubscriptionId });
+
+        modelBuilder.Entity<OrderSubscription>()
+            .HasOne(os => os.Order)
+            .WithMany(o => o.OrderSubscriptions)
+            .HasForeignKey(os => os.OrderId);
+
+        modelBuilder.Entity<OrderSubscription>()
+            .HasOne(os => os.Subscription)
+            .WithMany(s => s.OrderSubscriptions)
+            .HasForeignKey(os => os.SubscriptionId);
 
         modelBuilder
             .Entity<Invoice>()
@@ -291,7 +298,7 @@ public class ApplicationDbContext : DbContext
             .HasOne(s => s.CompanyType)
             .WithMany(ct => ct.Subscriptions)
             .HasForeignKey(s => s.CompanyTypeID);
-        
+
         modelBuilder.Entity<Subscription>()
             .HasOne(s => s.ParentSubscription)
             .WithMany(s => s.ChildSubscriptions)
@@ -309,7 +316,7 @@ public class ApplicationDbContext : DbContext
             .HasOne(st => st.ApplicationUser)
             .WithMany(u => u.SupportTickets)
             .HasForeignKey(st => st.UserID);
-        
+
         modelBuilder
             .Entity<Payment>()
             .HasOne(p => p.ApplicationUser)

@@ -1,6 +1,8 @@
 using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.ServiceContracts.Momo;
+using BusinessLogicLayer.ServiceContracts.Vnpay;
 using BusinessLogicLayer.Services;
+using BusinessLogicLayer.Services.Vnpay;
 using BusinessLogicLayer.Validators.CompanyType;
 using BusinessLogicLayer.Validators.Organization;
 using BusinessLogicLayer.Validators.Subscription;
@@ -31,6 +33,8 @@ public static class DependencyInjection
         services.AddScoped<IMomoService, MomoService>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<ICompanyService, CompanyService>();
+        services.AddScoped<IVnPayService, VnPayService>();
         // Validators
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyTypeValidator>();

@@ -12,13 +12,9 @@ public class MomoCreatePaymentResponseModel
     public string Message { get; set; }
     public int ResultCode { get; set; }
 
-    [JsonPropertyName("payUrl")]
-    public string PayUrl { get; set; }  // ✅ Đảm bảo tên đúng với API MoMo
+    [JsonPropertyName("payUrl")] public string PayUrl { get; set; }
 
-    [JsonPropertyName("deeplink")]
-    public string Deeplink { get; set; }  // ✅ Đảm bảo tên đúng
+    [JsonPropertyName("deeplink")] public string Deeplink { get; set; }
 
-    [JsonPropertyName("qrCodeUrl")]
-    public string QrCodeUrl { get; set; }  // ✅ Thêm QR code link
+    [JsonPropertyName("qrCodeUrl")] public string QrCodeUrl { get; set; }
 }
-

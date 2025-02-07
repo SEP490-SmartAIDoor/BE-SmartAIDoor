@@ -76,7 +76,7 @@ public class UserService : IUserService
     {
         var repository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
         var user = await repository.GetQueryable()
-            .Include(u => u.UserRoles)
+            .Include(u => u.UserRoles.Where(ur => !ur.IsDeleted))
             .ThenInclude(ur => ur.Role)
             .Include(u => u.Orders)
             .ThenInclude(o => o.Subscription)

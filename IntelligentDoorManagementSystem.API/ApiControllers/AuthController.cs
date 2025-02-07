@@ -1,3 +1,5 @@
+using BusinessLogicLayer.Models.Requests.UserRequest;
+using BusinessLogicLayer.ServiceContracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;

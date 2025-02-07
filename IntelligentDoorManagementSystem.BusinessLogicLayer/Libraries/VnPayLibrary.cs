@@ -24,29 +24,37 @@ public class VnPayLibrary
             }
         }
 
-        var orderId = Convert.ToInt64(vnPay.GetResponseData("vnp_TxnRef"));
+        var orderId = vnPay.GetResponseData("vnp_TxnRef");
         var vnPayTranId = Convert.ToInt64(vnPay.GetResponseData("vnp_TransactionNo"));
         var vnpResponseCode = vnPay.GetResponseData("vnp_ResponseCode");
-        var vnpSecureHash =
-            collection.FirstOrDefault(k => k.Key == "vnp_SecureHash").Value;
+        var vnpSecureHash = collection.FirstOrDefault(k => k.Key == "vnp_SecureHash").Value;
         var orderInfo = vnPay.GetResponseData("vnp_OrderInfo");
-        var checkSignature =
-            vnPay.ValidateSignature(vnpSecureHash, hashSecret); //check Signature
+
+        // ✅ Lấy `vnp_Amount` (VNPay gửi số tiền dưới đơn vị `VND * 100`)
+        var amountString = vnPay.GetResponseData("vnp_Amount");
+        var amount = double.TryParse(amountString, out var parsedAmount) ? parsedAmount / 100 : 0;
+
+
+        var checkSignature = vnPay.ValidateSignature(vnpSecureHash, hashSecret);
         if (!checkSignature)
+        {
             return new PaymentResponseModel()
             {
                 Success = false
             };
+        }
+
         return new PaymentResponseModel()
         {
             Success = true,
             PaymentMethod = "VnPay",
             OrderDescription = orderInfo,
-            OrderId = orderId.ToString(),
+            OrderId = orderId,
             PaymentId = vnPayTranId.ToString(),
             TransactionId = vnPayTranId.ToString(),
             Token = vnpSecureHash,
-            VnPayResponseCode = vnpResponseCode
+            VnPayResponseCode = vnpResponseCode,
+            Amount = amount
         };
     }
 
@@ -99,7 +107,7 @@ public class VnPayLibrary
         return _responseData.TryGetValue(key, out var retValue) ? retValue : string.Empty;
     }
 
-    public string CreateRequestUrl(string baseUrl, string vnpHashSecret)
+    public string CreateRequestUrl(string baseUrl)
     {
         var data = new StringBuilder();
 
@@ -110,18 +118,15 @@ public class VnPayLibrary
 
         var querystring = data.ToString();
 
-        baseUrl += "?" + querystring;
-        var signData = querystring;
-        if (signData.Length > 0)
+        // ❌ Không tự động thêm chữ ký tại đây
+        if (querystring.Length > 0)
         {
-            signData = signData.Remove(data.Length - 1, 1);
+            querystring = querystring.Remove(querystring.Length - 1, 1); // Xóa dấu `&` cuối
         }
 
-        var vnpSecureHash = HmacSha512(vnpHashSecret, signData);
-        baseUrl += "vnp_SecureHash=" + vnpSecureHash;
-
-        return baseUrl;
+        return $"{baseUrl}?{querystring}";
     }
+
 
     public bool ValidateSignature(string inputHash, string secretKey)
     {
@@ -130,7 +135,7 @@ public class VnPayLibrary
         return myChecksum.Equals(inputHash, StringComparison.InvariantCultureIgnoreCase);
     }
 
-    private string HmacSha512(string key, string inputData)
+    public static string HmacSha512(string key, string inputData)
     {
         var hash = new StringBuilder();
         var keyBytes = Encoding.UTF8.GetBytes(key);
@@ -147,7 +152,7 @@ public class VnPayLibrary
         return hash.ToString();
     }
 
-    private string GetResponseData()
+    public string GetResponseData()
     {
         var data = new StringBuilder();
         if (_responseData.ContainsKey("vnp_SecureHashType"))
@@ -172,6 +177,32 @@ public class VnPayLibrary
         }
 
         return data.ToString();
+    }
+
+    public string GetSortedQueryString()
+    {
+        var data = new StringBuilder();
+
+        foreach (var (key, value) in _requestData)
+        {
+            if (!string.IsNullOrEmpty(value)) // Bỏ qua các giá trị null hoặc rỗng
+            {
+                data.Append(WebUtility.UrlEncode(key) + "=" + WebUtility.UrlEncode(value) + "&");
+            }
+        }
+
+        // ❌ Không lấy `vnp_SecureHash` & `vnp_SecureHashType` khi tạo chữ ký
+        if (_requestData.ContainsKey("vnp_SecureHash"))
+            _requestData.Remove("vnp_SecureHash");
+
+        if (_requestData.ContainsKey("vnp_SecureHashType"))
+            _requestData.Remove("vnp_SecureHashType");
+
+        // 🔹 Xóa ký tự `&` cuối cùng nếu có
+        if (data.Length > 0)
+            data.Remove(data.Length - 1, 1);
+
+        return data.ToString(); // ✅ Trả về query string đúng chuẩn
     }
 }
 

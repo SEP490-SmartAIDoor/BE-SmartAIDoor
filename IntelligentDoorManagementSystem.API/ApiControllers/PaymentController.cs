@@ -66,15 +66,8 @@ public class PaymentController : ControllerBase
     [HttpPost("vnpay")]
     public async Task<IActionResult> CreateVnpayPayment([FromBody] PaymentInformationModel model)
     {
-        var url = await _vnPayService.CreatePaymentUrl(model, HttpContext); // ✅ Await here
+        var url = await _vnPayService.CreatePaymentUrl(model, HttpContext);
         _logger.LogInformation($"[DEBUG] VnPay Payment URL: {url}");
         return Redirect(url);
     }
-    
-    // [HttpGet("vnpay")]
-    // public IActionResult ProcessVnpayPaymentCallback()
-    // {
-    //     var response = _vnPayService.PaymentExecute(Request.Query);
-    //     return new JsonResult(response);
-    // }   
 }

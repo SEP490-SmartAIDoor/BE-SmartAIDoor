@@ -20,9 +20,10 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             _orderService = orderService;
             _logger = logger;
         }
-        
-        [HttpPost("create")]
-        public async Task<ActionResult<BaseResponse<OrderResponseModel>>> CreateOrder([FromBody] OrderRequestModel request)
+
+        [HttpPost]
+        public override async Task<ActionResult<BaseResponse<OrderResponseModel>>> Create(
+            [FromBody] OrderRequestModel request)
         {
             try
             {
@@ -39,7 +40,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                     );
                 }
 
-                var response = await _orderService.CreateOrderAsync(request);
+                var response = await _service.CreateAsync(request);
                 if (!response.Success)
                     return BadRequest(response);
 
@@ -51,23 +52,48 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 return StatusCode(500, BaseResponse<OrderResponseModel>.ErrorResult("Internal server error"));
             }
         }
-        
-        [HttpGet("user/{userId}")]
-        public async Task<ActionResult<BaseResponse<List<OrderResponseModel>>>> GetUserOrders(Guid userId)
-        {
-            try
-            {
-                var response = await _orderService.GetOrdersByUserIdAsync(userId);
-                if (!response.Success)
-                    return NotFound(response);
 
-                return Ok(response);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error in GetUserOrders");
-                return StatusCode(500, BaseResponse<List<OrderResponseModel>>.ErrorResult("Internal server error"));
-            }
+        [HttpGet]
+        public override async Task<ActionResult<BaseResponse<List<OrderResponseModel>>>> GetAll(
+            CancellationToken cancellationToken = default)
+        {
+            var response = await _orderService.GetAllAsync(cancellationToken);
+            if (!response.Success)
+                return BadRequest(response);
+            return Ok(response);
+        }
+
+        [HttpGet("{orderId}")]
+        public async Task<ActionResult<BaseResponse<OrderResponseModel>>> GetOrderById(Guid orderId)
+        {
+            var response = await _orderService.GetOrderByIdAsync(orderId);
+            if (!response.Success)
+                return NotFound(response);
+            return Ok(response);
+        }
+
+        [HttpGet("user/{userId}")]
+        public async Task<ActionResult<BaseResponse<List<OrderResponseModel>>>> GetOrdersByUserId(Guid userId)
+        {
+            var response = await _orderService.GetOrdersByUserIdAsync(userId);
+            if (!response.Success)
+                return NotFound(response);
+            return Ok(response);
+        }
+
+        [HttpGet("paged")]
+        public override async Task<ActionResult<BaseListResponse<OrderResponseModel>>> GetPaged(
+            [FromQuery] int pageIndex = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string searchTerm = "",
+            [FromQuery] string orderBy = null,
+            CancellationToken cancellationToken = default)
+        {
+            var response =
+                await _orderService.GetPagedOrdersAsync(pageIndex, pageSize, searchTerm, orderBy, cancellationToken);
+            if (!response.Success)
+                return BadRequest(response);
+            return Ok(response);
         }
     }
 }

@@ -26,7 +26,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             _httpContextAccessor = httpContextAccessor;
         }
 
-        public async Task<BaseResponse<OrderResponseModel>> CreateOrderAsync(OrderRequestModel request)
+        public override async Task<BaseResponse<OrderResponseModel>> CreateAsync(OrderRequestModel request)
         {
             try
             {
@@ -83,7 +83,6 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             }
         }
 
-
         public async Task<BaseResponse<List<OrderResponseModel>>> GetOrdersByUserIdAsync(Guid userId)
         {
             try
@@ -124,6 +123,86 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             var now = DateTime.UtcNow;
             var sequence = Guid.NewGuid().ToString().Substring(0, length);
             return $"{entityPrefix}-{now:ddMMyyyy}-{sequence}";
+        }
+
+        public async Task<BaseResponse<OrderResponseModel>> GetOrderByIdAsync(Guid orderId)
+        {
+            try
+            {
+                var order = await _repository
+                    .GetQueryable()
+                    .Include(o => o.OrderSubscriptions) // Nếu có quan hệ với Subscription
+                    .FirstOrDefaultAsync(o => o.Id == orderId);
+
+                if (order == null)
+                {
+                    return BaseResponse<OrderResponseModel>.ErrorResult("Order not found.");
+                }
+
+                var response = _mapper.Map<OrderResponseModel>(order);
+                return BaseResponse<OrderResponseModel>.SuccessResult(response);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in GetOrderByIdAsync");
+                return BaseResponse<OrderResponseModel>.ErrorResult("Error retrieving order.");
+            }
+        }
+
+        public async Task<BaseListResponse<OrderResponseModel>> GetPagedOrdersAsync(
+            int pageIndex,
+            int pageSize,
+            string searchTerm,
+            string orderBy,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                var query = _repository.GetQueryable();
+
+                if (!string.IsNullOrEmpty(searchTerm))
+                {
+                    query = query.Where(o => o.Code.Contains(searchTerm) || o.ApplicationUser.PersonName.Contains(searchTerm));
+                }
+
+                if (!string.IsNullOrEmpty(orderBy))
+                {
+                    switch (orderBy.ToLower())
+                    {
+                        case "date":
+                            query = query.OrderBy(o => o.CreatedDate);
+                            break;
+                        case "status":
+                            query = query.OrderBy(o => o.OrderStatus);
+                            break;
+                        default:
+                            query = query.OrderBy(o => o.CreatedDate);
+                            break;
+                    }
+                }
+
+                var totalCount = await query.CountAsync();
+                var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+
+                var orders = await query
+                    .Skip((pageIndex - 1) * pageSize)
+                    .Take(pageSize)
+                    .ToListAsync();
+
+                var responses = _mapper.Map<List<OrderResponseModel>>(orders);
+
+                return BaseListResponse<OrderResponseModel>.SuccessResult(
+                    data: responses,
+                    totalCount: totalCount,
+                    pageSize: pageSize,
+                    currentPage: pageIndex
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in GetPagedOrdersAsync");
+                return BaseListResponse<OrderResponseModel>.ErrorResult("Error retrieving orders.");
+            }
         }
     }
 }

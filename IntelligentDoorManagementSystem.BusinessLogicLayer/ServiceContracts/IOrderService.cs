@@ -9,7 +9,8 @@ namespace BusinessLogicLayer.ServiceContracts
 {
     public interface IOrderService : IBaseService<Order, OrderResponseModel, OrderRequestModel>
     {
-        Task<BaseResponse<OrderResponseModel>> CreateOrderAsync(OrderRequestModel request);
         Task<BaseResponse<List<OrderResponseModel>>> GetOrdersByUserIdAsync(Guid userId);
+        Task<BaseResponse<OrderResponseModel>> GetOrderByIdAsync(Guid orderId);
+        Task<BaseListResponse<OrderResponseModel>> GetPagedOrdersAsync(int pageIndex, int pageSize, string searchTerm, string orderBy, CancellationToken cancellationToken);
     }
 }

@@ -51,6 +51,27 @@ public class UserService : IUserService
         );
     }
 
+    public async Task DeleteUserRoleAsync(DeleteUserRoleRequest request)
+    {
+        var roleRepository = _unitOfWork.GetRepositoryByEntity<Role>();
+        var role = await roleRepository.GetQueryable().FirstOrDefaultAsync(r => r.RoleName == request.RoleName);
+        if (role == null)
+        {
+            throw new Exception($"Không tìm thấy role với tên: {request.RoleName}");
+        }
+
+        var userRoleRepository = _unitOfWork.GetRepositoryByEntity<UserRole>();
+        var userRole = await userRoleRepository.GetQueryable()
+            .FirstOrDefaultAsync(ur => ur.UserID == request.UserId && ur.RoleID == role.Id);
+        if (userRole == null)
+        {
+            throw new Exception("User không có role này hoặc mapping không tồn tại.");
+        }
+
+        userRoleRepository.Delete(userRole);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
     public async Task<UserDetailResponse> GetByIdAsync(Guid id)
     {
         var repository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();

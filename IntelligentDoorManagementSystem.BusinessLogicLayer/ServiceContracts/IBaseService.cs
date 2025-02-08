@@ -18,6 +18,7 @@ public interface IBaseService<TEntity, TResponse, T>
     Task<BaseResponse<bool>> DeleteRangeAsync(List<Guid> ids);
     Task<BaseListResponse<TResponse>> GetPagedListAsync(
         Expression<Func<TEntity, bool>> filter = null,
+        string searchTerm = "",
         string orderBy = null,
         string includeProperties = null,
         int pageIndex = 1,

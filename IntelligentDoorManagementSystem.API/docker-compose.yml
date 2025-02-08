@@ -1,6 +1,22 @@
-﻿services:
+﻿version: '3.8'
+
+networks:
+  smartdoorai-network:
+    external: true
+
+services:
   intelligentdoormanagementsystem.api:
     image: intelligentdoormanagementsystem.api
     build:
-      context: .
+      context: ..
       dockerfile: IntelligentDoorManagementSystem.API/Dockerfile
+  
+  redis:
+    container_name: redis
+    image: redis:latest
+    ports:
+      - "6379:6379"
+    volumes:
+      - D:/SEP490-MainProject/BE-SmartAIDoor/redis-cache:/data
+    networks:
+      - smartdoorai-network

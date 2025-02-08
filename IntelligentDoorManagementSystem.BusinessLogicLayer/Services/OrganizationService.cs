@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using AutoMapper;
 using BusinessLogicLayer.Models.Requests.SubscriptionRequest;
 using BusinessLogicLayer.ServiceContracts;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.OrganizationRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.OrganizationResponse;
@@ -32,9 +33,10 @@ namespace BusinessLogicLayer.Services
             IMapper mapper,
             ILogger<
                 BaseService<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>
-            > logger
+            > logger,
+            IDistributedCache cache
         )
-            : base(unitOfWork, mapper, logger)
+            : base(unitOfWork, mapper, logger, cache)
         {
             _unitOfWork = unitOfWork;
             _logger = logger;

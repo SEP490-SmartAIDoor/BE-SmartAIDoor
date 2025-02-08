@@ -79,26 +79,4 @@ public class UserController : ControllerBase
             return Ok(BaseResponse<bool>.ErrorResult(ex.Message, new List<string> { ex.ToString() }));
         }
     }
-    
-    [HttpPut("role")]
-    public async Task<IActionResult> DeleteUserRole([FromBody] DeleteUserRoleRequest request)
-    {
-        try
-        {
-            await _userService.DeleteUserRoleAsync(request);
-            return Ok(new
-            {
-                success = true,
-                message = "Xoá role thành công."
-            });
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(new
-            {
-                success = false,
-                message = ex.Message
-            });
-        }
-    }
 }

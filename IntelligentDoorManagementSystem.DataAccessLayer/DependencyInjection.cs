@@ -1,5 +1,6 @@
 ﻿using DataAccessLayer.Repositories;
 using DataAccessLayer.Repositories.CompanyTypeRepo;
+using DataAccessLayer.Repositories.OrganizationRepo;
 using DataAccessLayer.Repositories.SubscriptionRepo;
 using DataAccessLayer.RepositoryContracts;
 using DataAccessLayer.RepositoryContracts.Interfaces;
@@ -26,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<ICompanyTypeRepository, CompanyTypeRepository>();
+        services.AddScoped<IOrganizationRepository, OrganizationRepository>();
         services.AddScoped<IDeviceRepository, DeviceRepository>();
         services.AddScoped<IGateRepository, GateRepository>();
         services.AddScoped<IRoomRepository, RoomRepository>();

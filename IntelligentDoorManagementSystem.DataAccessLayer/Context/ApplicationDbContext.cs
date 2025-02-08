@@ -231,6 +231,12 @@ public class ApplicationDbContext : DbContext
             .HasOne(s => s.CompanyType)
             .WithMany(ct => ct.Subscriptions)
             .HasForeignKey(s => s.CompanyTypeID);
+        
+        modelBuilder.Entity<Subscription>()
+            .HasOne(s => s.ParentSubscription)
+            .WithMany(s => s.ChildSubscriptions)
+            .HasForeignKey(s => s.ParentSubscriptionId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<SupportTicket>()
             .HasOne(st => st.Gate)

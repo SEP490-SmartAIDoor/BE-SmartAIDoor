@@ -1,28 +1,16 @@
 using System.ComponentModel.DataAnnotations;
+using BusinessLogicLayer.Models.Requests;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.OrganizationRequest;
 
-public class CreateOrganizationRequest
+public class CreateOrUpdateOrganizationRequest : BaseRequest
 {
-    [Required]
     public Guid UserID { get; set; }
-
-    [Required]
-    [MaxLength(200)]
     public string OrganizationName { get; set; }
-
-    [Required]
-    [MaxLength(500)]
+    public OrganizationStatus Status { get; set; }
     public string Address { get; set; }
-
-    [Required]
-    [EmailAddress]
     public string Email { get; set; }
-
-    [Required]
-    [Phone]
     public string PhoneNumber { get; set; }
-
-    [Required]
     public string TaxCode { get; set; }
 }

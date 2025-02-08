@@ -8,6 +8,9 @@
     </PropertyGroup>
 
     <!-- Include Folder Structure if needed -->
+    <ItemGroup>
+        <Folder Include="Models\Requests\CompanyRequest\" />
+    </ItemGroup>
 
     <!-- Package References -->
     <ItemGroup>

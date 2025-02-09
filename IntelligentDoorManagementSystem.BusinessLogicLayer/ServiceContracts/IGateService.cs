@@ -1,0 +1,11 @@
+using BusinessLogicLayer.Models.Requests.GateRequest;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.GateResponse;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+
+namespace BusinessLogicLayer.ServiceContracts;
+
+public interface IGateService : IBaseService<Gate, GateDetailResponse, CreateOrUpdateGateRequest>
+{
+    Task<BaseResponse<GateDetailResponse>> AssignBatchToRoomAsync(Guid id, List<AssignGateBatchRequest> batchRequest);
+}

@@ -9,16 +9,19 @@ namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks;
 public class UnitOfWork : BaseUnitOfWork<ApplicationDbContext>, IUnitOfWork
 {
     public UnitOfWork(ApplicationDbContext context, IServiceProvider serviceProvider)
-        : base(context, serviceProvider) { }
+        : base(context, serviceProvider)
+    {
+    }
 
     public IUserRepository UserRepository => GetRepository<IUserRepository>();
     public IRoleRepository RoleRepository => GetRepository<IRoleRepository>();
     public IUserRoleRepository UserRoleRepository => GetRepository<IUserRoleRepository>();
-    public IRefreshTokenRepository RefreshTokenRepository =>
-        GetRepository<IRefreshTokenRepository>();
-    public ISubscriptionRepository SubscriptionRepository =>
-        GetRepository<ISubscriptionRepository>();
+    public IRefreshTokenRepository RefreshTokenRepository => GetRepository<IRefreshTokenRepository>();
+    public ISubscriptionRepository SubscriptionRepository => GetRepository<ISubscriptionRepository>();
     public ICompanyTypeRepository CompanyTypeRepository => GetRepository<ICompanyTypeRepository>();
-    public IOrganizationRepository OrganizationRepository =>
-        GetRepository<IOrganizationRepository>();
+    public IOrganizationRepository OrganizationRepository => GetRepository<IOrganizationRepository>();
+    public IDeviceRepository DeviceRepository => GetRepository<IDeviceRepository>();
+    public IGateRepository GateRepository => GetRepository<IGateRepository>();
+    public IRoomRepository RoomRepository => GetRepository<IRoomRepository>();
+    public IGateAssignmentRepository GateAssignmentRepository => GetRepository<IGateAssignmentRepository>();
 }

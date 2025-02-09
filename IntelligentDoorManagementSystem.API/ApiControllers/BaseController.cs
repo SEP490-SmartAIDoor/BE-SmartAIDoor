@@ -85,6 +85,7 @@ public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
             var response = await _service.GetPagedListAsync(
                 pageIndex: pageIndex,
                 pageSize: pageSize,
+                searchTerm: searchTerm,
                 orderBy: orderBy,
                 cancellationToken: cancellationToken
             );

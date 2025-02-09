@@ -1,4 +1,4 @@
-using DataAccessLayer.Repositories;
+﻿using DataAccessLayer.Repositories;
 using DataAccessLayer.Repositories.CompanyTypeRepo;
 using DataAccessLayer.Repositories.OrganizationRepo;
 using DataAccessLayer.Repositories.SubscriptionRepo;
@@ -17,9 +17,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddDataAccessLayer(
         this IServiceCollection services,
-        IConfiguration configuration
-    )
+        IConfiguration configuration)
     {
+        // AddScoped
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
@@ -28,6 +28,11 @@ public static class DependencyInjection
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<ICompanyTypeRepository, CompanyTypeRepository>();
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+        services.AddScoped<IDeviceRepository, DeviceRepository>();
+        services.AddScoped<IGateRepository, GateRepository>();
+        services.AddScoped<IRoomRepository, RoomRepository>();
+        services.AddScoped<IGateAssignmentRepository, GateAssignmentRepository>();
+
         return services;
     }
 }

@@ -1,5 +1,6 @@
 ﻿using BusinessLogicLayer.Models.Requests.UserRequest;
 using BusinessLogicLayer.ServiceContracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse;
 
@@ -16,6 +17,7 @@ public class UserController : ControllerBase
     }
     
     [HttpGet]
+    [Authorize(Roles = "ADMIN, MANAGER")]
     public async Task<IActionResult> GetUsers(
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 10,
@@ -28,6 +30,7 @@ public class UserController : ControllerBase
     }
     
     [HttpGet("{id}")]
+    [Authorize(Roles = "ADMIN, MANAGER")]
     public async Task<IActionResult> GetById(Guid id)
     {
         try
@@ -44,6 +47,7 @@ public class UserController : ControllerBase
     }
     
     [HttpPut("{id}")]
+    [Authorize(Roles = "ADMIN, MANAGER")]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateUserRequest updateModel)
     {
         if (!ModelState.IsValid)
@@ -64,6 +68,7 @@ public class UserController : ControllerBase
     }
     
     [HttpDelete("{id}")]
+    [Authorize(Roles = "ADMIN")]
     public async Task<IActionResult> Delete(Guid id)
     {
         try

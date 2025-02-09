@@ -32,6 +32,7 @@ public class UserService : IUserService
             query = query.Where(u => u.PersonName.Contains(searchTerm) || u.Email.Contains(searchTerm));
         }
         query = query.Where(u => u.IsDeleted == false);
+        query = query.Where(u => u.UserRoles.Any(ur => ur.Role.RoleName == "CUSTOMER"));
         var totalCount = await query.CountAsync();
         if (!string.IsNullOrWhiteSpace(sortBy))
         {

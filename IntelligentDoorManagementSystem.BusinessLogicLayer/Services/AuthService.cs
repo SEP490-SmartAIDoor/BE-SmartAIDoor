@@ -691,32 +691,38 @@ public class AuthService : IAuthService
                 .Where(ur => ur.UserID == user.Id)
                 .Include(ur => ur.Role)
                 .ToListAsync();
-
-            var roleName = logins.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER";
-
-            // Kiểm tra nếu người dùng đã có tài khoản nhưng chưa thiết lập mật khẩu
+            
+            string[] rolePriority = { "ADMIN", "MANAGER", "TECHNICALSTAFF", "CUSTOMER" };
+            var userRolesList = logins.Select(ur => ur.Role.RoleName.ToUpper()).ToList();
+            string selectedRole = "CUSTOMER"; // mặc định
+            foreach (var role in rolePriority)
+            {
+                if (userRolesList.Contains(role))
+                {
+                    selectedRole = role;
+                    break;
+                }
+            }
+            var prioritizedLogins = logins.OrderBy(ur => Array.IndexOf(rolePriority, ur.Role.RoleName.ToUpper())).ToList();
+            var token = await GenerateJwtToken(user, prioritizedLogins);
             if (string.IsNullOrEmpty(user.PasswordHash))
             {
-                var tokenForPasswordSetup = await GenerateJwtToken(user, logins);
+                var tokenForPasswordSetup = await GenerateJwtToken(user, prioritizedLogins);
                 return new ExternalAuthResponse
                 {
                     Token = tokenForPasswordSetup.Token,
                     IsSucceed = true,
-                    Role = roleName,
+                    Role = selectedRole,
                     UserId = user.Id.ToString(),
                     Email = user.Email,
-                    RequiresPasswordSetup = true, // Yêu cầu người dùng thiết lập mật khẩu
+                    RequiresPasswordSetup = true,
                 };
             }
-
-            // Tạo JWT cho người dùng
-            var token = await GenerateJwtToken(user, logins);
-
             return new ExternalAuthResponse
             {
                 Token = token.Token,
                 IsSucceed = true,
-                Role = roleName,
+                Role = selectedRole,
                 UserId = user.Id.ToString(),
                 Email = user.Email,
                 RequiresPasswordSetup = false,

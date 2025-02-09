@@ -1,20 +1,19 @@
-﻿using AutoMapper;
+﻿using System.Linq.Dynamic.Core;
+using AutoMapper;
 using BusinessLogicLayer.Models.Requests.UserRequest;
 using BusinessLogicLayer.ServiceContracts;
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
-using System.Linq.Dynamic.Core;
-using FluentValidation;
-using FluentValidation.Results;
 
 namespace BusinessLogicLayer.Services;
 
 public class UserService : IUserService
 {
-    private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<UpdateUserRequest> _updateValidator;
 
     public UserService(IUnitOfWork unitOfWork, IMapper mapper, IValidator<UpdateUserRequest> updateValidator)
@@ -23,22 +22,23 @@ public class UserService : IUserService
         _mapper = mapper;
         _updateValidator = updateValidator;
     }
-    public async Task<BaseListResponse<UserResponse>> GetAllAsync(int pageNumber, int pageSize, string sortBy, string sortDirection, string searchTerm)
+
+    public async Task<BaseListResponse<UserResponse>> GetAllAsync(int pageNumber, int pageSize, string sortBy,
+        string sortDirection, string searchTerm)
     {
         var userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
         var query = userRepository.GetQueryable();
         if (!string.IsNullOrWhiteSpace(searchTerm))
-        {
             query = query.Where(u => u.PersonName.Contains(searchTerm) || u.Email.Contains(searchTerm));
-        }
         query = query.Where(u => u.IsDeleted == false);
         query = query.Where(u => u.UserRoles.Any(ur => ur.Role.RoleName == "CUSTOMER"));
         var totalCount = await query.CountAsync();
         if (!string.IsNullOrWhiteSpace(sortBy))
         {
-            sortDirection = (sortDirection?.ToLower() == "desc") ? "desc" : "asc";
+            sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
             query = query.OrderBy($"{sortBy} {sortDirection}");
-        } 
+        }
+
         query = query.Skip((pageNumber - 1) * pageSize)
             .Take(pageSize);
         var users = await query.ToListAsync();
@@ -65,15 +65,15 @@ public class UserService : IUserService
             .FirstOrDefaultAsync(u => u.Id == id);
         if (user == null)
             throw new Exception("User not found!");
-        if (user.IsDeleted == true)
+        if (user.IsDeleted)
             throw new Exception("User has been deleted!");
         var response = _mapper.Map<UserDetailResponse>(user);
-            return response;
+        return response;
     }
 
     public async Task<bool> UpdateAsync(Guid id, UpdateUserRequest request)
     {
-        ValidationResult validationResult = await _updateValidator.ValidateAsync(request);
+        var validationResult = await _updateValidator.ValidateAsync(request);
         if (!validationResult.IsValid)
         {
             var errorMessages = string.Join(
@@ -82,6 +82,7 @@ public class UserService : IUserService
             );
             throw new Exception($"Validation failed: {errorMessages}");
         }
+
         var repository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
         var user = await repository.GetById(id);
         if (user == null)
@@ -103,9 +104,7 @@ public class UserService : IUserService
         if (user == null)
             throw new Exception("User not found!");
         if (user.UserRoles != null && user.UserRoles.Any(ur => ur.Role.RoleName == "ADMIN"))
-        {
             throw new Exception("Cannot delete an Admin user.");
-        }
         var orderRepository = _unitOfWork.GetRepositoryByEntity<Order>();
         if (user.Orders != null)
         {
@@ -114,8 +113,10 @@ public class UserService : IUserService
                 order.IsDeleted = true;
                 await orderRepository.UpdateAsync(order);
             }
+
             await _unitOfWork.SaveChangesAsync();
         }
+
         user.IsDeleted = true;
         await userRepository.UpdateAsync(user);
         await _unitOfWork.SaveChangesAsync();

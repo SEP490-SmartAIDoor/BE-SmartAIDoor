@@ -1,5 +1,3 @@
-using BusinessLogicLayer.Models.Requests.UserRequest;
-using BusinessLogicLayer.ServiceContracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
@@ -33,7 +31,6 @@ public class AuthController : ControllerBase
     {
         var result = await _authService.HandleExternalLogin(request);
         if (!result.IsSucceed)
-        {
             return BadRequest(
                 new ExternalAuthResponse
                 {
@@ -42,10 +39,9 @@ public class AuthController : ControllerBase
                     Token = null,
                     Email = null,
                     Role = null,
-                    UserId = null,
+                    UserId = null
                 }
             );
-        }
 
         return Ok(result);
     }

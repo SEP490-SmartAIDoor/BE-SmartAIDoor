@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse;
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers;
+
 [ApiController]
 [Route("api/[controller]s")]
 public class UserController : ControllerBase
@@ -15,7 +16,7 @@ public class UserController : ControllerBase
     {
         _userService = userService;
     }
-    
+
     [HttpGet]
     [Authorize(Roles = "ADMIN, MANAGER")]
     public async Task<IActionResult> GetUsers(
@@ -28,7 +29,7 @@ public class UserController : ControllerBase
         var users = await _userService.GetAllAsync(pageNumber, pageSize, sortBy, sortDirection, searchTerm);
         return Ok(users);
     }
-    
+
     [HttpGet("{id}")]
     [Authorize(Roles = "ADMIN, MANAGER")]
     public async Task<IActionResult> GetById(Guid id)
@@ -36,7 +37,7 @@ public class UserController : ControllerBase
         try
         {
             var user = await _userService.GetByIdAsync(id);
-            if (user == null) 
+            if (user == null)
                 return NotFound();
             return Ok(BaseResponse<UserDetailResponse>.SuccessResult(user, "User retrieved successfully."));
         }
@@ -45,20 +46,21 @@ public class UserController : ControllerBase
             return Ok(BaseResponse<UserDetailResponse>.ErrorResult(e.Message, new List<string> { e.ToString() }));
         }
     }
-    
+
     [HttpPut("{id}")]
     [Authorize(Roles = "ADMIN, MANAGER")]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateUserRequest updateModel)
     {
         if (!ModelState.IsValid)
-            return Ok(BaseResponse<bool>.ErrorResult("Invalid data", ModelState.Values.SelectMany(v => v.Errors.Select(e => e.ErrorMessage)).ToList()));
-    
+            return Ok(BaseResponse<bool>.ErrorResult("Invalid data",
+                ModelState.Values.SelectMany(v => v.Errors.Select(e => e.ErrorMessage)).ToList()));
+
         try
         {
             var success = await _userService.UpdateAsync(id, updateModel);
             if (!success)
                 return Ok(BaseResponse<bool>.ErrorResult("User not found!"));
-    
+
             return Ok(BaseResponse<bool>.SuccessResult(true, "User updated successfully."));
         }
         catch (Exception ex)
@@ -66,7 +68,7 @@ public class UserController : ControllerBase
             return Ok(BaseResponse<bool>.ErrorResult(ex.Message, new List<string> { ex.ToString() }));
         }
     }
-    
+
     [HttpDelete("{id}")]
     [Authorize(Roles = "ADMIN")]
     public async Task<IActionResult> Delete(Guid id)
@@ -76,7 +78,7 @@ public class UserController : ControllerBase
             var success = await _userService.DeleteAsync(id);
             if (!success)
                 return Ok(BaseResponse<bool>.ErrorResult("User not found!"));
-    
+
             return Ok(BaseResponse<bool>.SuccessResult(true, "User deleted successfully."));
         }
         catch (Exception ex)

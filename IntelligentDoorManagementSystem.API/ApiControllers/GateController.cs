@@ -1,0 +1,83 @@
+using BusinessLogicLayer.Models.Requests.GateRequest;
+using BusinessLogicLayer.ServiceContracts;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.GateResponse;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+
+namespace IntelligentDoorManagementSystem.API.ApiControllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize(Roles = "ADMIN")]
+public class GateController : BaseController<Gate, GateDetailResponse, CreateOrUpdateGateRequest>
+{
+    private readonly IGateService _gateService;
+
+    public GateController(
+        IGateService gateService,
+        ILogger<BaseController<Gate, GateDetailResponse, CreateOrUpdateGateRequest>> logger) :
+        base(gateService, logger)
+    {
+        _gateService = gateService;
+    }
+
+    [HttpPost]
+    public override async Task<ActionResult<BaseResponse<GateDetailResponse>>> Create(
+        [FromBody] CreateOrUpdateGateRequest request)
+    {
+        try
+        {
+            var response = await _service.CreateAsync(request);
+            if (!response.Success)
+                return BadRequest(response);
+
+            return StatusCode(201, response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating gate");
+            return StatusCode(500, BaseResponse<GateDetailResponse>.ErrorResult("Internal server error"));
+        }
+    }
+
+    [HttpPut("{id}")]
+    public override async Task<ActionResult<BaseResponse<GateDetailResponse>>> Update(
+        Guid id,
+        [FromBody] CreateOrUpdateGateRequest request)
+    {
+        try
+        {
+            var response = await _service.UpdateAsync(id, request);
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating gate with ID {Id}", id);
+            return StatusCode(500, BaseResponse<GateDetailResponse>.ErrorResult("Internal server error"));
+        }
+    }
+
+    [HttpPost("{id}/batch")]
+    public async Task<ActionResult<BaseResponse<GateDetailResponse>>> AssignDeviceBatchToGate(
+        Guid id,
+        [FromBody] List<AssignGateBatchRequest> batchRequest)
+    {
+        try
+        {
+            var response = await _gateService.AssignBatchToRoomAsync(id, batchRequest);
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error assigning gate with ID {Id} to gate", id);
+            return StatusCode(500, BaseResponse<GateDetailResponse>.ErrorResult("Internal server error"));
+        }
+    }
+}

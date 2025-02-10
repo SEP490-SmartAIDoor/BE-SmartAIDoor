@@ -12,7 +12,7 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 namespace IntelligentDoorManagementSystem.API.ApiControllers
 {
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/companies")]
     public class CompanyController
         : BaseController<Company, CompanyResponse, CreateOrUpdateCompanyRequest>
     {

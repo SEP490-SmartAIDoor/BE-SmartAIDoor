@@ -5,7 +5,6 @@ using System.Text;
 using System.Text.Json;
 using AutoMapper;
 using FluentValidation;
-using FluentValidation.Results;
 using Google.Apis.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -25,16 +24,16 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 
 public class AuthService : IAuthService
 {
-    private readonly IUnitOfWork _unitOfWork;
-    private readonly IMapper _mapper;
     private readonly IConfiguration _configuration;
-    private readonly IValidator<LoginRequest> _loginValidator;
-    private readonly IValidator<UpdateRoleRequest> _updateRoleValidator;
-    private readonly IValidator<RegisterRequest> _registerValidator;
-    private readonly IValidator<SetPasswordRequest> _setPasswordValidator;
-    private readonly IConnectionMultiplexer _redis;
     private readonly IEmailService _emailService;
     private readonly IConfigurationSection _googleSettings;
+    private readonly IValidator<LoginRequest> _loginValidator;
+    private readonly IMapper _mapper;
+    private readonly IConnectionMultiplexer _redis;
+    private readonly IValidator<RegisterRequest> _registerValidator;
+    private readonly IValidator<SetPasswordRequest> _setPasswordValidator;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IValidator<UpdateRoleRequest> _updateRoleValidator;
 
     public AuthService(
         IUnitOfWork unitOfWork,
@@ -74,30 +73,24 @@ public class AuthService : IAuthService
             && roleNames.Contains("MANAGER")
             && roleNames.Contains("CUSTOMER")
         )
-        {
             return new SeedRolesResponse
             {
                 IsSucceed = true,
-                Token = "Roles seeding is already done",
+                Token = "Roles seeding is already done"
             };
-        }
 
         // Create roles if they don't exist
         var roles = new List<Role>
         {
-            new Role { Id = Guid.NewGuid(), RoleName = "ADMIN" },
-            new Role { Id = Guid.NewGuid(), RoleName = "TECHNICALSTAFF" },
-            new Role { Id = Guid.NewGuid(), RoleName = "MANAGER" },
-            new Role { Id = Guid.NewGuid(), RoleName = "CUSTOMER" },
+            new() { Id = Guid.NewGuid(), RoleName = "ADMIN" },
+            new() { Id = Guid.NewGuid(), RoleName = "TECHNICALSTAFF" },
+            new() { Id = Guid.NewGuid(), RoleName = "MANAGER" },
+            new() { Id = Guid.NewGuid(), RoleName = "CUSTOMER" }
         };
 
         foreach (var role in roles)
-        {
             if (!roleNames.Contains(role.RoleName))
-            {
                 await roleRepository.AddAsync(role);
-            }
-        }
 
         await _unitOfWork.SaveChangesAsync();
 
@@ -111,12 +104,12 @@ public class AuthService : IAuthService
             throw new ArgumentNullException(nameof(model));
 
         // Validate RegisterRequest using FluentValidations
-        ValidationResult registerRequestValidationResult = await _registerValidator.ValidateAsync(
+        var registerRequestValidationResult = await _registerValidator.ValidateAsync(
             model
         );
         if (!registerRequestValidationResult.IsValid)
         {
-            string errors = string.Join(
+            var errors = string.Join(
                 ", ",
                 registerRequestValidationResult.Errors.Select(temp => temp.ErrorMessage)
             );
@@ -159,7 +152,7 @@ public class AuthService : IAuthService
         {
             Id = user.Id,
             RoleID = customerRole.Id,
-            UserID = user.Id,
+            UserID = user.Id
         };
         await userRoleRepository.AddAsync(userRole);
 
@@ -176,7 +169,7 @@ public class AuthService : IAuthService
         return new RegisterResponse
         {
             Message = "User registered successfully. OTP sent to your email.",
-            Email = model.Email,
+            Email = model.Email
         };
     }
 
@@ -187,12 +180,12 @@ public class AuthService : IAuthService
             throw new ArgumentNullException(nameof(loginRequest));
 
         // Validate LoginRequest using FluentValidations
-        ValidationResult loginRequestValidationResult = await _loginValidator.ValidateAsync(
+        var loginRequestValidationResult = await _loginValidator.ValidateAsync(
             loginRequest
         );
         if (!loginRequestValidationResult.IsValid)
         {
-            string errors = string.Join(
+            var errors = string.Join(
                 ", ",
                 loginRequestValidationResult.Errors.Select(temp => temp.ErrorMessage)
             );
@@ -208,27 +201,20 @@ public class AuthService : IAuthService
             .SingleOrDefaultAsync(u => u.Email == loginRequest.Email);
 
         if (user == null)
-        {
             return new LoginResponse
             {
                 IsSucceed = false,
-                Message = "Account does not exist. Please register an account!",
+                Message = "Account does not exist. Please register an account!"
             };
-        }
 
         if (!BCrypt.Net.BCrypt.Verify(loginRequest.Password, user.PasswordHash))
-        {
             return new LoginResponse
             {
                 IsSucceed = false,
-                Message = "Invalid credentials, please check your email or password!",
+                Message = "Invalid credentials, please check your email or password!"
             };
-        }
 
-        if (!user.IsActive)
-        {
-            return new LoginResponse { IsSucceed = false, Message = "Account not verified!" };
-        }
+        if (!user.IsActive) return new LoginResponse { IsSucceed = false, Message = "Account not verified!" };
 
         var userRoles = await userRolesRepository
             .GetQueryable()
@@ -248,7 +234,7 @@ public class AuthService : IAuthService
 
         await _unitOfWork.SaveChangesAsync();
 
-        return new LoginResponse()
+        return new LoginResponse
         {
             IsSucceed = true,
             Token = tokenResponse.Token,
@@ -257,7 +243,7 @@ public class AuthService : IAuthService
             Role = roleName,
             UserId = user.Id,
             Email = user.Email,
-            Message = "Login successfully!",
+            Message = "Login successfully!"
         };
     }
 
@@ -270,11 +256,11 @@ public class AuthService : IAuthService
                 throw new ArgumentNullException(nameof(updateRoleRequest));
 
             // Validate UpdateUserRoleRequest using FluentValidations
-            ValidationResult updateUserRoleRequestValidationResult =
+            var updateUserRoleRequestValidationResult =
                 await _updateRoleValidator.ValidateAsync(updateRoleRequest);
             if (!updateUserRoleRequestValidationResult.IsValid)
             {
-                string errors = string.Join(
+                var errors = string.Join(
                     ", ",
                     updateUserRoleRequestValidationResult.Errors.Select(temp => temp.ErrorMessage)
                 );
@@ -288,10 +274,7 @@ public class AuthService : IAuthService
                 .GetQueryable()
                 .SingleOrDefaultAsync(r => r.RoleName == updateRoleRequest.RoleName);
 
-            if (newRole == null)
-            {
-                return new UpdateRoleResponse() { IsSucceed = false, Message = "Role not found!" };
-            }
+            if (newRole == null) return new UpdateRoleResponse { IsSucceed = false, Message = "Role not found!" };
 
             var currentUserRole = await userRoleRepository
                 .GetQueryable()
@@ -304,13 +287,11 @@ public class AuthService : IAuthService
                 if (currentUserRole.Role.RoleName == "ADMIN")
                 {
                     if (newRole.RoleName != "ADMIN")
-                    {
-                        return new UpdateRoleResponse()
+                        return new UpdateRoleResponse
                         {
                             IsSucceed = false,
-                            Message = "Cannot downgrade ADMIN role",
+                            Message = "Cannot downgrade ADMIN role"
                         };
-                    }
                 }
                 else if (
                     currentUserRole.Role.RoleName == "MANAGER"
@@ -318,13 +299,11 @@ public class AuthService : IAuthService
                 )
                 {
                     if (newRole.RoleName == "ADMIN")
-                    {
-                        return new UpdateRoleResponse()
+                        return new UpdateRoleResponse
                         {
                             IsSucceed = false,
-                            Message = "Cannot upgrade MANAGER or TECHNICALSTAFF to ADMIN",
+                            Message = "Cannot upgrade MANAGER or TECHNICALSTAFF to ADMIN"
                         };
-                    }
                 }
 
                 await userRoleRepository.DeleteAsync(currentUserRole.Id);
@@ -335,7 +314,7 @@ public class AuthService : IAuthService
             {
                 Id = updateRoleRequest.UserID,
                 UserID = updateRoleRequest.UserID,
-                RoleID = newRole.Id,
+                RoleID = newRole.Id
             };
 
             await userRoleRepository.AddAsync(newUserRole);
@@ -344,15 +323,15 @@ public class AuthService : IAuthService
             return new UpdateRoleResponse
             {
                 IsSucceed = true,
-                Message = $"Role updated to {updateRoleRequest.RoleName} successfully",
+                Message = $"Role updated to {updateRoleRequest.RoleName} successfully"
             };
         }
         catch (Exception ex)
         {
-            return new UpdateRoleResponse()
+            return new UpdateRoleResponse
             {
                 IsSucceed = false,
-                Message = $"Error while updating role: {ex.Message}",
+                Message = $"Error while updating role: {ex.Message}"
             };
         }
     }
@@ -388,9 +367,7 @@ public class AuthService : IAuthService
     public async Task<LoginResponse> RefreshTokenAsync(RefreshTokenRequest refresh)
     {
         if (string.IsNullOrEmpty(refresh.AccessToken) || string.IsNullOrEmpty(refresh.RefreshToken))
-        {
             throw new SecurityTokenException("Invalid token request.");
-        }
 
         ClaimsPrincipal principal;
         try
@@ -406,10 +383,7 @@ public class AuthService : IAuthService
 
         var userId = userIdClaim?.Value;
 
-        if (string.IsNullOrEmpty(userId))
-        {
-            throw new SecurityTokenException("Invalid access token claims.");
-        }
+        if (string.IsNullOrEmpty(userId)) throw new SecurityTokenException("Invalid access token claims.");
 
         // Check refresh token in Redis
         var storedToken = await GetRefreshTokenFromRedis(userId);
@@ -418,9 +392,7 @@ public class AuthService : IAuthService
             || storedToken.Value.Token != refresh.RefreshToken
             || storedToken.Value.ExpiryDate < DateTime.UtcNow
         )
-        {
             throw new SecurityTokenException("Invalid or expired refresh token.");
-        }
 
         // Delete old refresh token
         await RemoveRefreshTokenFromRedis(userId);
@@ -431,10 +403,7 @@ public class AuthService : IAuthService
             .GetQueryable()
             .SingleOrDefaultAsync(u => u.Id.ToString() == userId);
 
-        if (user == null)
-        {
-            throw new SecurityTokenException("User not found.");
-        }
+        if (user == null) throw new SecurityTokenException("User not found.");
 
         var userRoleRepository = _unitOfWork.GetRepositoryByEntity<UserRole>();
         var userRoles = await userRoleRepository
@@ -458,8 +427,199 @@ public class AuthService : IAuthService
             RefreshToken = newRefreshToken,
             Role = roleName,
             UserId = user.Id,
-            Expiration = newAccessTokenResponse.Expiration,
+            Expiration = newAccessTokenResponse.Expiration
         };
+    }
+
+    public async Task<ExternalAuthResponse> HandleExternalLogin(ExternalAuthRequest externalAuth)
+    {
+        try
+        {
+            var payLoad = await VerifyGoogleToken(externalAuth);
+            if (payLoad == null)
+                return new ExternalAuthResponse
+                {
+                    IsSucceed = false,
+                    ErrorMessage = "Invalid External Authentication"
+                };
+
+            // Kiểm tra người dùng đã tồn tại chưa
+            var user = await _unitOfWork
+                .GetRepositoryByEntity<ApplicationUser>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(u => u.Email == payLoad.Email);
+
+            if (user == null)
+            {
+                // Nếu người dùng chưa tồn tại, tạo mới
+                user = new ApplicationUser
+                {
+                    Id = Guid.NewGuid(),
+                    PersonName = payLoad.Name,
+                    Email = payLoad.Email,
+                    IsActive = true,
+                    CreatedDate = DateTime.Now,
+                    Code = GenerateCode(),
+                    PasswordHash = "", // Không có mật khẩu ban đầu
+                    CreatedBy = payLoad.Name
+                };
+
+                await _unitOfWork.GetRepositoryByEntity<ApplicationUser>().AddAsync(user);
+                await _unitOfWork.SaveChangesAsync();
+
+                // Gán vai trò "CUSTOMER" cho người dùng mới nếu chưa có vai trò
+                var existingClaims = await _unitOfWork
+                    .GetRepositoryByEntity<UserRole>()
+                    .GetQueryable()
+                    .Where(ur => ur.UserID == user.Id)
+                    .ToListAsync();
+
+                if (!existingClaims.Any())
+                {
+                    var customerRoleId = await _unitOfWork
+                        .GetRepositoryByEntity<Role>()
+                        .GetQueryable()
+                        .Where(r => r.RoleName == "CUSTOMER")
+                        .Select(r => r.Id)
+                        .FirstOrDefaultAsync();
+
+                    var userRole = new UserRole
+                    {
+                        UserID = user.Id,
+                        RoleID = customerRoleId,
+                        CreatedDate = DateTime.Now,
+                        CreatedBy = payLoad.Name,
+                        Code = GenerateCode()
+                    };
+                    await _unitOfWork.GetRepositoryByEntity<UserRole>().AddAsync(userRole);
+                    await _unitOfWork.SaveChangesAsync();
+                }
+
+                var login = await _unitOfWork
+                    .GetRepositoryByEntity<UserRole>()
+                    .GetQueryable()
+                    .Where(ur => ur.UserID == user.Id)
+                    .Include(ur => ur.Role)
+                    .ToListAsync();
+                var tokens = await GenerateJwtToken(user, login);
+                return new ExternalAuthResponse
+                {
+                    IsSucceed = true,
+                    Role = "CUSTOMER",
+                    UserId = user.Id.ToString(),
+                    Email = user.Email,
+                    RequiresPasswordSetup = true,
+                    Token = tokens.Token
+                };
+            }
+
+            // Kiểm tra xem người dùng đã đăng nhập với provider này chưa
+            var logins = await _unitOfWork
+                .GetRepositoryByEntity<UserRole>()
+                .GetQueryable()
+                .Where(ur => ur.UserID == user.Id)
+                .Include(ur => ur.Role)
+                .ToListAsync();
+
+            string[] rolePriority = { "ADMIN", "MANAGER", "TECHNICALSTAFF", "CUSTOMER" };
+            var userRolesList = logins.Select(ur => ur.Role.RoleName.ToUpper()).ToList();
+            var selectedRole = "CUSTOMER"; // mặc định
+            foreach (var role in rolePriority)
+                if (userRolesList.Contains(role))
+                {
+                    selectedRole = role;
+                    break;
+                }
+
+            var prioritizedLogins =
+                logins.OrderBy(ur => Array.IndexOf(rolePriority, ur.Role.RoleName.ToUpper())).ToList();
+            var token = await GenerateJwtToken(user, prioritizedLogins);
+            if (string.IsNullOrEmpty(user.PasswordHash))
+            {
+                var tokenForPasswordSetup = await GenerateJwtToken(user, prioritizedLogins);
+                return new ExternalAuthResponse
+                {
+                    Token = tokenForPasswordSetup.Token,
+                    IsSucceed = true,
+                    Role = selectedRole,
+                    UserId = user.Id.ToString(),
+                    Email = user.Email,
+                    RequiresPasswordSetup = true
+                };
+            }
+
+            return new ExternalAuthResponse
+            {
+                Token = token.Token,
+                IsSucceed = true,
+                Role = selectedRole,
+                UserId = user.Id.ToString(),
+                Email = user.Email,
+                RequiresPasswordSetup = false
+            };
+        }
+        catch (Exception ex)
+        {
+            return new ExternalAuthResponse
+            {
+                IsSucceed = false,
+                ErrorMessage = ex.Message,
+                Token = null,
+                Email = null,
+                Role = null,
+                RequiresPasswordSetup = false
+            };
+        }
+    }
+
+    public async Task SetPasswordAsync(SetPasswordRequest request)
+    {
+        var validationResult = await _setPasswordValidator.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            var errorMessages = string.Join(
+                ", ",
+                validationResult.Errors.Select(e => e.ErrorMessage)
+            );
+            throw new Exception($"Validation failed: {errorMessages}");
+        }
+
+        var user = await _unitOfWork
+            .UserRepository.GetQueryable()
+            .FirstOrDefaultAsync(u => u.Email == request.Email);
+        if (user == null) throw new Exception("User not found.");
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task<GoogleJsonWebSignature.Payload> VerifyGoogleToken(
+        ExternalAuthRequest externalAuth
+    )
+    {
+        try
+        {
+            var settings = new GoogleJsonWebSignature.ValidationSettings
+            {
+                Audience = new List<string> { _googleSettings.GetSection("ClientId").Value }
+            };
+            var payLoad = await GoogleJsonWebSignature.ValidateAsync(
+                externalAuth.IdToken,
+                settings
+            );
+            return payLoad;
+        }
+        catch (Exception e)
+        {
+            throw new Exception($"Invalid Google token: {e.Message}");
+        }
+    }
+
+    private static string GenerateCode()
+    {
+        var random = new Random();
+        var number = random.Next(100, 1000);
+        return $"US{number}";
     }
 
     #region Helper Method
@@ -477,12 +637,14 @@ public class AuthService : IAuthService
             new Claim("uid", user.Id.ToString()),
             new Claim(ClaimTypes.Email, user.Email),
             new Claim("r", userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER"),
+            new("uid", user.Id.ToString()),
+            new("r", userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER")
         };
 
         var token = new JwtSecurityToken(
-            issuer: jwtSettings["ValidIssuer"],
-            audience: jwtSettings["ValidAudience"],
-            claims: claims,
+            jwtSettings["ValidIssuer"],
+            jwtSettings["ValidAudience"],
+            claims,
             expires: DateTime.UtcNow.AddMinutes(double.Parse(jwtSettings["ExpiryMinutes"])),
             signingCredentials: new SigningCredentials(
                 new SymmetricSecurityKey(key),
@@ -493,7 +655,7 @@ public class AuthService : IAuthService
         return new LoginResponse
         {
             Token = new JwtSecurityTokenHandler().WriteToken(token),
-            Expiration = token.ValidTo,
+            Expiration = token.ValidTo
         };
     }
 
@@ -522,7 +684,7 @@ public class AuthService : IAuthService
             ValidateAudience = true,
             ValidateLifetime = false, // We are not checking the expiration here, so set it to false
             ValidIssuer = _configuration["JWT:ValidIssuer"],
-            ValidAudience = _configuration["JWT:ValidAudience"],
+            ValidAudience = _configuration["JWT:ValidAudience"]
         };
 
         var tokenHandler = new JwtSecurityTokenHandler();
@@ -581,9 +743,7 @@ public class AuthService : IAuthService
                 !root.TryGetProperty("Token", out var tokenElement)
                 || !root.TryGetProperty("ExpiryDate", out var expiryElement)
             )
-            {
                 return null;
-            }
 
             return (tokenElement.GetString(), expiryElement.GetDateTime());
         }
@@ -602,191 +762,4 @@ public class AuthService : IAuthService
     }
 
     #endregion
-
-    public async Task<ExternalAuthResponse> HandleExternalLogin(ExternalAuthRequest externalAuth)
-    {
-        try
-        {
-            var payLoad = await VerifyGoogleToken(externalAuth);
-            if (payLoad == null)
-                return new ExternalAuthResponse
-                {
-                    IsSucceed = false,
-                    ErrorMessage = "Invalid External Authentication",
-                };
-
-            // Kiểm tra người dùng đã tồn tại chưa
-            var user = await _unitOfWork
-                .GetRepositoryByEntity<ApplicationUser>()
-                .GetQueryable()
-                .FirstOrDefaultAsync(u => u.Email == payLoad.Email);
-
-            if (user == null)
-            {
-                // Nếu người dùng chưa tồn tại, tạo mới
-                user = new ApplicationUser
-                {
-                    Id = Guid.NewGuid(),
-                    PersonName = payLoad.Name,
-                    Email = payLoad.Email,
-                    IsActive = true,
-                    CreatedDate = DateTime.Now,
-                    Code = GenerateCode(),
-                    PasswordHash = "", // Không có mật khẩu ban đầu
-                    CreatedBy = payLoad.Name,
-                };
-
-                await _unitOfWork.GetRepositoryByEntity<ApplicationUser>().AddAsync(user);
-                await _unitOfWork.SaveChangesAsync();
-
-                // Gán vai trò "CUSTOMER" cho người dùng mới nếu chưa có vai trò
-                var existingClaims = await _unitOfWork
-                    .GetRepositoryByEntity<UserRole>()
-                    .GetQueryable()
-                    .Where(ur => ur.UserID == user.Id)
-                    .ToListAsync();
-
-                if (!existingClaims.Any())
-                {
-                    var customerRoleId = await _unitOfWork
-                        .GetRepositoryByEntity<Role>()
-                        .GetQueryable()
-                        .Where(r => r.RoleName == "CUSTOMER")
-                        .Select(r => r.Id)
-                        .FirstOrDefaultAsync();
-
-                    var userRole = new UserRole
-                    {
-                        UserID = user.Id,
-                        RoleID = customerRoleId,
-                        CreatedDate = DateTime.Now,
-                        CreatedBy = payLoad.Name,
-                        Code = GenerateCode(),
-                    };
-                    await _unitOfWork.GetRepositoryByEntity<UserRole>().AddAsync(userRole);
-                    await _unitOfWork.SaveChangesAsync();
-                }
-
-                var login = await _unitOfWork
-                    .GetRepositoryByEntity<UserRole>()
-                    .GetQueryable()
-                    .Where(ur => ur.UserID == user.Id)
-                    .Include(ur => ur.Role)
-                    .ToListAsync();
-                var tokens = await GenerateJwtToken(user, login);
-                return new ExternalAuthResponse
-                {
-                    IsSucceed = true,
-                    Role = "CUSTOMER",
-                    UserId = user.Id.ToString(),
-                    Email = user.Email,
-                    RequiresPasswordSetup = true,
-                    Token = tokens.Token,
-                };
-            }
-
-            // Kiểm tra xem người dùng đã đăng nhập với provider này chưa
-            var logins = await _unitOfWork
-                .GetRepositoryByEntity<UserRole>()
-                .GetQueryable()
-                .Where(ur => ur.UserID == user.Id)
-                .Include(ur => ur.Role)
-                .ToListAsync();
-
-            var roleName = logins.FirstOrDefault()?.Role.RoleName;
-
-            // Kiểm tra nếu người dùng đã có tài khoản nhưng chưa thiết lập mật khẩu
-            if (string.IsNullOrEmpty(user.PasswordHash))
-            {
-                var tokenForPasswordSetup = await GenerateJwtToken(user, logins);
-                return new ExternalAuthResponse
-                {
-                    Token = tokenForPasswordSetup.Token,
-                    IsSucceed = true,
-                    Role = roleName,
-                    UserId = user.Id.ToString(),
-                    Email = user.Email,
-                    RequiresPasswordSetup = true, // Yêu cầu người dùng thiết lập mật khẩu
-                };
-            }
-
-            // Tạo JWT cho người dùng
-            var token = await GenerateJwtToken(user, logins);
-
-            return new ExternalAuthResponse
-            {
-                Token = token.Token,
-                IsSucceed = true,
-                Role = roleName,
-                UserId = user.Id.ToString(),
-                Email = user.Email,
-                RequiresPasswordSetup = false,
-            };
-        }
-        catch (Exception ex)
-        {
-            return new ExternalAuthResponse
-            {
-                IsSucceed = false,
-                ErrorMessage = ex.Message,
-                Token = null,
-                Email = null,
-                Role = null,
-                RequiresPasswordSetup = false,
-            };
-        }
-    }
-
-    public async Task SetPasswordAsync(SetPasswordRequest request)
-    {
-        ValidationResult validationResult = await _setPasswordValidator.ValidateAsync(request);
-        if (!validationResult.IsValid)
-        {
-            var errorMessages = string.Join(
-                ", ",
-                validationResult.Errors.Select(e => e.ErrorMessage)
-            );
-            throw new Exception($"Validation failed: {errorMessages}");
-        }
-
-        var user = await _unitOfWork
-            .UserRepository.GetQueryable()
-            .FirstOrDefaultAsync(u => u.Email == request.Email);
-        if (user == null)
-        {
-            throw new Exception("User not found.");
-        }
-
-        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
-        await _unitOfWork.SaveChangesAsync();
-    }
-
-    public async Task<GoogleJsonWebSignature.Payload> VerifyGoogleToken(
-        ExternalAuthRequest externalAuth
-    )
-    {
-        try
-        {
-            var settings = new GoogleJsonWebSignature.ValidationSettings()
-            {
-                Audience = new List<string>() { _googleSettings.GetSection("ClientId").Value },
-            };
-            var payLoad = await GoogleJsonWebSignature.ValidateAsync(
-                externalAuth.IdToken,
-                settings
-            );
-            return payLoad;
-        }
-        catch (Exception e)
-        {
-            throw new Exception($"Invalid Google token: {e.Message}");
-        }
-    }
-
-    private static string GenerateCode()
-    {
-        Random random = new Random();
-        int number = random.Next(100, 1000);
-        return $"US{number}";
-    }
 }

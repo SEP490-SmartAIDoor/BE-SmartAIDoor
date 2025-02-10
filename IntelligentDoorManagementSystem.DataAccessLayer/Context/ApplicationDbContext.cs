@@ -10,11 +10,8 @@ public class ApplicationDbContext : DbContext
 {
     private readonly string _connectionString;
 
-    public ApplicationDbContext(
-        DbContextOptions<ApplicationDbContext> options,
-        IConfiguration configuration
-    )
-        : base(options)
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, IConfiguration configuration) :
+        base(options)
     {
         _connectionString = configuration.GetConnectionString("local");
     }
@@ -31,12 +28,11 @@ public class ApplicationDbContext : DbContext
             optionsBuilder.UseMySql(
                 _connectionString,
                 new MySqlServerVersion(new Version(8, 0, 21)),
-                mySqlOptions =>
-                    mySqlOptions.EnableRetryOnFailure(
+                mySqlOptions => mySqlOptions
+                    .EnableRetryOnFailure(
                         maxRetryCount: 10,
                         maxRetryDelay: TimeSpan.FromSeconds(30),
-                        errorNumbersToAdd: null
-                    )
+                        errorNumbersToAdd: null)
             );
         }
     }
@@ -62,6 +58,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<SupportTicket> SupportTickets { get; set; }
     public DbSet<TimeSlot> TimeSlots { get; set; }
     public DbSet<UserRole> UserRoles { get; set; }
+    public DbSet<DeviceAssigment> DeviceAssigments { get; set; }
+    public DbSet<GateAssignment> GateAssignments { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -81,208 +79,178 @@ public class ApplicationDbContext : DbContext
 
     private void ConfigureEnumConversions(ModelBuilder modelBuilder)
     {
-        modelBuilder
-            .Entity<AccessLog>()
-            .Property(al => al.AccessType)
+        modelBuilder.Entity<AccessLog>().Property(al => al.AccessType)
             .HasConversion(new EnumToStringConverter<AccessType>());
-        modelBuilder
-            .Entity<Employee>()
-            .Property(e => e.Status)
+        modelBuilder.Entity<Employee>().Property(e => e.Status)
             .HasConversion(new EnumToStringConverter<EmployeeStatus>());
-        modelBuilder
-            .Entity<Employee>()
-            .Property(e => e.Position)
+        modelBuilder.Entity<Employee>().Property(e => e.Position)
             .HasConversion(new EnumToStringConverter<EmployeePosition>());
-        modelBuilder
-            .Entity<EmployeeSchedule>()
-            .Property(es => es.ScheduleType)
+        modelBuilder.Entity<EmployeeSchedule>().Property(es => es.ScheduleType)
             .HasConversion(new EnumToStringConverter<ScheduleType>());
-        modelBuilder
-            .Entity<Gate>()
-            .Property(g => g.Direction)
+        modelBuilder.Entity<GateAssignment>().Property(g => g.AssignedGateDirection)
             .HasConversion(new EnumToStringConverter<GateDirection>());
-        modelBuilder
-            .Entity<Gate>()
-            .Property(g => g.Status)
+        modelBuilder.Entity<Gate>().Property(g => g.Status)
             .HasConversion(new EnumToStringConverter<GateStatus>());
-        modelBuilder
-            .Entity<Gate>()
-            .Property(g => g.PermissionLevel)
+        modelBuilder.Entity<GateAssignment>().Property(g => g.AssignedPermissionLevel)
             .HasConversion(new EnumToStringConverter<PermissionLevel>());
-        modelBuilder
-            .Entity<MaintenanceGate>()
-            .Property(mg => mg.Status)
+        modelBuilder.Entity<MaintenanceGate>().Property(mg => mg.Status)
             .HasConversion(new EnumToStringConverter<MaintenanceStatus>());
-        modelBuilder
-            .Entity<Order>()
-            .Property(o => o.OrderType)
+        modelBuilder.Entity<Order>().Property(o => o.OrderType)
             .HasConversion(new EnumToStringConverter<OrderType>());
-        modelBuilder
-            .Entity<Order>()
-            .Property(o => o.OrderStatus)
+        modelBuilder.Entity<Order>().Property(o => o.OrderStatus)
             .HasConversion(new EnumToStringConverter<OrderStatus>());
-        modelBuilder
-            .Entity<Organization>()
-            .Property(o => o.Status)
+        modelBuilder.Entity<Organization>().Property(o => o.Status)
             .HasConversion(new EnumToStringConverter<OrganizationStatus>());
-        modelBuilder
-            .Entity<Room>()
-            .Property(r => r.RoomType)
+        modelBuilder.Entity<Room>().Property(r => r.RoomType)
             .HasConversion(new EnumToStringConverter<RoomType>());
-        modelBuilder
-            .Entity<Subscription>()
-            .Property(s => s.SubscriptionType)
+        modelBuilder.Entity<Subscription>().Property(s => s.SubscriptionType)
             .HasConversion(new EnumToStringConverter<SubscriptionType>());
-        modelBuilder
-            .Entity<Subscription>()
-            .Property(s => s.PackageType)
+        modelBuilder.Entity<Subscription>().Property(s => s.PackageType)
             .HasConversion(new EnumToStringConverter<PackageType>());
-        modelBuilder
-            .Entity<SupportTicket>()
-            .Property(st => st.TicketType)
+        modelBuilder.Entity<SupportTicket>().Property(st => st.TicketType)
             .HasConversion(new EnumToStringConverter<TicketType>());
-        modelBuilder
-            .Entity<CompanyType>()
-            .Property(ct => ct.TypeName)
+        modelBuilder.Entity<CompanyType>().Property(ct => ct.TypeName)
             .HasConversion(new EnumToStringConverter<TypeName>());
+        modelBuilder.Entity<Device>().Property(dv => dv.Status)
+            .HasConversion(new EnumToStringConverter<DeviceStatus>());
     }
 
     private void ConfigureRelationships(ModelBuilder modelBuilder)
     {
-        modelBuilder
-            .Entity<UserRole>()
+        modelBuilder.Entity<UserRole>()
             .HasOne(ur => ur.User)
             .WithMany(u => u.UserRoles)
             .HasForeignKey(ur => ur.UserID);
 
-        modelBuilder
-            .Entity<UserRole>()
+        modelBuilder.Entity<UserRole>()
             .HasOne(ur => ur.Role)
             .WithMany(r => r.UserRoles)
             .HasForeignKey(ur => ur.RoleID);
 
-        modelBuilder
-            .Entity<Organization>()
+        modelBuilder.Entity<Organization>()
             .HasOne(o => o.ApplicationUser)
             .WithMany(u => u.Organizations)
             .HasForeignKey(o => o.UserID);
 
-        modelBuilder
-            .Entity<Company>()
+        modelBuilder.Entity<Company>()
             .HasOne(c => c.CompanyType)
             .WithMany(ct => ct.Companies)
             .HasForeignKey(c => c.CompanyTypeID);
 
-        modelBuilder
-            .Entity<Location>()
+        modelBuilder.Entity<Location>()
             .HasOne(l => l.Company)
             .WithOne(c => c.Location)
             .HasForeignKey<Location>(l => l.CompanyID);
 
-        modelBuilder
-            .Entity<Room>()
+        modelBuilder.Entity<Room>()
             .HasOne(r => r.Location)
             .WithMany(l => l.Rooms)
             .HasForeignKey(r => r.LocationID);
 
-        modelBuilder
-            .Entity<Gate>()
-            .HasOne(g => g.Room)
-            .WithMany(r => r.Gates)
-            .HasForeignKey(g => g.RoomID);
+        modelBuilder.Entity<DeviceAssigment>()
+            .HasOne(da => da.Device)
+            .WithMany(d => d.DeviceAssigments)
+            .HasForeignKey(da => da.DeviceID);
 
-        modelBuilder
-            .Entity<Device>()
-            .HasOne(d => d.Gate)
-            .WithMany(g => g.Devices)
-            .HasForeignKey(d => d.GateID);
+        modelBuilder.Entity<DeviceAssigment>()
+            .HasOne(da => da.Gate)
+            .WithMany(g => g.DeviceAssigments)
+            .HasForeignKey(da => da.GateID);
 
-        modelBuilder
-            .Entity<MaintenanceGate>()
+        modelBuilder.Entity<GateAssignment>()
+            .HasOne(ga => ga.Gate)
+            .WithMany(g => g.GateAssignments)
+            .HasForeignKey(da => da.GateID);
+
+        modelBuilder.Entity<GateAssignment>()
+            .HasOne(ga => ga.Room)
+            .WithMany(g => g.GateAssignments)
+            .HasForeignKey(da => da.RoomID);
+
+        modelBuilder.Entity<MaintenanceGate>()
             .HasOne(mg => mg.Gate)
             .WithMany()
             .HasForeignKey(mg => mg.GateID);
 
-        modelBuilder
-            .Entity<Employee>()
+        modelBuilder.Entity<Employee>()
             .HasOne(e => e.Company)
             .WithMany(c => c.Employees)
             .HasForeignKey(e => e.CompanyID);
 
-        modelBuilder
-            .Entity<EmployeeFace>()
+        modelBuilder.Entity<EmployeeFace>()
             .HasOne(ef => ef.Employee)
             .WithMany(e => e.EmployeeFaces)
             .HasForeignKey(ef => ef.EmployeeID);
 
-        modelBuilder
-            .Entity<EmployeeSchedule>()
+        modelBuilder.Entity<EmployeeSchedule>()
             .HasOne(es => es.Employee)
             .WithMany(e => e.EmployeeSchedules)
             .HasForeignKey(es => es.EmployeeID);
 
-        modelBuilder
-            .Entity<TimeSlot>()
+        modelBuilder.Entity<TimeSlot>()
             .HasOne(ts => ts.Location)
             .WithMany(l => l.TimeSlots)
             .HasForeignKey(ts => ts.LocationID);
 
-        modelBuilder
-            .Entity<TimeSlot>()
+        modelBuilder.Entity<TimeSlot>()
             .HasOne(ts => ts.EmployeeSchedule)
             .WithMany(es => es.TimeSlots)
             .HasForeignKey(ts => ts.ScheduleID);
 
-        modelBuilder
-            .Entity<AccessLog>()
+        modelBuilder.Entity<AccessLog>()
             .HasOne(al => al.EmployeeFace)
             .WithMany(ef => ef.AccessLogs)
             .HasForeignKey(al => al.EmployeeFaceID);
 
-        modelBuilder
-            .Entity<AccessLog>()
+        modelBuilder.Entity<AccessLog>()
             .HasOne(al => al.Gate)
             .WithMany(g => g.AccessLogs)
             .HasForeignKey(al => al.GateID);
 
-        modelBuilder
-            .Entity<AccessLog>()
+        modelBuilder.Entity<AccessLog>()
             .HasOne(al => al.Employee)
             .WithMany(e => e.AccessLogs)
             .HasForeignKey(al => al.EmployeeID);
 
-        modelBuilder
-            .Entity<AccessLog>()
+        modelBuilder.Entity<AccessLog>()
             .HasOne(al => al.TimeSlot)
             .WithMany(ts => ts.AccessLogs)
             .HasForeignKey(al => al.TimeSlotID);
 
-        modelBuilder
-            .Entity<Order>()
+        modelBuilder.Entity<Order>()
             .HasOne(o => o.ApplicationUser)
             .WithMany(u => u.Orders)
             .HasForeignKey(o => o.UserID);
 
         modelBuilder
-            .Entity<Invoice>()
+            .Entity<Order>()
+            .HasOne(o => o.Subscription)
+            .WithMany(s => s.Orders)
+            .HasForeignKey(o => o.SubscriptionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Invoice>()
             .HasOne(i => i.Order)
             .WithMany(o => o.Invoices)
             .HasForeignKey(i => i.OrderID);
 
-        modelBuilder
-            .Entity<Subscription>()
+        modelBuilder.Entity<Subscription>()
             .HasOne(s => s.CompanyType)
             .WithMany(ct => ct.Subscriptions)
             .HasForeignKey(s => s.CompanyTypeID);
 
-        modelBuilder
-            .Entity<SupportTicket>()
+        modelBuilder.Entity<Subscription>()
+            .HasOne(s => s.ParentSubscription)
+            .WithMany(s => s.ChildSubscriptions)
+            .HasForeignKey(s => s.ParentSubscriptionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<SupportTicket>()
             .HasOne(st => st.Gate)
             .WithMany(g => g.SupportTickets)
             .HasForeignKey(st => st.GateID);
 
-        modelBuilder
-            .Entity<SupportTicket>()
+        modelBuilder.Entity<SupportTicket>()
             .HasOne(st => st.ApplicationUser)
             .WithMany(u => u.SupportTickets)
             .HasForeignKey(st => st.UserID);

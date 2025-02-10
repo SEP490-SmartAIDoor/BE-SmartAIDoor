@@ -28,6 +28,12 @@ public static class DependencyInjection
         services.AddScoped<ICompanyTypeService, CompanyTypeService>();
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<ICompanyService, CompanyService>();
+        services.AddScoped<IDeviceService, DeviceService>();
+        services.AddScoped<IGateService, GateService>();
+        services.AddScoped<IUserService, UserService>();
+
+        // HttpContextAccessor
+        services.AddHttpContextAccessor();
 
         // Validators
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();

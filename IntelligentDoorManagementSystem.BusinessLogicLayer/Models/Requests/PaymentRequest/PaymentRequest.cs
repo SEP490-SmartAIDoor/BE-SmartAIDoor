@@ -3,7 +3,7 @@
 namespace BusinessLogicLayer.Models.Requests.PaymentRequest
 
 {
-    public class PaymentRequestModel
+    public class PaymentRequest
     {
         [Required]
         public Guid UserId { get; set; }

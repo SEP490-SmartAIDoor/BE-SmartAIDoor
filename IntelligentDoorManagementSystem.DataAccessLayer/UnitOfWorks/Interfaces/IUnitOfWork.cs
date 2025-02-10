@@ -14,4 +14,5 @@ public interface IUnitOfWork : IBaseUnitOfWork
     public ISubscriptionRepository SubscriptionRepository { get; }
     public ICompanyTypeRepository CompanyTypeRepository { get; }
     public ILocationRepository LocationRepository { get; }
+    public IPaymentRepository PaymentRepository { get; }
 }

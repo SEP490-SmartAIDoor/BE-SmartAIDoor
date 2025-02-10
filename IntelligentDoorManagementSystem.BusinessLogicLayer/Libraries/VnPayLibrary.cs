@@ -6,14 +6,14 @@ using System.Text;
 using Microsoft.AspNetCore.Http;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Vnpay;
 
-namespace IntelligentDoorManagementSystem.API.Libraries;
+namespace BusinessLogicLayer.Libraries;
 
 public class VnPayLibrary
 {
     private readonly SortedList<string, string> _requestData = new SortedList<string, string>(new VnPayCompare());
     private readonly SortedList<string, string> _responseData = new SortedList<string, string>(new VnPayCompare());
 
-    public PaymentResponseModel GetFullResponseData(IQueryCollection collection, string hashSecret)
+    public PaymentResponse GetFullResponseData(IQueryCollection collection, string hashSecret)
     {
         var vnPay = new VnPayLibrary();
         foreach (var (key, value) in collection)
@@ -38,13 +38,13 @@ public class VnPayLibrary
         var checkSignature = vnPay.ValidateSignature(vnpSecureHash, hashSecret);
         if (!checkSignature)
         {
-            return new PaymentResponseModel()
+            return new PaymentResponse()
             {
                 Success = false
             };
         }
 
-        return new PaymentResponseModel()
+        return new PaymentResponse()
         {
             Success = true,
             PaymentMethod = "VnPay",
@@ -148,6 +148,10 @@ public class VnPayLibrary
                 hash.Append(theByte.ToString("x2"));
             }
         }
+
+        Console.WriteLine($"[DEBUG] HMAC Input Data: {inputData}");
+        Console.WriteLine($"[DEBUG] HMAC Key: {key}");
+        Console.WriteLine($"[DEBUG] HMAC Hash: {hash.ToString()}");
 
         return hash.ToString();
     }

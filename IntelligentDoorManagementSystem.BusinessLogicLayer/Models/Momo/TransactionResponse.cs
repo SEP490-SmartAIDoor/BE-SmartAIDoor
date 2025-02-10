@@ -2,7 +2,7 @@
 
 namespace BusinessLogicLayer.Models.Momo;
 
-public class TransactionResponseModel
+public class TransactionResponse
 {
     public Guid Id { get; set; }
     public double Amount { get; set; }

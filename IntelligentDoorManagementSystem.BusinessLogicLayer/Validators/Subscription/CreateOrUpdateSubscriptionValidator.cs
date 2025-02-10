@@ -22,8 +22,8 @@ namespace BusinessLogicLayer.Validators.Subscription
                 .MinimumLength(3)
                 .WithMessage("Name can not be shorter than 3 characters");
 
-            RuleFor(x => x.TotalPrice).NotEmpty().WithMessage("Price is required");
-            RuleFor(x => x.TotalPrice).GreaterThan(0).WithMessage("Price must be greater than 0");
+            RuleFor(x => x.BasePrice).NotEmpty().WithMessage("Price is required");
+            RuleFor(x => x.BasePrice).GreaterThan(0).WithMessage("Price must be greater than 0");
 
             RuleFor(x => x.SubscriptionType).NotNull().WithMessage("Subscription type is required");
             RuleFor(x => x.SubscriptionType).IsInEnum().WithMessage("Subscription type is invalid");
@@ -41,18 +41,12 @@ namespace BusinessLogicLayer.Validators.Subscription
                 .WithMessage("Min employees must be less than or equal to max employees");
             RuleFor(x => x.MinEmployees).NotEmpty().WithMessage("Min employees is required");
 
-            RuleFor(x => x.FaceCount).NotEmpty().WithMessage("Face Count is required");
-            RuleFor(x => x.FaceCount)
-                .GreaterThan(0)
-                .WithMessage("Face Count must be greater than 0");
 
             RuleFor(x => x.DurationMonths).NotEmpty().WithMessage("Duration is required");
             RuleFor(x => x.DurationMonths)
                 .GreaterThan(0)
                 .WithMessage("Duration must be greater than 0");
 
-            RuleFor(x => x.Level).NotEmpty().WithMessage("Level is required");
-            RuleFor(x => x.Level).GreaterThan(0).WithMessage("Level must be greater than 0");
 
             RuleFor(x => x.CompanyTypeID).NotNull().WithMessage("Company Type is required");
         }

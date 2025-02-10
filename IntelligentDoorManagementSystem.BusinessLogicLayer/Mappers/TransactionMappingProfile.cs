@@ -8,7 +8,7 @@ namespace BusinessLogicLayer.Mappers
     {
         public TransactionMappingProfile()
         {
-            CreateMap<Transaction, TransactionResponseModel>()
+            CreateMap<Transaction, TransactionResponse>()
                 .ForMember(dest => dest.PaymentId, opt => opt.MapFrom(src => src.PaymentId))
                 .ForMember(dest => dest.OrderId, opt => opt.MapFrom(src => src.OrderId))
                 .ForMember(dest => dest.Amount, opt => opt.MapFrom(src => src.Amount))

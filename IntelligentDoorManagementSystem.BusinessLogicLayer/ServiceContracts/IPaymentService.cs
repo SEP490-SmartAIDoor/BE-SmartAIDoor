@@ -7,11 +7,11 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
 namespace BusinessLogicLayer.ServiceContracts;
 
-public interface IPaymentService : IBaseService<Payment, PaymentResponseModel, PaymentRequestModel>
+public interface IPaymentService : IBaseService<Payment, PaymentResponse, PaymentRequest>
 {
-    Task<BaseResponse<TransactionResponseModel>> HandlePaymentCallbackAsync(IQueryCollection queryParameters);
-    Task<BaseResponse<List<PaymentResponseModel>>> GetPaymentsByUserIdAsync(Guid userId);
-    Task<BaseResponse<List<PaymentResponseModel>>> GetPaymentsByOrderIdAsync(Guid orderId);
-    Task<BaseResponse<PaymentResponseModel>> GetPaymentByIdAsync(Guid paymentId);
-    Task<BaseListResponse<PaymentResponseModel>> GetPagedPaymentsAsync(int pageIndex, int pageSize, string searchTerm, string orderBy, CancellationToken cancellationToken);
+    Task<BaseResponse<TransactionResponse>> HandlePaymentCallbackAsync(IQueryCollection queryParameters);
+    Task<BaseResponse<List<PaymentResponse>>> GetPaymentsByUserIdAsync(Guid userId);
+    Task<BaseResponse<List<PaymentResponse>>> GetPaymentsByOrderIdAsync(Guid orderId);
+    Task<BaseResponse<PaymentResponse>> GetPaymentByIdAsync(Guid paymentId);
+    Task<BaseListResponse<PaymentResponse>> GetPagedPaymentsAsync(int pageIndex, int pageSize, string searchTerm, string orderBy, CancellationToken cancellationToken);
 }

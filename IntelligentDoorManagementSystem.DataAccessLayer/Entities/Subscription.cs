@@ -8,7 +8,7 @@ public class Subscription : BaseEntity
     public Guid? ParentSubscriptionId { get; set; } // id gói con
     public string SubscriptionName { get; set; } // tên
     public PackageType PackageType { get; set; } // Gói cha
-    public SubscriptionType SubscriptionType { get; set; } // Gói con
+    public SubscriptionType? SubscriptionType { get; set; } // Gói con
     public int MinEmployees { get; set; }
     public int MaxEmployees { get; set; }
 
@@ -16,7 +16,7 @@ public class Subscription : BaseEntity
 
     //  public int FaceCount { get; set; }  
     public int DeviceCount { get; set; }
-    public double TotalPrice { get; set; }
+    public double BasePrice { get; set; }
     public int DurationMonths { get; set; }
 
     public virtual CompanyType CompanyType { get; set; }

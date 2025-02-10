@@ -38,7 +38,7 @@ builder
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 // Connect MoMoAPI
-builder.Services.Configure<MomoOptionModel>(builder.Configuration.GetSection("MomoAPI"));
+builder.Services.Configure<MomoOption>(builder.Configuration.GetSection("MomoAPI"));
 // Configure JWT authentication
 var jwtSettings = builder.Configuration.GetSection("JWT");
 var secretKey = jwtSettings.GetValue<string>("SecretKey");

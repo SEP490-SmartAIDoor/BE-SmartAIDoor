@@ -9,7 +9,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
 {
     [ApiController]
     [Route("api/orders")]
-    public class OrderController : BaseController<Order, OrderResponseModel, OrderRequestModel>
+    public class OrderController : BaseController<Order, OrderResponse, OrderRequest>
     {
         private readonly IOrderService _orderService;
         private readonly ILogger<OrderController> _logger;
@@ -22,15 +22,15 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpPost]
-        public override async Task<ActionResult<BaseResponse<OrderResponseModel>>> Create(
-            [FromBody] OrderRequestModel request)
+        public override async Task<ActionResult<BaseResponse<OrderResponse>>> Create(
+            [FromBody] OrderRequest request)
         {
             try
             {
                 if (!ModelState.IsValid)
                 {
                     return BadRequest(
-                        BaseResponse<OrderResponseModel>.ErrorResult(
+                        BaseResponse<OrderResponse>.ErrorResult(
                             "Invalid request",
                             ModelState
                                 .Values.SelectMany(v => v.Errors)
@@ -49,12 +49,12 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error in CreateOrder");
-                return StatusCode(500, BaseResponse<OrderResponseModel>.ErrorResult("Internal server error"));
+                return StatusCode(500, BaseResponse<OrderResponse>.ErrorResult("Internal server error"));
             }
         }
 
         [HttpGet]
-        public override async Task<ActionResult<BaseResponse<List<OrderResponseModel>>>> GetAll(
+        public override async Task<ActionResult<BaseResponse<List<OrderResponse>>>> GetAll(
             CancellationToken cancellationToken = default)
         {
             var response = await _orderService.GetAllAsync(cancellationToken);
@@ -64,7 +64,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpGet("{orderId}")]
-        public async Task<ActionResult<BaseResponse<OrderResponseModel>>> GetOrderById(Guid orderId)
+        public async Task<ActionResult<BaseResponse<OrderResponse>>> GetOrderById(Guid orderId)
         {
             var response = await _orderService.GetOrderByIdAsync(orderId);
             if (!response.Success)
@@ -73,7 +73,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpGet("user/{userId}")]
-        public async Task<ActionResult<BaseResponse<List<OrderResponseModel>>>> GetOrdersByUserId(Guid userId)
+        public async Task<ActionResult<BaseResponse<List<OrderResponse>>>> GetOrdersByUserId(Guid userId)
         {
             var response = await _orderService.GetOrdersByUserIdAsync(userId);
             if (!response.Success)
@@ -82,7 +82,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpGet("paged")]
-        public override async Task<ActionResult<BaseListResponse<OrderResponseModel>>> GetPaged(
+        public override async Task<ActionResult<BaseListResponse<OrderResponse>>> GetPaged(
             [FromQuery] int pageIndex = 1,
             [FromQuery] int pageSize = 10,
             [FromQuery] string searchTerm = "",

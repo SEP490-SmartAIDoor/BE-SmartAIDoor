@@ -5,7 +5,7 @@ namespace BusinessLogicLayer.ServiceContracts.Vnpay;
 
 public interface IVnPayService
 {
-    Task<string> CreatePaymentUrl(PaymentInformationModel model, HttpContext context);
-    PaymentResponseModel PaymentExecute(IQueryCollection collections);
+    Task<string> CreatePaymentUrl(PaymentInformation model, HttpContext context);
+    PaymentResponse PaymentExecute(IQueryCollection collections);
 
 }

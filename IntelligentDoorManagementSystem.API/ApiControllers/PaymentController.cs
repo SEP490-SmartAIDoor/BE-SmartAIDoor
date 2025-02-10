@@ -64,7 +64,7 @@ public class PaymentController : ControllerBase
     }
 
     [HttpPost("vnpay")]
-    public async Task<IActionResult> CreateVnpayPayment([FromBody] PaymentInformationModel model)
+    public async Task<IActionResult> CreateVnpayPayment([FromBody] PaymentInformation model)
     {
         var url = await _vnPayService.CreatePaymentUrl(model, HttpContext);
         _logger.LogInformation($"[DEBUG] VnPay Payment URL: {url}");

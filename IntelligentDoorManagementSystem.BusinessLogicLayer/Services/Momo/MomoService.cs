@@ -1,9 +1,6 @@
-﻿using System;
-using System.Net.Http;
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
 using AutoMapper;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.ServiceContracts.Momo;
@@ -21,17 +18,17 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Momo;
 
 public class MomoService : IMomoService
 {
-    private readonly IUnitOfWork _unitOfWork;
-    private readonly IMapper _mapper;
-    private readonly IOptions<MomoOptionModel> _options;
     private readonly HttpClient _httpClient;
-    private readonly ILogger<MomoService> _logger;
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly ILogger<MomoService> _logger;
+    private readonly IMapper _mapper;
+    private readonly IOptions<MomoOption> _options;
+    private readonly IUnitOfWork _unitOfWork;
 
     public MomoService(
         IUnitOfWork unitOfWork,
         IMapper mapper,
-        IOptions<MomoOptionModel> options,
+        IOptions<MomoOption> options,
         HttpClient httpClient,
         ILogger<MomoService> logger,
         IHttpContextAccessor httpContextAccessor)
@@ -44,7 +41,7 @@ public class MomoService : IMomoService
         _httpContextAccessor = httpContextAccessor;
     }
 
-    public async Task<MomoCreatePaymentResponseModel> CreatePaymentAsync(OrderInfo model)
+    public async Task<MomoCreatePaymentResponse> CreatePaymentAsync(OrderInfo model)
     {
         try
         {
@@ -55,15 +52,11 @@ public class MomoService : IMomoService
                 .GetQueryable()
                 .FirstOrDefaultAsync(o => o.Id == model.OrderId);
 
-            if (order == null)
-            {
-                return null;
-            }
+            if (order == null) return null;
 
             var orderInfo = $"{userPersonName} - Order: {order.Code}";
             var amount = order.TotalPrice;
 
-            // ✅ Generate Payment Code
             var paymentCode = GeneratePaymentCode("PAY");
 
             var newPayment = new Payment
@@ -106,48 +99,43 @@ public class MomoService : IMomoService
                 ipnUrl = _options.Value.NotifyUrl,
                 orderId = model.OrderId,
                 amount = amount.ToString(),
-                orderInfo = orderInfo,
+                orderInfo,
                 requestId = model.OrderId,
                 extraData = "",
-                signature = signature
+                signature
             };
 
             var jsonRequest = JsonSerializer.Serialize(requestData);
-            Console.WriteLine($"[DEBUG] JSON Request: {jsonRequest}");
             var content = new StringContent(jsonRequest, Encoding.UTF8, "application/json");
 
             var response = await _httpClient.PostAsync(_options.Value.MomoApiUrl, content);
             var responseContent = await response.Content.ReadAsStringAsync();
 
             if (!response.IsSuccessStatusCode)
-            {
                 throw new Exception($"Momo API returned an error: {response.StatusCode}");
-            }
 
-            var momoResponse = JsonSerializer.Deserialize<MomoCreatePaymentResponseModel>(responseContent,
+            var momoResponse = JsonSerializer.Deserialize<MomoCreatePaymentResponse>(responseContent,
                 new JsonSerializerOptions
                 {
                     PropertyNameCaseInsensitive = true
                 });
 
-            Console.WriteLine($"[DEBUG] Momo API Response: {responseContent}");
             return momoResponse;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in CreatePaymentAsync");
             return null;
         }
     }
-    
-    public MomoExecuteResponseModel PaymentExecuteAsync(IQueryCollection collection)
+
+    public MomoExecuteResponse PaymentExecuteAsync(IQueryCollection collection)
     {
         var amount = collection.First(s => s.Key == "amount").Value;
         var orderInfo = collection.First(s => s.Key == "orderInfo").Value;
         var orderId = collection.First(s => s.Key == "orderId").Value;
         var personName = collection.First(s => s.Key == "personName").Value;
         var userId = collection.First(s => s.Key == "userId").Value;
-        return new MomoExecuteResponseModel()
+        return new MomoExecuteResponse
         {
             Amount = amount,
             OrderId = orderId,
@@ -169,10 +157,7 @@ public class MomoService : IMomoService
             .GetQueryable()
             .FirstOrDefaultAsync(u => u.Id.ToString() == userId);
 
-        if (user == null)
-        {
-            throw new UnauthorizedAccessException("User not found.");
-        }
+        if (user == null) throw new UnauthorizedAccessException("User not found.");
 
         return user.PersonName;
     }

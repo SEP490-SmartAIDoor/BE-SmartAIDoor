@@ -1,6 +1,6 @@
 ﻿namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
 
-public class MomoOptionModel
+public class MomoOption
 {
     public string MomoApiUrl { get; set; }
     public string SecretKey { get; set; }

@@ -1,6 +1,6 @@
 ﻿namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Vnpay;
 
-public class PaymentResponseModel
+public class PaymentResponse
 {
     public string OrderDescription { get; set; }
     public string TransactionId { get; set; }

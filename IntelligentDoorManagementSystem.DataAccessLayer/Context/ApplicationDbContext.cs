@@ -273,7 +273,13 @@ public class ApplicationDbContext : DbContext
             .HasOne(o => o.ApplicationUser)
             .WithMany(u => u.Orders)
             .HasForeignKey(o => o.UserID);
-
+        
+        modelBuilder
+            .Entity<Order>()
+            .HasOne(o => o.Company)
+            .WithMany(c => c.Orders)
+            .HasForeignKey(o => o.CompanyId);
+        
         modelBuilder.Entity<OrderSubscription>()
             .HasKey(os => new { os.OrderId, os.SubscriptionId });
 

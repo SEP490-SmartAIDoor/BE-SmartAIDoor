@@ -2,7 +2,7 @@
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
 
-public class MomoCreatePaymentResponseModel
+public class MomoCreatePaymentResponse
 {
     public string PartnerCode { get; set; }
     public string OrderId { get; set; }

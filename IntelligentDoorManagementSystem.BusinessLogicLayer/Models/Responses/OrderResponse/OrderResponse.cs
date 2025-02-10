@@ -2,7 +2,7 @@
 
 namespace BusinessLogicLayer.Models.Responses.OrderResponse;
 
-public class OrderResponseModel
+public class OrderResponse
 {
     public Guid Id { get; set; }
     public Guid UserID { get; set; }
@@ -10,4 +10,6 @@ public class OrderResponseModel
     public double TotalPrice { get; set; }
     public OrderStatus  OrderStatus { get; set; }
     public string Code { get; set; }
+    public Guid CompanyId { get; set; }
+    public Guid OrganizationId { get; set; }
 }

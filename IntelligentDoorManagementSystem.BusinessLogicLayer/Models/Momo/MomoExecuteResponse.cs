@@ -1,6 +1,6 @@
 ﻿namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
 
-public class MomoExecuteResponseModel
+public class MomoExecuteResponse
 {
     public string OrderId { get; set; }
     public string Amount { get; set; }

@@ -7,6 +7,6 @@ namespace BusinessLogicLayer.ServiceContracts.Momo;
 
 public interface IMomoService
 {
-    Task<MomoCreatePaymentResponseModel> CreatePaymentAsync(OrderInfo model);
-    MomoExecuteResponseModel PaymentExecuteAsync(IQueryCollection collection);
+    Task<MomoCreatePaymentResponse> CreatePaymentAsync(OrderInfo model);
+    MomoExecuteResponse PaymentExecuteAsync(IQueryCollection collection);
 }

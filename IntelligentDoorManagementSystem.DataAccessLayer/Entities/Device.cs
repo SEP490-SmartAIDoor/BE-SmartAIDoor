@@ -12,7 +12,7 @@ public class Device : BaseEntity
     public DeviceStatus Status { get; set; }
     public string Model { get; set; }
     public double Price { get; set; }
-    public int TotalQuantity { get; set; } 
-    
+    public int TotalQuantity { get; set; }
+
     public virtual ICollection<DeviceAssigment> DeviceAssigments { get; set; }
 }

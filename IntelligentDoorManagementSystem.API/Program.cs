@@ -67,7 +67,7 @@ builder
             ValidIssuer = jwtSettings.GetValue<string>("ValidIssuer"),
             ValidAudience = jwtSettings.GetValue<string>("ValidAudience"),
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
-            RoleClaimType = "r"
+            RoleClaimType = "r",
         };
     });
 builder.Services.AddSwaggerGen(options =>

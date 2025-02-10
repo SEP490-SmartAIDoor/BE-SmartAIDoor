@@ -221,7 +221,7 @@ public class ApplicationDbContext : DbContext
             .HasOne(o => o.ApplicationUser)
             .WithMany(u => u.Orders)
             .HasForeignKey(o => o.UserID);
-        
+
         modelBuilder
             .Entity<Order>()
             .HasOne(o => o.Subscription)
@@ -238,7 +238,7 @@ public class ApplicationDbContext : DbContext
             .HasOne(s => s.CompanyType)
             .WithMany(ct => ct.Subscriptions)
             .HasForeignKey(s => s.CompanyTypeID);
-        
+
         modelBuilder.Entity<Subscription>()
             .HasOne(s => s.ParentSubscription)
             .WithMany(s => s.ChildSubscriptions)

@@ -636,9 +636,7 @@ public class AuthService : IAuthService
         {
             new Claim("uid", user.Id.ToString()),
             new Claim(ClaimTypes.Email, user.Email),
-            new Claim("r", userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER"),
-            new("uid", user.Id.ToString()),
-            new("r", userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER")
+            new Claim("r", userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER")
         };
 
         var token = new JwtSecurityToken(

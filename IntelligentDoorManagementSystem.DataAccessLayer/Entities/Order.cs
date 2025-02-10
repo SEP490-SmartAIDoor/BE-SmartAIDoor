@@ -14,7 +14,8 @@ public class Order : BaseEntity
     public OrderType OrderType { get; set; }
     public OrderStatus OrderStatus { get; set; }
     public int AddonQuantity { get; set; }
-
+    public Guid? SubscriptionId { get; set; }
+    public virtual Subscription Subscription { get; set; }
     public virtual ApplicationUser ApplicationUser { get; set; }
     public virtual ICollection<Invoice> Invoices { get; set; }
 }

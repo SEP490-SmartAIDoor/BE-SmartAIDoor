@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeResponse;
 using System.Linq.Dynamic.Core;
 using AutoMapper;
+using BusinessLogicLayer.Models.Requests;
 using Microsoft.AspNetCore.Http;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
@@ -55,6 +56,7 @@ public class EmployeeService : IEmployeeService
         var repository = _unitOfWork.GetRepositoryByEntity<Employee>();
         var employee = await repository.GetQueryable()
             .Include(e => e.EmployeeFaces)
+            .Include(e => e.AccessLogs)
             .Include(e => e.EmployeeSchedules.Where(es => es.IsDeleted == false))
             .FirstOrDefaultAsync(e => e.Id == id);
         if (employee == null)
@@ -63,5 +65,42 @@ public class EmployeeService : IEmployeeService
             throw new Exception("Employee has been deleted!");
         var response = _mapper.Map<EmployeeDetailResponse>(employee);
         return response;
+    }
+
+    public async Task<EmployeeDetailResponse> CreateEmployeeAsync(EmployeeCreateOrUpdateRequest request)
+    {
+        var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+        var employee = _mapper.Map<Employee>(request);
+        employee.Id = Guid.NewGuid();
+        employee.IsDeleted = false;
+        employeeRepository.AddAsync(employee);
+        await _unitOfWork.SaveChangesAsync();
+        return _mapper.Map<EmployeeDetailResponse>(employee);
+    }
+
+    public async Task<EmployeeDetailResponse> UpdateEmployeeAsync(Guid id, EmployeeCreateOrUpdateRequest request)
+    {
+        var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+        var employee = await employeeRepository.GetById(id);
+        if (employee == null || employee.IsDeleted)
+        {
+            throw new Exception("Employee not found or has been deleted!");
+        }
+        _mapper.Map(request, employee);
+        employeeRepository.Update(employee);
+        await _unitOfWork.SaveChangesAsync();
+        return _mapper.Map<EmployeeDetailResponse>(employee);
+    }
+
+    public async Task DeleteEmployeeAsync(Guid id)
+    {
+        var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+        var employee = await employeeRepository.GetById(id);
+        if (employee == null || employee.IsDeleted)
+        {
+            throw new Exception("Employee not found or already deleted!");
+        }
+        employeeRepository.Delete(employee);
+        await _unitOfWork.SaveChangesAsync();
     }
 }

@@ -13,4 +13,5 @@ public class EmployeeDetailResponse
     public EmployeePosition Position { get; set; }
     public IEnumerable<EmployeeFaceResponse> EmployeeFaces { get; set; }
     public IEnumerable<EmployeeScheduleResponse> EmployeeSchedules { get; set; }
+    public IEnumerable<EmployeeAccessLogResponse> AccessLogs { get; set; }
 }

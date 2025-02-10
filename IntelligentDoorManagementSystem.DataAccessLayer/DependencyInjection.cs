@@ -22,9 +22,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddDataAccessLayer(
         this IServiceCollection services,
-        IConfiguration configuration
-    )
+        IConfiguration configuration)
     {
+        // AddScoped
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
@@ -38,6 +38,11 @@ public static class DependencyInjection
         services.AddScoped<ITransactionRepository, TransactionRepository>();
         services.AddScoped<ICompanyRepository, CompanyRepository>();
         services.AddScoped<ILocationRepository, LocationRepository>();
+        services.AddScoped<IDeviceRepository, DeviceRepository>();
+        services.AddScoped<IGateRepository, GateRepository>();
+        services.AddScoped<IRoomRepository, RoomRepository>();
+        services.AddScoped<IGateAssignmentRepository, GateAssignmentRepository>();
+
         return services;
     }
 }

@@ -3,7 +3,9 @@ using BusinessLogicLayer.ServiceContracts.Momo;
 using BusinessLogicLayer.ServiceContracts.Vnpay;
 using BusinessLogicLayer.Services;
 using BusinessLogicLayer.Services.Vnpay;
+using BusinessLogicLayer.Validators.Company;
 using BusinessLogicLayer.Validators.CompanyType;
+using BusinessLogicLayer.Validators.Location;
 using BusinessLogicLayer.Validators.Organization;
 using BusinessLogicLayer.Validators.Subscription;
 using FluentValidation;
@@ -35,12 +37,17 @@ public static class DependencyInjection
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<ICompanyService, CompanyService>();
         services.AddScoped<IVnPayService, VnPayService>();
+        services.AddScoped<IDeviceService, DeviceService>();
+        services.AddScoped<IGateService, GateService>();
+        services.AddScoped<IUserService, UserService>();
         // Validators
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyTypeValidator>();
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
         services.AddValidatorsFromAssemblyContaining<SetPasswordRequestValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateOrganizationValidator>();
+        services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyValidator>();
+        services.AddValidatorsFromAssemblyContaining<CreateOrUpdateLocationValidator>();
 
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

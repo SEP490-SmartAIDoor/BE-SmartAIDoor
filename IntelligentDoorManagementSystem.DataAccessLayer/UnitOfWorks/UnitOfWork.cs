@@ -32,4 +32,8 @@ public class UnitOfWork : BaseUnitOfWork<ApplicationDbContext>, IUnitOfWork
     public IPaymentRepository PaymentRepository => GetRepository<IPaymentRepository>();
     public ILocationRepository LocationRepository => GetRepository<ILocationRepository>();
     public ICompanyRepository CompanyRepository => GetRepository<ICompanyRepository>();
+    public IDeviceRepository DeviceRepository => GetRepository<IDeviceRepository>();
+    public IGateRepository GateRepository => GetRepository<IGateRepository>();
+    public IRoomRepository RoomRepository => GetRepository<IRoomRepository>();
+    public IGateAssignmentRepository GateAssignmentRepository => GetRepository<IGateAssignmentRepository>();
 }

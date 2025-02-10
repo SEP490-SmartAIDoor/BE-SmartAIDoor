@@ -12,7 +12,12 @@ public interface IUnitOfWork : IBaseUnitOfWork
     public IRefreshTokenRepository RefreshTokenRepository { get; }
     public ICompanyRepository CompanyRepository { get; }
     public ISubscriptionRepository SubscriptionRepository { get; }
+    public IOrganizationRepository OrganizationRepository { get; }
     public ICompanyTypeRepository CompanyTypeRepository { get; }
     public ILocationRepository LocationRepository { get; }
     public IPaymentRepository PaymentRepository { get; }
+    public IDeviceRepository DeviceRepository { get; }
+    public IGateRepository GateRepository { get; }
+    public IRoomRepository RoomRepository { get; }
+    public IGateAssignmentRepository GateAssignmentRepository { get; }
 }

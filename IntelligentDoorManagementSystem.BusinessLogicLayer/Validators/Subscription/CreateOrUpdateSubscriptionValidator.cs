@@ -24,8 +24,7 @@ namespace BusinessLogicLayer.Validators.Subscription
 
             RuleFor(x => x.BasePrice).NotEmpty().WithMessage("Price is required");
             RuleFor(x => x.BasePrice).GreaterThan(0).WithMessage("Price must be greater than 0");
-
-            RuleFor(x => x.SubscriptionType).NotNull().WithMessage("Subscription type is required");
+            
             RuleFor(x => x.SubscriptionType).IsInEnum().WithMessage("Subscription type is invalid");
 
             RuleFor(x => x.MaxEmployees).NotEmpty().WithMessage("Max employees is required");

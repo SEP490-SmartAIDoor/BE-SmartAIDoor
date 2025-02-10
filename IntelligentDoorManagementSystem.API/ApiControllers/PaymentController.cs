@@ -30,7 +30,6 @@ public class PaymentController : ControllerBase
         try
         {
             var response = await _momoService.CreatePaymentAsync(model);
-            Console.WriteLine($"[DEBUG] Full Momo Response: {JsonSerializer.Serialize(response)}");
 
             if (response == null)
             {

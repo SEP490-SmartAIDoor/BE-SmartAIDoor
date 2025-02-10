@@ -13,26 +13,35 @@ using Microsoft.OpenApi.Models;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
-using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
 using StackExchange.Redis;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = builder.Configuration["RedisServer"];
+    options.ConfigurationOptions = new StackExchange.Redis.ConfigurationOptions
+    {
+        ConnectTimeout = 500,
+        SyncTimeout = 1000,
+        ResponseTimeout = 1000,
+        ConnectRetry = 1,
+        AbortOnConnectFail = false
+    };
+});
 
 // Add DAL and BLL services
 builder.Services.AddDataAccessLayer(builder.Configuration);
 builder.Services.AddBusinessLogicLayer(builder.Configuration);
 
-builder
-    .Services.AddControllers(options =>
+builder.Services.AddControllers(options =>
     {
         options.Conventions.Add(
             new RouteTokenTransformerConvention(new SlugifyParameterTransformer())
         );
     })
-    .AddJsonOptions(options =>
-    {
-        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
-    });
+    .AddJsonOptions(options => { options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()); });
 
 // Add services to the container.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
@@ -60,44 +69,41 @@ builder
             ValidIssuer = jwtSettings.GetValue<string>("ValidIssuer"),
             ValidAudience = jwtSettings.GetValue<string>("ValidAudience"),
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
-            RoleClaimType = "r"
+            RoleClaimType = "r",
         };
     });
 builder.Services.AddSwaggerGen(options =>
 {
-    options.AddSecurityDefinition(
-        "Bearer",
-        new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+    options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        In = Microsoft.OpenApi.Models.ParameterLocation.Header,
+        Description = "Please enter your token with this format: ''Bearer YOUR_TOKEN''",
+        Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
+        BearerFormat = "JWT",
+        Scheme = "bearer"
+    });
+    options.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+    {
         {
-            Name = "Authorization",
-            In = Microsoft.OpenApi.Models.ParameterLocation.Header,
-            Description = "Please enter your token with this format: ''Bearer YOUR_TOKEN''",
-            Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
-            BearerFormat = "JWT",
-            Scheme = "bearer",
-        }
-    );
-    options.AddSecurityRequirement(
-        new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
-        {
+            new OpenApiSecurityScheme
             {
-                new OpenApiSecurityScheme
+                Name = "Bearer",
+                In = ParameterLocation.Header,
+                Reference = new OpenApiReference
                 {
-                    Name = "Bearer",
-                    In = ParameterLocation.Header,
-                    Reference = new OpenApiReference
-                    {
-                        Id = "Bearer",
-                        Type = ReferenceType.SecurityScheme,
-                    },
-                },
-                new List<string>()
+                    Id = "Bearer",
+                    Type = ReferenceType.SecurityScheme
+                }
             },
+            new List<string>()
         }
-    );
-    options.MapType<TimeSpan>(
-        () => new OpenApiSchema { Type = "string", Example = new OpenApiString("00:00:00") }
-    );
+    });
+    options.MapType<TimeSpan>(() => new OpenApiSchema
+    {
+        Type = "string",
+        Example = new OpenApiString("00:00:00")
+    });
     options.SwaggerDoc("v1", new OpenApiInfo { Title = "Smart AI Door API", Version = "v1" });
     options.OperationFilter<GenericResponseTypeOperationFilter>();
 });
@@ -110,12 +116,11 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseMySql(
         builder.Configuration.GetConnectionString("local"),
         new MySqlServerVersion(new Version(8, 0, 21)),
-        mySqlOptions =>
-            mySqlOptions.EnableRetryOnFailure(
+        mySqlOptions => mySqlOptions
+            .EnableRetryOnFailure(
                 maxRetryCount: 10,
                 maxRetryDelay: TimeSpan.FromSeconds(30),
-                errorNumbersToAdd: null
-            )
+                errorNumbersToAdd: null)
     )
 );
 

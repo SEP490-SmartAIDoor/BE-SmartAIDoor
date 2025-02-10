@@ -5,6 +5,7 @@ using BusinessLogicLayer.Models.Responses.OrderResponse;
 using BusinessLogicLayer.ServiceContracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
@@ -20,8 +21,9 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         IUnitOfWork unitOfWork,
         IMapper mapper,
         ILogger<OrderService> logger,
-        IHttpContextAccessor httpContextAccessor
-    ) : base(unitOfWork, mapper, logger)
+        IHttpContextAccessor httpContextAccessor,
+        IDistributedCache cache
+    ) : base(unitOfWork, mapper, logger, cache)
     {
         _httpContextAccessor = httpContextAccessor;
     }

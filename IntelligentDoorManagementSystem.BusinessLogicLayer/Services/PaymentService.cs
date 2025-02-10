@@ -6,6 +6,7 @@ using BusinessLogicLayer.Models.Requests.PaymentRequest;
 using BusinessLogicLayer.ServiceContracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Vnpay;
@@ -29,8 +30,9 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
         IUnitOfWork unitOfWork,
         IMapper mapper,
         ILogger<PaymentService> logger,
-        IConfiguration configuration
-    ) : base(unitOfWork, mapper, logger)
+        IConfiguration configuration,
+        IDistributedCache cache
+    ) : base(unitOfWork, mapper, logger, cache)
 
     {
         _unitOfWork = unitOfWork;

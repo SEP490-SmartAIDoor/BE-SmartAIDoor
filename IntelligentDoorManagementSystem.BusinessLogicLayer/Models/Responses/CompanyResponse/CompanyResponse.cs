@@ -9,6 +9,7 @@ namespace BusinessLogicLayer.Models.Responses.CompanyResponse
     public class CompanyResponse
     {
         public Guid Id { get; set; }
+        public string Code { get; set; }
         public Guid OrganizationID { get; set; }
         public Guid CompanyTypeID { get; set; }
         public string CompanyName { get; set; }

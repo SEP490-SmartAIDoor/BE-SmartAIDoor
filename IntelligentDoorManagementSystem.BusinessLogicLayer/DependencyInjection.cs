@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<IOrganizationService, OrganizationService>();
         services.AddScoped<IDeviceService, DeviceService>();
         services.AddScoped<IGateService, GateService>();
+        services.AddScoped<IUserService, UserService>();
 
         // HttpContextAccessor
         services.AddHttpContextAccessor();

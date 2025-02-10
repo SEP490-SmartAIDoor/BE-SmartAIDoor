@@ -31,7 +31,6 @@ public class AuthController : ControllerBase
     {
         var result = await _authService.HandleExternalLogin(request);
         if (!result.IsSucceed)
-        {
             return BadRequest(
                 new ExternalAuthResponse
                 {
@@ -40,10 +39,9 @@ public class AuthController : ControllerBase
                     Token = null,
                     Email = null,
                     Role = null,
-                    UserId = null,
+                    UserId = null
                 }
             );
-        }
 
         return Ok(result);
     }

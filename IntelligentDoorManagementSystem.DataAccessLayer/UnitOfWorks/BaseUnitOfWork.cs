@@ -1,4 +1,6 @@
 ﻿using System.Reflection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
@@ -69,6 +71,54 @@ public class BaseUnitOfWork<TContext> : IBaseUnitOfWork
 
         return new BaseRepository<TEntity>(_context);
     }
+    #endregion
 
+    #region ExecuteInTransactionAsync(Func<Task> operation + cancellationToken)
+    public async Task<IDbContextTransaction> BeginTransactionAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        return await _context.Database.BeginTransactionAsync(cancellationToken);
+    }
+
+    public async Task CommitTransactionAsync(
+        IDbContextTransaction transaction,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task RollbackTransactionAsync(
+        IDbContextTransaction transaction,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await transaction.RollbackAsync(cancellationToken);
+    }
+
+    public async Task ExecuteInTransactionAsync(
+        Func<Task> operation,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var strategy = _context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            using (var transaction = await BeginTransactionAsync(cancellationToken))
+            {
+                try
+                {
+                    await operation();
+                    await CommitTransactionAsync(transaction, cancellationToken);
+                }
+                catch
+                {
+                    await RollbackTransactionAsync(transaction, cancellationToken);
+                    throw;
+                }
+            }
+        });
+    }
     #endregion
 }

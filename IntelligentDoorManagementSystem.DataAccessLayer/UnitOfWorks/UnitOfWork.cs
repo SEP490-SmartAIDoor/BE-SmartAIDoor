@@ -19,6 +19,8 @@ public class UnitOfWork : BaseUnitOfWork<ApplicationDbContext>, IUnitOfWork
     public IRefreshTokenRepository RefreshTokenRepository => GetRepository<IRefreshTokenRepository>();
     public ISubscriptionRepository SubscriptionRepository => GetRepository<ISubscriptionRepository>();
     public ICompanyTypeRepository CompanyTypeRepository => GetRepository<ICompanyTypeRepository>();
+    public ILocationRepository LocationRepository => GetRepository<ILocationRepository>();
+    public ICompanyRepository CompanyRepository => GetRepository<ICompanyRepository>();
     public IOrganizationRepository OrganizationRepository => GetRepository<IOrganizationRepository>();
     public IDeviceRepository DeviceRepository => GetRepository<IDeviceRepository>();
     public IGateRepository GateRepository => GetRepository<IGateRepository>();

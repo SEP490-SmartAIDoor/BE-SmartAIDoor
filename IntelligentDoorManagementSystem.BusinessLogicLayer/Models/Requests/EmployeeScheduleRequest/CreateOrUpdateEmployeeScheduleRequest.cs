@@ -4,7 +4,6 @@ namespace BusinessLogicLayer.Models.Requests;
 
 public class CreateOrUpdateEmployeeScheduleRequest : BaseRequest
 {
-    public Guid? ScheduleID { get; set; }
     public List<Guid> EmployeeIds { get; set; }
     public DateTime Timestamp { get; set; }
     public double WorkingHours { get; set; }

@@ -32,6 +32,9 @@ public static class DependencyInjection
         services.AddScoped<IGateRepository, GateRepository>();
         services.AddScoped<IRoomRepository, RoomRepository>();
         services.AddScoped<IGateAssignmentRepository, GateAssignmentRepository>();
+        services.AddScoped<IEmployeeScheduleRepository, EmployeeScheduleRepository>();
+        services.AddScoped<IEmployeeRepository, EmployeeRepository>();
+        services.AddScoped<ITimeSlotRepository, TimeSlotRepository>();
 
         return services;
     }

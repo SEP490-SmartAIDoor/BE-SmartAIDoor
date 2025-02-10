@@ -24,4 +24,7 @@ public class UnitOfWork : BaseUnitOfWork<ApplicationDbContext>, IUnitOfWork
     public IGateRepository GateRepository => GetRepository<IGateRepository>();
     public IRoomRepository RoomRepository => GetRepository<IRoomRepository>();
     public IGateAssignmentRepository GateAssignmentRepository => GetRepository<IGateAssignmentRepository>();
+    public IEmployeeScheduleRepository EmployeeScheduleRepository => GetRepository<IEmployeeScheduleRepository>();
+    public IEmployeeRepository EmployeeRepository => GetRepository<IEmployeeRepository>();
+    public ITimeSlotRepository TimeSlotRepository => GetRepository<ITimeSlotRepository>();
 }

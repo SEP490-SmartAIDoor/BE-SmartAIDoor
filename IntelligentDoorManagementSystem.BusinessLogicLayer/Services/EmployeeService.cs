@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeResponse;
 using System.Linq.Dynamic.Core;
 using AutoMapper;
+using Microsoft.AspNetCore.Http;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
@@ -12,11 +13,13 @@ public class EmployeeService : IEmployeeService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
+    private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public EmployeeService(IUnitOfWork unitOfWork, IMapper mapper)
+    public EmployeeService(IUnitOfWork unitOfWork, IMapper mapper, IHttpContextAccessor httpContextAccessor)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
+        _httpContextAccessor = httpContextAccessor;
     }
 
     public async Task<BaseListResponse<EmployeeResponse>> GetEmployeesByCompanyIdAsync(int pageNumber, int pageSize, string sortBy,
@@ -27,6 +30,7 @@ public class EmployeeService : IEmployeeService
         if (!string.IsNullOrWhiteSpace(searchTerm))
             query = query.Where(e => e.EmployeeName.Contains(searchTerm) || e.PhoneNumber.Contains(searchTerm));
         query = query.Where(e => e.Company.Id == companyId && e.IsDeleted == false);
+        query = query.Include(e => e.EmployeeFaces);
         var totalCount = await query.CountAsync();
         if (!string.IsNullOrWhiteSpace(sortBy))
         {
@@ -44,5 +48,20 @@ public class EmployeeService : IEmployeeService
             pageNumber,
             "Get employees successfully"
         );
+    }
+
+    public async Task<EmployeeDetailResponse> GetByIdAsync(Guid id)
+    {
+        var repository = _unitOfWork.GetRepositoryByEntity<Employee>();
+        var employee = await repository.GetQueryable()
+            .Include(e => e.EmployeeFaces)
+            .Include(e => e.EmployeeSchedules.Where(es => es.IsDeleted == false))
+            .FirstOrDefaultAsync(e => e.Id == id);
+        if (employee == null)
+            throw new Exception("Employee not found!");
+        if (employee.IsDeleted)
+            throw new Exception("Employee has been deleted!");
+        var response = _mapper.Map<EmployeeDetailResponse>(employee);
+        return response;
     }
 }

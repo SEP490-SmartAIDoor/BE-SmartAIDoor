@@ -8,7 +8,9 @@ public class EmployeeMappingProfile : Profile
 {
     public EmployeeMappingProfile()
     {
-        CreateMap<Employee, EmployeeResponse>();
+        CreateMap<Employee, EmployeeResponse>()
+            .ForMember(dest => dest.EmployeeFaces,
+                opt => opt.MapFrom(src => src.EmployeeFaces));
         
         CreateMap<Employee, EmployeeDetailResponse>()
             .ForMember(dest => dest.EmployeeFaces,

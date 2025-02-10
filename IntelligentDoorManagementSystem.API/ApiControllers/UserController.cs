@@ -7,7 +7,7 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserRe
 namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
-[Route("api/[controller]s")]
+[Route("api/[controller]")]
 public class UserController : ControllerBase
 {
     private readonly IUserService _userService;

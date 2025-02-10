@@ -11,4 +11,5 @@ public class EmployeeResponse
     public string PhoneNumber { get; set; }
     public EmployeeStatus Status { get; set; }
     public EmployeePosition Position { get; set; }
+    public IEnumerable<EmployeeFaceResponse> EmployeeFaces { get; set; }
 }

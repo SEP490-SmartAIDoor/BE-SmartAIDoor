@@ -44,8 +44,6 @@ namespace BusinessLogicLayer.Validators.Organization
                 .WithMessage("Tax code is required.")
                 .MaximumLength(20)
                 .WithMessage("Tax code must be at most 20 characters long.");
-
-            RuleFor(x => x.UserID).NotEmpty().WithMessage("User ID is required.");
         }
     }
 }

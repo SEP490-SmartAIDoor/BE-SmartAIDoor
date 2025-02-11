@@ -423,8 +423,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             {
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Only ADMIN can assign devices");
             }
-
-
+            
             if (batchRequest == null)
                 throw new ArgumentNullException(nameof(batchRequest));
 

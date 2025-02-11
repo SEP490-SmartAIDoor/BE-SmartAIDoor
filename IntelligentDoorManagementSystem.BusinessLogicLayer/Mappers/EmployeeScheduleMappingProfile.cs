@@ -16,11 +16,14 @@ public class EmployeeScheduleMappingProfile : Profile
             .ForMember(dest => dest.Position, opt => opt.MapFrom(src => src.Employee.Position))
             .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.Employee.Status));
 
-        CreateMap<TimeSlot, TimeSlotForEmployeeResponse>()
+        CreateMap<TimeSlot, TimeSlotLocationResponse>()
+            .ForMember(dest => dest.TimeSlotID, opt => opt.MapFrom(src => src.Id))
             .ForMember(dest => dest.LocationAddress, opt => opt.MapFrom(src => src.Location.Address));
 
         CreateMap<CreateOrUpdateEmployeeScheduleRequest, EmployeeSchedule>();
+        CreateMap<UpdateTimeSlotLocationRequest, TimeSlot>()
+            .ForMember(dest => dest.Id, opt => opt.Ignore());
 
-        CreateMap<TimeSlotRequest, TimeSlot>();
+        CreateMap<CreateTimeSlotLocationRequest, TimeSlot>();
     }
 }

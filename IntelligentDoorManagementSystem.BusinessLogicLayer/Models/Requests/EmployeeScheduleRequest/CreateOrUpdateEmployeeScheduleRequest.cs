@@ -8,5 +8,5 @@ public class CreateOrUpdateEmployeeScheduleRequest : BaseRequest
     public DateTime Timestamp { get; set; }
     public double WorkingHours { get; set; }
     public ScheduleType ScheduleType { get; set; }
-    public List<TimeSlotRequest.TimeSlotRequest> TimeSlots { get; set; }
+    public List<TimeSlotRequest.CreateTimeSlotLocationRequest> TimeSlots { get; set; }
 }

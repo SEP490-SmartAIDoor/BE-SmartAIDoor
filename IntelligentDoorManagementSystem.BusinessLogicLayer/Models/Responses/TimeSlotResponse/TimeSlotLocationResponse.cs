@@ -1,13 +1,15 @@
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.TimeSlotResponse;
 
-public record TimeSlotForEmployeeResponse(
+public record TimeSlotLocationResponse(
     Guid TimeSlotID,
     Guid LocationID,
     string LocationAddress,
+    TimeSpan StartTime,
+    TimeSpan EndTime,
     DayOfWeek DayOfWeek
 )
 {
-    public TimeSlotForEmployeeResponse() : this(default, default, default, default)
+    public TimeSlotLocationResponse() : this(default, default, default, default, default, default)
     {
     }
 }

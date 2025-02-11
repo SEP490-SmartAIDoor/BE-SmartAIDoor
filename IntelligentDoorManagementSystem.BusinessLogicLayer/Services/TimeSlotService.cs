@@ -1,0 +1,360 @@
+using AutoMapper;
+using BusinessLogicLayer.Models.Requests.TimeSlotRequest;
+using BusinessLogicLayer.ServiceContracts;
+using FluentValidation;
+using FluentValidation.Results;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.TimeSlotResponse;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
+
+namespace BusinessLogicLayer.Services;
+
+public class TimeSlotService : ITimeSlotService
+{
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IMapper _mapper;
+    private readonly ILogger<TimeSlotService> _logger;
+    private readonly IValidator<CreateTimeSlotLocationRequest> _createTimeSlotValidator;
+    private readonly IValidator<UpdateTimeSlotLocationRequest> _updateTimeSlotValidator;
+    private readonly IHttpContextAccessor _httpContextAccessor;
+
+    public TimeSlotService(
+        IUnitOfWork unitOfWork,
+        IMapper mapper,
+        ILogger<TimeSlotService> logger,
+        IHttpContextAccessor httpContextAccessor,
+        IValidator<CreateTimeSlotLocationRequest> createTimeSlotValidator,
+        IValidator<UpdateTimeSlotLocationRequest> updateTimeSlotValidator)
+    {
+        _mapper = mapper;
+        _unitOfWork = unitOfWork;
+        _logger = logger;
+        _httpContextAccessor = httpContextAccessor;
+        _createTimeSlotValidator = createTimeSlotValidator;
+        _updateTimeSlotValidator = updateTimeSlotValidator;
+    }
+
+    public async Task<BaseResponse<List<TimeSlotLocationResponse>>> CreateBatchAsync(
+        List<CreateTimeSlotLocationRequest> requests)
+    {
+        try
+        {
+            var userId = GetCurrentUserId();
+
+            if (!await ValidateCustomerRole(userId))
+            {
+                _logger.LogError("Người dùng {UserId} không phải là khách hàng", userId);
+                return BaseResponse<List<TimeSlotLocationResponse>>.ErrorResult(
+                    "Truy cập bị từ chối. Bạn không phải là khách hàng");
+            }
+
+            if (requests == null)
+                throw new ArgumentNullException(nameof(requests));
+
+            foreach (var request in requests)
+            {
+                var validationResult = await _createTimeSlotValidator.ValidateAsync(request);
+                if (!validationResult.IsValid)
+                {
+                    var errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+                    _logger.LogWarning("Dữ liệu không hợp lệ: {Errors}", errors);
+                    return BaseResponse<List<TimeSlotLocationResponse>>.ErrorResult(errors);
+                }
+            }
+
+            var organization = await GetUserOrganization(userId);
+            if (organization == null)
+            {
+                _logger.LogError("Người dùng {UserId} không thuộc tổ chức nào", userId);
+                return BaseResponse<List<TimeSlotLocationResponse>>.ErrorResult(
+                    "Người dùng không thuộc tổ chức nào");
+            }
+
+            var locationIds = requests.Select(r => r.LocationID).Distinct().ToList();
+            var locations = await ValidateLocations(locationIds, organization.Id);
+            if (!locations.IsValid)
+            {
+                return BaseResponse<List<TimeSlotLocationResponse>>.ErrorResult(locations.ErrorMessage);
+            }
+
+            foreach (var request in requests)
+            {
+                var validation = await ValidateExistingTimeSlot(request.LocationID, request.DayOfWeek);
+                if (!validation.IsValid)
+                {
+                    _logger.LogError(
+                        "Lỗi tạo TimeSlot - Trùng lịch làm việc cho LocationId: {LocationId}, DayOfWeek: {DayOfWeek}",
+                        request.LocationID,
+                        request.DayOfWeek);
+
+                    return BaseResponse<List<TimeSlotLocationResponse>>.ErrorResult(validation.ErrorMessage);
+                }
+            }
+
+            var timeSlots = _mapper.Map<List<TimeSlot>>(requests);
+            foreach (var timeSlot in timeSlots)
+            {
+                timeSlot.Id = Guid.NewGuid();
+                timeSlot.Code = GenerateCode(typeof(TimeSlot).Name.ToUpper());
+                timeSlot.CreatedBy = "CUSTOMER";
+                timeSlot.CreatedDate = GetLocalTime();
+            }
+
+            await _unitOfWork.GetRepositoryByEntity<TimeSlot>().AddRangeAsync(timeSlots);
+            var result = await _unitOfWork.SaveChangesAsync();
+
+            if (!result)
+            {
+                _logger.LogError("Lỗi khi lưu khung giờ làm việc cho tổ chức {OrganizationId}", organization.Id);
+                return BaseResponse<List<TimeSlotLocationResponse>>.ErrorResult(
+                    "Lỗi khi lưu khung giờ làm việc");
+            }
+
+            var responses = _mapper.Map<List<TimeSlotLocationResponse>>(timeSlots);
+            return BaseResponse<List<TimeSlotLocationResponse>>.SuccessResult(null, "TimeSlot tạo mới thành công");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi tạo khung giờ làm việc");
+            return BaseResponse<List<TimeSlotLocationResponse>>.ErrorResult(
+                "Đã xảy ra lỗi khi tạo khung giờ làm việc");
+        }
+    }
+
+    public async Task<BaseResponse<TimeSlotLocationResponse>> UpdateAsync(
+        Guid id,
+        UpdateTimeSlotLocationRequest request)
+    {
+        try
+        {
+            var userId = GetCurrentUserId();
+
+            if (!await ValidateCustomerRole(userId))
+            {
+                _logger.LogError("Người dùng {UserId} không phải là khách hàng", userId);
+                return BaseResponse<TimeSlotLocationResponse>.ErrorResult(
+                    "Truy cập bị từ chối. Bạn không phải là khách hàng");
+            }
+
+            ValidationResult updateTimeSlotLocationRequestValidationResult =
+                await _updateTimeSlotValidator.ValidateAsync(request);
+            if (!updateTimeSlotLocationRequestValidationResult.IsValid)
+            {
+                string errors = string.Join(", ",
+                    updateTimeSlotLocationRequestValidationResult.Errors
+                        .Select(temp => temp.ErrorMessage));
+                throw new ArgumentException(errors);
+            }
+
+            var organization = await GetUserOrganization(userId);
+            if (organization == null)
+            {
+                _logger.LogError("Người dùng {UserId} không thuộc tổ chức nào", userId);
+                return BaseResponse<TimeSlotLocationResponse>.ErrorResult(
+                    "Người dùng không thuộc tổ chức nào");
+            }
+
+            var locations = await ValidateLocations(new List<Guid> { request.LocationID }, organization.Id);
+            if (!locations.IsValid)
+            {
+                return BaseResponse<TimeSlotLocationResponse>.ErrorResult(locations.ErrorMessage);
+            }
+
+            var validation = await ValidateExistingTimeSlot(request.LocationID, request.DayOfWeek, id);
+            if (!validation.IsValid)
+            {
+                _logger.LogError(
+                    "Lỗi cập nhật TimeSlot {TimeSlotId} - Trùng lịch làm việc cho LocationId: {LocationID}, DayOfWeek: {DayOfWeek}",
+                    id,
+                    request.LocationID,
+                    request.DayOfWeek);
+
+                return BaseResponse<TimeSlotLocationResponse>.ErrorResult(validation.ErrorMessage);
+            }
+
+            var existingTimeSlot = await _unitOfWork.GetRepositoryByEntity<TimeSlot>().GetQueryable()
+                .Include(t => t.Location)
+                .ThenInclude(l => l.Company)
+                .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
+
+            if (existingTimeSlot == null)
+            {
+                _logger.LogError("Không tìm thấy khung giờ với ID {TimeSlotId}", id);
+                return BaseResponse<TimeSlotLocationResponse>.ErrorResult(
+                    "Không tìm thấy khung giờ cần cập nhật");
+            }
+
+            if (existingTimeSlot.Location.Company.OrganizationID != organization.Id)
+            {
+                _logger.LogError("Người dùng {UserId} không có quyền cập nhật khung giờ {TimeSlotId}", userId, id);
+                return BaseResponse<TimeSlotLocationResponse>.ErrorResult(
+                    "Bạn không có quyền cập nhật khung giờ này");
+            }
+
+            // Update TimeSlot
+            existingTimeSlot.LocationID = request.LocationID;
+            existingTimeSlot.DayOfWeek = request.DayOfWeek;
+            existingTimeSlot.StartTime = request.StartTime;
+            existingTimeSlot.EndTime = request.EndTime;
+            existingTimeSlot.LastUpdatedBy = "CUSTOMER";
+            existingTimeSlot.LastUpdatedDate = GetLocalTime();
+
+            await _unitOfWork.GetRepositoryByEntity<TimeSlot>().UpdateAsync(existingTimeSlot);
+            var result = await _unitOfWork.SaveChangesAsync();
+
+            if (!result)
+            {
+                _logger.LogError("Lỗi khi cập nhật khung giờ {TimeSlotId}", id);
+                return BaseResponse<TimeSlotLocationResponse>.ErrorResult(
+                    "Lỗi khi cập nhật khung giờ làm việc");
+            }
+
+            var response = _mapper.Map<TimeSlotLocationResponse>(existingTimeSlot);
+            return BaseResponse<TimeSlotLocationResponse>.SuccessResult(null, "TimeSlot cập nhật thành công");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi cập nhật khung giờ {TimeSlotId}", id);
+            return BaseResponse<TimeSlotLocationResponse>.ErrorResult(
+                "Đã xảy ra lỗi khi cập nhật khung giờ làm việc");
+        }
+    }
+
+    #region Helper Method
+
+    private async Task<(bool IsValid, string ErrorMessage)> ValidateExistingTimeSlot(
+        Guid locationId,
+        DayOfWeek dayOfWeek,
+        Guid? timeSlotId = null)
+    {
+        var query = _unitOfWork.GetRepositoryByEntity<TimeSlot>()
+            .GetQueryable()
+            .Where(ts => ts.LocationID == locationId &&
+                         ts.DayOfWeek == dayOfWeek &&
+                         !ts.IsDeleted);
+
+        // Nếu là update, loại trừ timeSlot hiện tại
+        if (timeSlotId.HasValue)
+        {
+            query = query.Where(ts => ts.Id != timeSlotId.Value);
+        }
+
+        var existingTimeSlot = await query
+            .Include(ts => ts.Location)
+            .FirstOrDefaultAsync();
+
+        if (existingTimeSlot != null)
+        {
+            var error =
+                $"Địa điểm {existingTimeSlot.Location.Address} đã có lịch làm việc vào {existingTimeSlot.DayOfWeek} "
+                + $"từ {existingTimeSlot.StartTime:hh\\:mm} đến {existingTimeSlot.EndTime:hh\\:mm}";
+
+            _logger.LogWarning(
+                "Phát hiện lịch trùng - LocationId: {LocationId}, DayOfWeek: {DayOfWeek}, " +
+                "ExistingTimeSlot: Id={TimeSlotId}, StartTime={StartTime}, EndTime={EndTime}",
+                locationId,
+                dayOfWeek,
+                existingTimeSlot.Id,
+                existingTimeSlot.StartTime,
+                existingTimeSlot.EndTime);
+
+            return (false, error);
+        }
+
+        return (true, null);
+    }
+
+    private async Task<(bool IsValid, string ErrorMessage)> ValidateLocations(List<Guid> locationIds,
+        Guid organizationId)
+    {
+        var locations = await _unitOfWork.GetRepositoryByEntity<Location>().GetQueryable()
+            .Include(l => l.Company)
+            .ThenInclude(c => c.Organization)
+            .Where(l => locationIds.Contains(l.Id) && !l.IsDeleted)
+            .ToListAsync();
+
+        if (locations.Count != locationIds.Count)
+        {
+            _logger.LogError("Một hoặc nhiều địa điểm không tồn tại cho tổ chức {OrganizationId}", organizationId);
+            return (false, "Một hoặc nhiều địa điểm không tồn tại");
+        }
+
+        var invalidLocations = locations.Where(l => l.Company.OrganizationID != organizationId).ToList();
+        if (invalidLocations.Any())
+        {
+            _logger.LogError(
+                "Người dùng đang cố tạo khung giờ cho địa điểm không thuộc tổ chức của họ. Địa điểm: {LocationIds}",
+                string.Join(", ", invalidLocations.Select(l => l.Id)));
+            return (false, "Truy cập bị từ chối. Một hoặc nhiều địa điểm không thuộc tổ chức của bạn");
+        }
+
+        return (true, null);
+    }
+
+    private async Task<bool> ValidateCustomerRole(Guid userId)
+    {
+        var userRole = _httpContextAccessor.HttpContext?.User.Claims
+            .FirstOrDefault(c => c.Type == "r")?.Value;
+
+        return userRole == "CUSTOMER";
+    }
+
+    private async Task<Organization> GetUserOrganization(Guid userId)
+    {
+        return await _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable()
+            .FirstOrDefaultAsync(o => o.UserID == userId && !o.IsDeleted);
+    }
+
+    private Guid GetCurrentUserId()
+    {
+        var uidClaim = _httpContextAccessor.HttpContext?.User.Claims
+            .FirstOrDefault(c => c.Type == "uid");
+
+        if (uidClaim == null || !Guid.TryParse(uidClaim.Value, out var userId))
+        {
+            throw new UnauthorizedAccessException("User not authenticated");
+        }
+
+        return userId;
+    }
+
+    private string GenerateCode(string prefix, int length = 6)
+    {
+        try
+        {
+            // Get current date components
+            var now = DateTime.Now;
+            var year = now.Year.ToString().Substring(2); // Get last 2 digits of year
+            var month = now.Month.ToString().PadLeft(2, '0');
+            var day = now.Day.ToString().PadLeft(2, '0');
+
+            // Get current count of entities for today
+            var today = now.Date;
+            var tomorrow = today.AddDays(1);
+            var currentCount = _unitOfWork.GetRepositoryByEntity<TimeSlot>()
+                .GetQueryable()
+                .Count(e => e.CreatedDate >= today && e.CreatedDate < tomorrow);
+
+            // Generate sequence number
+            var sequence = (currentCount + 1).ToString().PadLeft(length, '0');
+
+            // Format: PREFIX-YYMMDD-SEQUENCE
+            return $"{prefix}-{year}{month}{day}-{sequence}";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error generating code for {EntityType}", typeof(TimeSlot).Name);
+            return null;
+        }
+    }
+
+    private DateTime GetLocalTime()
+    {
+        return DateTime.Now;
+    }
+
+    #endregion
+}

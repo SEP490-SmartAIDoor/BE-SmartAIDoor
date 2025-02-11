@@ -211,7 +211,7 @@ public class EmployeeScheduleService :
             .FirstOrDefaultAsync(o => o.UserID == userId && !o.IsDeleted);
     }
 
-    private void UpdateTimeSlots(EmployeeSchedule schedule, List<TimeSlotRequest> timeSlots)
+    private void UpdateTimeSlots(EmployeeSchedule schedule, List<CreateTimeSlotLocationRequest> timeSlots)
     {
         foreach (var timeSlot in timeSlots)
         {

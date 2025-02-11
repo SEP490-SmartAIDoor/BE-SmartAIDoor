@@ -12,7 +12,7 @@ public record EmployeeScheduleResponse(
     DateTime Timestamp,
     double WorkingHours,
     ScheduleType ScheduleType,
-    List<TimeSlotForEmployeeResponse> TimeSlots
+    List<TimeSlotLocationResponse> TimeSlots
 )
 {
     public EmployeeScheduleResponse() : this(default, default, default, default,

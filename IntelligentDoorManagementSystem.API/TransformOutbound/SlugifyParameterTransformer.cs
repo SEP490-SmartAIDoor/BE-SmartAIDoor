@@ -5,7 +5,9 @@ public class SlugifyParameterTransformer : IOutboundParameterTransformer
     private readonly HashSet<string> _excludedControllers = new()
     {
         "auth",
-        "data"
+        "data",
+        "model",
+        "predict"
     };
 
     public string TransformOutbound(object value)

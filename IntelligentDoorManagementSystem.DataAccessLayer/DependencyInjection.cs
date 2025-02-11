@@ -1,5 +1,18 @@
-﻿using Microsoft.Extensions.Configuration;
+using DataAccessLayer.Repositories;
+using DataAccessLayer.Repositories.CompanyRepo;
+using DataAccessLayer.Repositories.CompanyTypeRepo;
+using DataAccessLayer.Repositories.LocationRepo;
+using DataAccessLayer.Repositories.OrderRepo;
+using DataAccessLayer.Repositories.OrganizationRepo;
+using DataAccessLayer.Repositories.PaymentRepo;
+using DataAccessLayer.Repositories.SubscriptionRepo;
+using DataAccessLayer.Repositories.TransactionRepo;
+using DataAccessLayer.RepositoryContracts;
+using DataAccessLayer.RepositoryContracts.Interfaces;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Repositories;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
@@ -11,8 +24,24 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // TO DO: Add Data Access Layer services into IoC container
+        // AddScoped
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IRoleRepository, RoleRepository>();
+        services.AddScoped<IUserRoleRepository, UserRoleRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+        services.AddScoped<ICompanyTypeRepository, CompanyTypeRepository>();
+        services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+        services.AddScoped<IPaymentRepository, PaymentRepository>();
+        services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<ITransactionRepository, TransactionRepository>();
+        services.AddScoped<ICompanyRepository, CompanyRepository>();
+        services.AddScoped<ILocationRepository, LocationRepository>();
+        services.AddScoped<IDeviceRepository, DeviceRepository>();
+        services.AddScoped<IGateRepository, GateRepository>();
+        services.AddScoped<IRoomRepository, RoomRepository>();
+        services.AddScoped<IGateAssignmentRepository, GateAssignmentRepository>();
         return services;
     }
 }

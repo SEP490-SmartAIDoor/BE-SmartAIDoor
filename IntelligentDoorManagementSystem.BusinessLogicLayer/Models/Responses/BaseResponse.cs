@@ -17,7 +17,7 @@ public class BaseResponse<T>
         {
             Success = true,
             Data = data,
-            Message = message
+            Message = message,
         };
     }
 
@@ -27,7 +27,7 @@ public class BaseResponse<T>
         {
             Success = false,
             Message = message,
-            Errors = errors ?? new List<string>()
+            Errors = errors ?? new List<string>(),
         };
     }
 }
@@ -39,11 +39,13 @@ public class BaseListResponse<T> : BaseResponse<List<T>>
     public int CurrentPage { get; set; }
     public int TotalPages { get; set; }
 
-    public static BaseListResponse<T> SuccessResult(List<T> data, 
+    public static BaseListResponse<T> SuccessResult(
+        List<T> data,
         int totalCount = 0,
-        int pageSize = 0, 
+        int pageSize = 0,
         int currentPage = 0,
-        string message = "")
+        string message = ""
+    )
     {
         return new BaseListResponse<T>
         {
@@ -53,7 +55,7 @@ public class BaseListResponse<T> : BaseResponse<List<T>>
             TotalCount = totalCount,
             PageSize = pageSize,
             CurrentPage = currentPage,
-            TotalPages = pageSize > 0 ? (int)Math.Ceiling(totalCount / (double)pageSize) : 0
+            TotalPages = pageSize > 0 ? (int)Math.Ceiling(totalCount / (double)pageSize) : 0,
         };
     }
 
@@ -63,7 +65,7 @@ public class BaseListResponse<T> : BaseResponse<List<T>>
         {
             Success = false,
             Message = message,
-            Errors = errors ?? new List<string>()
+            Errors = errors ?? new List<string>(),
         };
     }
 }

@@ -6,17 +6,18 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerBase
+public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
     where TEntity : BaseEntity
-    where TRequest : class
     where TResponse : class
+    where T : class
 {
-    protected readonly IBaseService<TEntity, TRequest, TResponse> _service;
-    protected readonly ILogger<BaseController<TEntity, TRequest, TResponse>> _logger;
+    protected readonly IBaseService<TEntity, TResponse, T> _service;
+    protected readonly ILogger<BaseController<TEntity, TResponse, T>> _logger;
 
     protected BaseController(
-        IBaseService<TEntity, TRequest, TResponse> service,
-        ILogger<BaseController<TEntity, TRequest, TResponse>> logger)
+        IBaseService<TEntity, TResponse, T> service,
+        ILogger<BaseController<TEntity, TResponse, T>> logger
+    )
     {
         _service = service;
         _logger = logger;
@@ -26,7 +27,8 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
 
     [HttpGet]
     public virtual async Task<ActionResult<BaseResponse<List<TResponse>>>> GetAll(
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -39,7 +41,10 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in GetAll for {EntityType}", typeof(TEntity).Name);
-            return StatusCode(500, BaseResponse<List<TResponse>>.ErrorResult("Internal server error"));
+            return StatusCode(
+                500,
+                BaseResponse<List<TResponse>>.ErrorResult("Internal server error")
+            );
         }
     }
 
@@ -56,7 +61,12 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in GetById for {EntityType} with ID {Id}", typeof(TEntity).Name, id);
+            _logger.LogError(
+                ex,
+                "Error in GetById for {EntityType} with ID {Id}",
+                typeof(TEntity).Name,
+                id
+            );
             return StatusCode(500, BaseResponse<TResponse>.ErrorResult("Internal server error"));
         }
     }
@@ -67,15 +77,18 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
         [FromQuery] int pageSize = 10,
         [FromQuery] string searchTerm = "",
         [FromQuery] string orderBy = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
             var response = await _service.GetPagedListAsync(
                 pageIndex: pageIndex,
                 pageSize: pageSize,
+                searchTerm: searchTerm,
                 orderBy: orderBy,
-                cancellationToken: cancellationToken);
+                cancellationToken: cancellationToken
+            );
 
             if (!response.Success)
                 return BadRequest(response);
@@ -85,7 +98,10 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in GetPaged for {EntityType}", typeof(TEntity).Name);
-            return StatusCode(500, BaseListResponse<TResponse>.ErrorResult("Internal server error"));
+            return StatusCode(
+                500,
+                BaseListResponse<TResponse>.ErrorResult("Internal server error")
+            );
         }
     }
 
@@ -94,26 +110,27 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
     #region POST Methods
 
     [HttpPost]
-    public virtual async Task<ActionResult<BaseResponse<TResponse>>> Create([FromBody] TRequest request)
+    public virtual async Task<ActionResult<BaseResponse<TResponse>>> Create([FromBody] T entity)
     {
         try
         {
             if (!ModelState.IsValid)
             {
-                return BadRequest(BaseResponse<TResponse>.ErrorResult(
-                    "Invalid request",
-                    ModelState.Values
-                        .SelectMany(v => v.Errors)
-                        .Select(e => e.ErrorMessage)
-                        .ToList()
-                ));
+                return BadRequest(
+                    BaseResponse<TResponse>.ErrorResult(
+                        "Invalid request",
+                        ModelState
+                            .Values.SelectMany(v => v.Errors)
+                            .Select(e => e.ErrorMessage)
+                            .ToList()
+                    )
+                );
             }
-
-            var response = await _service.CreateAsync(request);
+            var response = await _service.CreateAsync(entity);
             if (!response.Success)
                 return BadRequest(response);
 
-            return CreatedAtAction(nameof(GetById), new { id = response.Data.GetType().GetProperty("Id").GetValue(response.Data, null) }, response);
+            return CreatedAtAction(nameof(GetById), response);
         }
         catch (Exception ex)
         {
@@ -123,22 +140,26 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
     }
 
     [HttpPost("bulk")]
-    public virtual async Task<ActionResult<BaseResponse<List<TResponse>>>> CreateRange([FromBody] List<TRequest> requests)
+    public virtual async Task<ActionResult<BaseResponse<List<TResponse>>>> CreateRange(
+        [FromBody] List<T> entities
+    )
     {
         try
         {
             if (!ModelState.IsValid)
             {
-                return BadRequest(BaseResponse<List<TResponse>>.ErrorResult(
-                    "Invalid request",
-                    ModelState.Values
-                        .SelectMany(v => v.Errors)
-                        .Select(e => e.ErrorMessage)
-                        .ToList()
-                ));
+                return BadRequest(
+                    BaseResponse<List<TResponse>>.ErrorResult(
+                        "Invalid request",
+                        ModelState
+                            .Values.SelectMany(v => v.Errors)
+                            .Select(e => e.ErrorMessage)
+                            .ToList()
+                    )
+                );
             }
 
-            var response = await _service.CreateRangeAsync(requests);
+            var response = await _service.CreateRangeAsync(entities);
             if (!response.Success)
                 return BadRequest(response);
 
@@ -147,7 +168,10 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in CreateRange for {EntityType}", typeof(TEntity).Name);
-            return StatusCode(500, BaseResponse<List<TResponse>>.ErrorResult("Internal server error"));
+            return StatusCode(
+                500,
+                BaseResponse<List<TResponse>>.ErrorResult("Internal server error")
+            );
         }
     }
 
@@ -156,22 +180,27 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
     #region PUT Methods
 
     [HttpPut("{id}")]
-    public virtual async Task<ActionResult<BaseResponse<TResponse>>> Update(Guid id, [FromBody] TRequest request)
+    public virtual async Task<ActionResult<BaseResponse<TResponse>>> Update(
+        Guid id,
+        [FromBody] T entity
+    )
     {
         try
         {
             if (!ModelState.IsValid)
             {
-                return BadRequest(BaseResponse<TResponse>.ErrorResult(
-                    "Invalid request",
-                    ModelState.Values
-                        .SelectMany(v => v.Errors)
-                        .Select(e => e.ErrorMessage)
-                        .ToList()
-                ));
+                return BadRequest(
+                    BaseResponse<TResponse>.ErrorResult(
+                        "Invalid request",
+                        ModelState
+                            .Values.SelectMany(v => v.Errors)
+                            .Select(e => e.ErrorMessage)
+                            .ToList()
+                    )
+                );
             }
 
-            var response = await _service.UpdateAsync(id, request);
+            var response = await _service.UpdateAsync(id, entity);
             if (!response.Success)
                 return NotFound(response);
 
@@ -179,7 +208,12 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in Update for {EntityType} with ID {Id}", typeof(TEntity).Name, id);
+            _logger.LogError(
+                ex,
+                "Error in Update for {EntityType} with ID {Id}",
+                typeof(TEntity).Name,
+                id
+            );
             return StatusCode(500, BaseResponse<TResponse>.ErrorResult("Internal server error"));
         }
     }
@@ -201,13 +235,20 @@ public abstract class BaseController<TEntity, TRequest, TResponse> : ControllerB
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in Delete for {EntityType} with ID {Id}", typeof(TEntity).Name, id);
+            _logger.LogError(
+                ex,
+                "Error in Delete for {EntityType} with ID {Id}",
+                typeof(TEntity).Name,
+                id
+            );
             return StatusCode(500, BaseResponse<bool>.ErrorResult("Internal server error"));
         }
     }
 
     [HttpDelete("bulk")]
-    public virtual async Task<ActionResult<BaseResponse<bool>>> DeleteRange([FromBody] List<Guid> ids)
+    public virtual async Task<ActionResult<BaseResponse<bool>>> DeleteRange(
+        [FromBody] List<Guid> ids
+    )
     {
         try
         {

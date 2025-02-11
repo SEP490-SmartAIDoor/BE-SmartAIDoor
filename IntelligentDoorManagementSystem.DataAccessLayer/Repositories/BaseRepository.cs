@@ -6,7 +6,8 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interf
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Repositories;
 
-public class BaseRepository<TEntity> : IBaseRepository<TEntity> where TEntity : BaseEntity
+public class BaseRepository<TEntity> : IBaseRepository<TEntity>
+    where TEntity : BaseEntity
 {
     private readonly DbContext _dbContext;
     protected readonly IMapper _mapper;
@@ -16,7 +17,8 @@ public class BaseRepository<TEntity> : IBaseRepository<TEntity> where TEntity : 
         _dbContext = dbContext;
     }
 
-    public BaseRepository(DbContext dbContext, IMapper mapper) : this(dbContext)
+    public BaseRepository(DbContext dbContext, IMapper mapper)
+        : this(dbContext)
     {
         _mapper = mapper;
     }
@@ -70,12 +72,14 @@ public class BaseRepository<TEntity> : IBaseRepository<TEntity> where TEntity : 
 
     public void AddRange(IEnumerable<TEntity> entities)
     {
-        if (entities.Any()) DbSet.AddRange(entities);
+        if (entities.Any())
+            DbSet.AddRange(entities);
     }
 
     public async Task AddRangeAsync(IEnumerable<TEntity> entities)
     {
-        if (entities.Any()) await DbSet.AddRangeAsync(entities);
+        if (entities.Any())
+            await DbSet.AddRangeAsync(entities);
     }
 
     #endregion
@@ -94,7 +98,8 @@ public class BaseRepository<TEntity> : IBaseRepository<TEntity> where TEntity : 
 
     public void UpdateRange(IEnumerable<TEntity> entities)
     {
-        if (entities.Any()) DbSet.UpdateRange(entities);
+        if (entities.Any())
+            DbSet.UpdateRange(entities);
     }
 
     #endregion
@@ -110,7 +115,8 @@ public class BaseRepository<TEntity> : IBaseRepository<TEntity> where TEntity : 
     public async Task<bool> DeleteAsync(Guid id)
     {
         var entity = await GetById(id);
-        if (entity == null) return false;
+        if (entity == null)
+            return false;
         entity.IsDeleted = true;
         DbSet.Update(entity);
         var result = await _dbContext.SaveChangesAsync();
@@ -164,7 +170,8 @@ public class BaseRepository<TEntity> : IBaseRepository<TEntity> where TEntity : 
     public IQueryable<TEntity> GetQueryable(Expression<Func<TEntity, bool>> predicate)
     {
         var queryable = GetQueryable<TEntity>();
-        if (predicate != null) queryable = queryable.Where(predicate);
+        if (predicate != null)
+            queryable = queryable.Where(predicate);
         return queryable;
     }
 
@@ -178,7 +185,8 @@ public class BaseRepository<TEntity> : IBaseRepository<TEntity> where TEntity : 
         return result;
     }
 
-    protected DbSet<T> GetDbSet<T>() where T : BaseEntity
+    protected DbSet<T> GetDbSet<T>()
+        where T : BaseEntity
     {
         var dbSet = _dbContext.Set<T>();
         return dbSet;

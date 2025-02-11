@@ -15,7 +15,7 @@ public class ApplicationDbContext : DbContext
     {
         _connectionString = configuration.GetConnectionString("local");
     }
-    
+
     public async Task<int> AsynSaveChangesAsync(CancellationToken cancellationToken)
     {
         return await base.SaveChangesAsync();
@@ -50,6 +50,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<Location> Locations { get; set; }
     public DbSet<MaintenanceGate> MaintenanceGates { get; set; }
     public DbSet<Order> Orders { get; set; }
+    public DbSet<Payment> Payments { get; set; }
+    public DbSet<Transaction> Transactions { get; set; }
     public DbSet<Organization> Organizations { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<Role> Roles { get; set; }
@@ -58,6 +60,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<SupportTicket> SupportTickets { get; set; }
     public DbSet<TimeSlot> TimeSlots { get; set; }
     public DbSet<UserRole> UserRoles { get; set; }
+    public DbSet<DeviceAssigment> DeviceAssigments { get; set; }
+    public DbSet<GateAssignment> GateAssignments { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -85,19 +89,27 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<EmployeePosition>());
         modelBuilder.Entity<EmployeeSchedule>().Property(es => es.ScheduleType)
             .HasConversion(new EnumToStringConverter<ScheduleType>());
-        modelBuilder.Entity<Gate>().Property(g => g.Direction)
+        modelBuilder.Entity<GateAssignment>().Property(g => g.AssignedGateDirection)
             .HasConversion(new EnumToStringConverter<GateDirection>());
-        modelBuilder.Entity<Gate>().Property(g => g.Status).HasConversion(new EnumToStringConverter<GateStatus>());
-        modelBuilder.Entity<Gate>().Property(g => g.PermissionLevel)
+        modelBuilder.Entity<Gate>().Property(g => g.Status)
+            .HasConversion(new EnumToStringConverter<GateStatus>());
+        modelBuilder.Entity<GateAssignment>().Property(g => g.AssignedPermissionLevel)
             .HasConversion(new EnumToStringConverter<PermissionLevel>());
         modelBuilder.Entity<MaintenanceGate>().Property(mg => mg.Status)
             .HasConversion(new EnumToStringConverter<MaintenanceStatus>());
-        modelBuilder.Entity<Order>().Property(o => o.OrderType).HasConversion(new EnumToStringConverter<OrderType>());
+
+//         modelBuilder
+//             .Entity<Order>()
+//             .Property(o => o.OrderType)
+//             .HasConversion(new EnumToStringConverter<OrderType>());
+        modelBuilder.Entity<Order>().Property(o => o.OrderType)
+            .HasConversion(new EnumToStringConverter<OrderType>());
         modelBuilder.Entity<Order>().Property(o => o.OrderStatus)
             .HasConversion(new EnumToStringConverter<OrderStatus>());
         modelBuilder.Entity<Organization>().Property(o => o.Status)
             .HasConversion(new EnumToStringConverter<OrganizationStatus>());
-        modelBuilder.Entity<Room>().Property(r => r.RoomType).HasConversion(new EnumToStringConverter<RoomType>());
+        modelBuilder.Entity<Room>().Property(r => r.RoomType)
+            .HasConversion(new EnumToStringConverter<RoomType>());
         modelBuilder.Entity<Subscription>().Property(s => s.SubscriptionType)
             .HasConversion(new EnumToStringConverter<SubscriptionType>());
         modelBuilder.Entity<Subscription>().Property(s => s.PackageType)
@@ -106,6 +118,17 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<TicketType>());
         modelBuilder.Entity<CompanyType>().Property(ct => ct.TypeName)
             .HasConversion(new EnumToStringConverter<TypeName>());
+        modelBuilder
+            .Entity<Payment>()
+            .Property(p => p.Status)
+            .HasConversion(new EnumToStringConverter<PaymentStatus>());
+
+        modelBuilder
+            .Entity<Transaction>()
+            .Property(t => t.Status)
+            .HasConversion(new EnumToStringConverter<PaymentTransactionStatus>());
+        modelBuilder.Entity<Device>().Property(dv => dv.Status)
+            .HasConversion(new EnumToStringConverter<DeviceStatus>());
     }
 
     private void ConfigureRelationships(ModelBuilder modelBuilder)
@@ -129,7 +152,7 @@ public class ApplicationDbContext : DbContext
             .HasOne(c => c.CompanyType)
             .WithMany(ct => ct.Companies)
             .HasForeignKey(c => c.CompanyTypeID);
-        
+
         modelBuilder.Entity<Location>()
             .HasOne(l => l.Company)
             .WithOne(c => c.Location)
@@ -140,15 +163,25 @@ public class ApplicationDbContext : DbContext
             .WithMany(l => l.Rooms)
             .HasForeignKey(r => r.LocationID);
 
-        modelBuilder.Entity<Gate>()
-            .HasOne(g => g.Room)
-            .WithMany(r => r.Gates)
-            .HasForeignKey(g => g.RoomID);
+        modelBuilder.Entity<DeviceAssigment>()
+            .HasOne(da => da.Device)
+            .WithMany(d => d.DeviceAssigments)
+            .HasForeignKey(da => da.DeviceID);
 
-        modelBuilder.Entity<Device>()
-            .HasOne(d => d.Gate)
-            .WithMany(g => g.Devices)
-            .HasForeignKey(d => d.GateID);
+        modelBuilder.Entity<DeviceAssigment>()
+            .HasOne(da => da.Gate)
+            .WithMany(g => g.DeviceAssigments)
+            .HasForeignKey(da => da.GateID);
+
+        modelBuilder.Entity<GateAssignment>()
+            .HasOne(ga => ga.Gate)
+            .WithMany(g => g.GateAssignments)
+            .HasForeignKey(da => da.GateID);
+
+        modelBuilder.Entity<GateAssignment>()
+            .HasOne(ga => ga.Room)
+            .WithMany(g => g.GateAssignments)
+            .HasForeignKey(da => da.RoomID);
 
         modelBuilder.Entity<MaintenanceGate>()
             .HasOne(mg => mg.Gate)
@@ -204,6 +237,25 @@ public class ApplicationDbContext : DbContext
             .HasOne(o => o.ApplicationUser)
             .WithMany(u => u.Orders)
             .HasForeignKey(o => o.UserID);
+        
+        modelBuilder
+            .Entity<Order>()
+            .HasOne(o => o.Company)
+            .WithMany(c => c.Orders)
+            .HasForeignKey(o => o.CompanyId);
+        
+        modelBuilder.Entity<OrderSubscription>()
+            .HasKey(os => new { os.OrderId, os.SubscriptionId });
+
+        modelBuilder.Entity<OrderSubscription>()
+            .HasOne(os => os.Order)
+            .WithMany(o => o.OrderSubscriptions)
+            .HasForeignKey(os => os.OrderId);
+
+        modelBuilder.Entity<OrderSubscription>()
+            .HasOne(os => os.Subscription)
+            .WithMany(s => s.OrderSubscriptions)
+            .HasForeignKey(os => os.SubscriptionId);
 
         modelBuilder.Entity<Invoice>()
             .HasOne(i => i.Order)
@@ -215,7 +267,14 @@ public class ApplicationDbContext : DbContext
             .WithMany(ct => ct.Subscriptions)
             .HasForeignKey(s => s.CompanyTypeID);
 
-        modelBuilder.Entity<SupportTicket>()
+        modelBuilder.Entity<Subscription>()
+            .HasOne(s => s.ParentSubscription)
+            .WithMany(s => s.ChildSubscriptions)
+            .HasForeignKey(s => s.ParentSubscriptionId)
+            .OnDelete(DeleteBehavior.Restrict);
+        
+        modelBuilder
+            .Entity<SupportTicket>()
             .HasOne(st => st.Gate)
             .WithMany(g => g.SupportTickets)
             .HasForeignKey(st => st.GateID);
@@ -224,5 +283,36 @@ public class ApplicationDbContext : DbContext
             .HasOne(st => st.ApplicationUser)
             .WithMany(u => u.SupportTickets)
             .HasForeignKey(st => st.UserID);
+
+        modelBuilder
+            .Entity<Payment>()
+            .HasOne(p => p.ApplicationUser)
+            .WithMany()
+            .HasForeignKey(p => p.UserId);
+
+        modelBuilder
+            .Entity<Payment>()
+            .HasOne(p => p.Order)
+            .WithOne(o => o.Payment)
+            .HasForeignKey<Payment>(p => p.OrderId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder
+            .Entity<Transaction>()
+            .HasOne(t => t.ApplicationUser)
+            .WithMany()
+            .HasForeignKey(t => t.UserID);
+
+        modelBuilder
+            .Entity<Transaction>()
+            .HasOne(t => t.Payment)
+            .WithMany()
+            .HasForeignKey(t => t.PaymentId);
+
+        modelBuilder
+            .Entity<Transaction>()
+            .HasOne(t => t.Order)
+            .WithMany()
+            .HasForeignKey(t => t.OrderId);
     }
 }

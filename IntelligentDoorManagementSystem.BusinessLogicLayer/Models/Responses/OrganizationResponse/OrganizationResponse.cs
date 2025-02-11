@@ -1,3 +1,4 @@
+using BusinessLogicLayer.Models.Responses.CompanyResponse;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.OrganizationResponse;
@@ -15,4 +16,8 @@ public class OrganizationResponse
     public string TaxCode { get; set; }
     public DateTime CreatedDate { get; set; }
     public string CreatedBy { get; set; }
+    public bool IsDeleted { get; set; }
+    public DateTime LastUpdatedDate { get; set; }
+    public string LastUpdatedBy { get; set; }
+    public ICollection<CompanyResponse> Companies { get; set; }
 }

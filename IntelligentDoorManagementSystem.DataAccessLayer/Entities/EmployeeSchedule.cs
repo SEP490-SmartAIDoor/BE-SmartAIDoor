@@ -8,7 +8,7 @@ public class EmployeeSchedule : BaseEntity
     public DateTime Timestamp { get; set; }
     public double WorkingHours { get; set; }
     public ScheduleType ScheduleType { get; set; }
-    
+
     public virtual Employee Employee { get; set; }
     public virtual ICollection<TimeSlot> TimeSlots { get; set; }
 }

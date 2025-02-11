@@ -10,7 +10,7 @@ public class Employee : BaseEntity
     public string PhoneNumber { get; set; }
     public EmployeeStatus Status { get; set; }
     public EmployeePosition Position { get; set; }
-    
+
     public virtual ICollection<EmployeeFace> EmployeeFaces { get; set; }
     public virtual Company Company { get; set; }
     public virtual ICollection<AccessLog> AccessLogs { get; set; }

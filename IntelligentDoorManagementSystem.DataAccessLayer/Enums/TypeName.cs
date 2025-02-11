@@ -2,8 +2,8 @@
 
 public enum TypeName
 {
-    SMALL,
-    MEDIUM,
-    LARGE,
-    ENTERPRISE
+    SMALL,//0-100
+    MEDIUM,//100-500
+    LARGE,//500-1000
+    ENTERPRISE,
 }

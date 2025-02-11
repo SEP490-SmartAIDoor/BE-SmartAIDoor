@@ -1,63 +1,395 @@
+﻿using System.Linq.Expressions;
+using System.Security.Claims;
 using AutoMapper;
+using BusinessLogicLayer.Helpers;
+using BusinessLogicLayer.ServiceContracts;
+using FluentValidation;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.OrganizationRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.OrganizationResponse;
-using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
-using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
-namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
-
-public class OrganizationService : BaseService<Organization, CreateOrganizationRequest, OrganizationResponse>,
-    IOrganizationService
+namespace BusinessLogicLayer.Services
 {
-    public OrganizationService(
-        IUnitOfWork unitOfWork,
-        IMapper mapper,
-        ILogger<OrganizationService> logger)
-        : base(unitOfWork, mapper, logger)
+    public class OrganizationService
+        : BaseService<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>,
+            IOrganizationService
     {
-    }
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly ILogger<BaseService<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>> _logger;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IValidator<CreateOrUpdateOrganizationRequest> _organizationValidator;
+        private readonly IBaseRepository<ApplicationUser> _userRepository;
 
-    public override async Task<BaseResponse<OrganizationResponse>> CreateAsync(CreateOrganizationRequest request)
-    {
-        try
+        public OrganizationService(
+            IUnitOfWork unitOfWork,
+            IMapper mapper,
+            ILogger<BaseService<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>> logger,
+            IHttpContextAccessor httpContextAccessor,
+            IValidator<CreateOrUpdateOrganizationRequest> organizationValidator,
+            IDistributedCache cache
+        ) : base(unitOfWork, mapper, logger, cache)
         {
-            // Validate request
-            if (string.IsNullOrEmpty(request.TaxCode))
-                return BaseResponse<OrganizationResponse>.ErrorResult("Tax code is required");
-
-            // Map request to entity
-            var entity = _mapper.Map<Organization>(request);
-
-            // Set default values
-            entity.Status = OrganizationStatus.ACTIVE;
-            entity.Code = GenerateOrgCode(); // Implement your code generation logic
-            entity.CreatedDate = DateTime.UtcNow;
-            entity.CreatedBy = request.UserID.ToString();
-
-            // Save to database
-            await _repository.AddAsync(entity);
-            var result = await _unitOfWork.SaveChangesAsync();
-
-            if (!result)
-                return BaseResponse<OrganizationResponse>.ErrorResult("Failed to create organization");
-
-            // Map to response
-            var response = _mapper.Map<OrganizationResponse>(entity);
-            return BaseResponse<OrganizationResponse>.SuccessResult(response, "Organization created successfully");
+            _unitOfWork = unitOfWork;
+            _logger = logger;
+            _httpContextAccessor = httpContextAccessor;
+            _organizationValidator = organizationValidator;
+            _userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
         }
-        catch (Exception ex)
+
+        public override async Task<BaseResponse<List<OrganizationResponse>>> GetAllAsync(
+            CancellationToken cancellationToken = default)
         {
-            _logger.LogError(ex, "Error creating organization");
-            return BaseResponse<OrganizationResponse>.ErrorResult("Error creating organization");
-        }
-    }
+            try
+            {
+                var cacheKey = GetAllItemsCacheKey();
+                var organizations = await GetFromCacheOrDatabase<List<OrganizationResponse>>(
+                    cacheKey,
+                    async () =>
+                    {
+                        var query = _repository.GetQueryable().Include(s => s.Companies)
+                            .Where(o => !o.IsDeleted);
 
-    private string GenerateOrgCode()
-    {
-        // Implement your organization code generation logic
-        return $"ORG_{DateTime.Now.ToString("yyyyMMddHHmmss")}";
+                        if (!IsUserAdmin())
+                        {
+                            var currentUserId = GetCurrentUserId();
+                            query = query.Where(o => o.UserID == currentUserId);
+                        }
+
+                        var organizationsFromDb = await query
+                            .OrderByDescending(o => o.CreatedDate)
+                            .Select(o => _mapper.Map<OrganizationResponse>(o))
+                            .ToListAsync(cancellationToken);
+
+                        return organizationsFromDb;
+                    });
+
+                return BaseResponse<List<OrganizationResponse>>.SuccessResult(organizations);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving organizations");
+                return BaseResponse<List<OrganizationResponse>>.ErrorResult("Error retrieving organizations");
+            }
+        }
+
+        public override async Task<BaseResponse<OrganizationResponse>> GetByIdAsync(Guid id)
+        {
+            try
+            {
+                var cacheKey = GetItemCacheKey(id);
+                var organization = await GetFromCacheOrDatabase<OrganizationResponse>(
+                    cacheKey,
+                    async () =>
+                    {
+                        var query = _repository.GetQueryable().Include(o => o.Companies)
+                            .Where(o => o.Id == id && !o.IsDeleted);
+
+                        if (!IsUserAdmin())
+                        {
+                            var currentUserId = GetCurrentUserId();
+                            query = query.Where(o => o.UserID == currentUserId);
+                        }
+
+                        var organizationFromDb = await query
+                            .Select(o => _mapper.Map<OrganizationResponse>(o))
+                            .SingleOrDefaultAsync();
+
+                        return organizationFromDb;
+                    });
+
+                if (organization == null)
+                    return BaseResponse<OrganizationResponse>.ErrorResult("Organization not found");
+
+                return BaseResponse<OrganizationResponse>.SuccessResult(organization);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in GetByIdAsync for Organization with ID {Id}", id);
+                return BaseResponse<OrganizationResponse>.ErrorResult("Error retrieving organization");
+            }
+        }
+
+        public override async Task<BaseListResponse<OrganizationResponse>> GetPagedListAsync(
+            Expression<Func<Organization, bool>> filter = null,
+            string searchTerm = null,
+            string orderBy = null,
+            string includeProperties = null,
+            int pageIndex = 1,
+            int pageSize = 10,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var cacheKey = GetPagedCacheKey(pageIndex, pageSize, filter?.ToString(), orderBy, searchTerm);
+
+                var pagedResult = await GetFromCacheOrDatabase<BaseListResponse<OrganizationResponse>>(
+                    cacheKey,
+                    async () =>
+                    {
+                        var query = _repository.GetQueryable().Include(o => o.Companies)
+                            .Where(o => !o.IsDeleted);
+
+                        if (!IsUserAdmin())
+                        {
+                            var currentUserId = GetCurrentUserId();
+                            query = query.Where(o => o.UserID == currentUserId);
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(searchTerm))
+                        {
+                            searchTerm = searchTerm.Trim().ToLower();
+                            var searchFilter = BuildSearchTermFilter(searchTerm);
+                            if (searchFilter != null)
+                            {
+                                query = query.Where(searchFilter);
+                            }
+                        }
+
+                        if (filter != null)
+                        {
+                            query = query.Where(filter);
+                        }
+
+                        var totalCount = await query.CountAsync(cancellationToken);
+
+                        var organizations = await query
+                            .OrderByDescending(o => o.CreatedDate)
+                            .Skip((pageIndex - 1) * pageSize)
+                            .Take(pageSize)
+                            .Select(o => _mapper.Map<OrganizationResponse>(o))
+                            .ToListAsync(cancellationToken);
+
+                        return BaseListResponse<OrganizationResponse>.SuccessResult(
+                            data: organizations,
+                            totalCount: totalCount,
+                            pageSize: pageSize,
+                            currentPage: pageIndex
+                        );
+                    });
+
+                return pagedResult;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in GetPagedListAsync for Organization");
+                return BaseListResponse<OrganizationResponse>.ErrorResult("Error retrieving paged organization list");
+            }
+        }
+
+        public override async Task<BaseResponse<OrganizationResponse>> CreateAsync(
+            CreateOrUpdateOrganizationRequest request)
+        {
+            try
+            {
+                if (request == null)
+                    throw new ArgumentNullException(nameof(request));
+
+                var validationResult = await _organizationValidator.ValidateAsync(request);
+                if (!validationResult.IsValid)
+                {
+                    string errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+                    return BaseResponse<OrganizationResponse>.ErrorResult(errors);
+                }
+
+                var currentUserId = GetCurrentUserId();
+                var userPersonName = await GetUserPersonName(currentUserId);
+
+                var organization = _mapper.Map<Organization>(request);
+                organization.Code = GenerateCode(typeof(Organization).Name.ToUpper());
+                organization.UserID = currentUserId;
+                organization.CreatedDate = GetLocalTime();
+                organization.CreatedBy = userPersonName;
+                organization.LastUpdatedDate = GetLocalTime();
+                organization.LastUpdatedBy = userPersonName;
+
+                await _repository.AddAsync(organization);
+                var result = await _unitOfWork.SaveChangesAsync();
+
+                if (!result)
+                    return BaseResponse<OrganizationResponse>.ErrorResult("Error saving organization");
+
+                await InvalidateAllOrganizationCache();
+
+                var response = _mapper.Map<OrganizationResponse>(organization);
+                return BaseResponse<OrganizationResponse>.SuccessResult(
+                    response,
+                    $"Organization {organization.OrganizationName} has been successfully created"
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error creating organization");
+                return BaseResponse<OrganizationResponse>.ErrorResult("Error creating organization");
+            }
+        }
+
+        public override async Task<BaseResponse<OrganizationResponse>> UpdateAsync(
+            Guid id,
+            CreateOrUpdateOrganizationRequest request)
+        {
+            try
+            {
+                if (request == null)
+                    throw new ArgumentNullException(nameof(request));
+
+                var validationResult = await _organizationValidator.ValidateAsync(request);
+                if (!validationResult.IsValid)
+                {
+                    string errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+                    return BaseResponse<OrganizationResponse>.ErrorResult(errors);
+                }
+
+                var organization = await _repository.GetQueryable()
+                    .FirstOrDefaultAsync(o => o.Id == id && !o.IsDeleted);
+
+                if (organization == null)
+                    return BaseResponse<OrganizationResponse>.ErrorResult("Organization not found");
+
+                if (!IsUserAdmin())
+                {
+                    var currentUserId = GetCurrentUserId();
+                    if (organization.UserID != currentUserId)
+                    {
+                        return BaseResponse<OrganizationResponse>.ErrorResult(
+                            "You don't have permission to update this organization"
+                        );
+                    }
+                }
+
+                var userPersonName = await GetUserPersonName(GetCurrentUserId());
+                _mapper.Map(request, organization);
+                organization.LastUpdatedDate = GetLocalTime();
+                organization.LastUpdatedBy = userPersonName;
+
+                await _repository.UpdateAsync(organization);
+                var result = await _unitOfWork.SaveChangesAsync();
+
+                if (!result)
+                    return BaseResponse<OrganizationResponse>.ErrorResult("Error updating organization");
+
+                await InvalidateAllOrganizationCache();
+
+                var response = _mapper.Map<OrganizationResponse>(organization);
+                return BaseResponse<OrganizationResponse>.SuccessResult(
+                    response,
+                    "Organization updated successfully"
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error updating organization with ID {Id}", id);
+                return BaseResponse<OrganizationResponse>.ErrorResult("Error updating organization");
+            }
+        }
+
+        public override async Task<BaseResponse<bool>> DeleteAsync(Guid id)
+        {
+            try
+            {
+                var organization = await _repository.GetQueryable()
+                    .FirstOrDefaultAsync(o => o.Id == id && !o.IsDeleted);
+
+                if (organization == null)
+                    return BaseResponse<bool>.ErrorResult("Organization not found");
+
+                if (!IsUserAdmin())
+                {
+                    var currentUserId = GetCurrentUserId();
+                    if (organization.UserID != currentUserId)
+                    {
+                        return BaseResponse<bool>.ErrorResult(
+                            "You don't have permission to delete this organization"
+                        );
+                    }
+                }
+
+                var userPersonName = await GetUserPersonName(GetCurrentUserId());
+                organization.IsDeleted = true;
+                organization.LastUpdatedDate = GetLocalTime();
+                organization.LastUpdatedBy = userPersonName;
+
+                await _repository.UpdateAsync(organization);
+                var result = await _unitOfWork.SaveChangesAsync();
+
+                if (!result)
+                    return BaseResponse<bool>.ErrorResult("Error deleting organization");
+
+                await InvalidateAllOrganizationCache();
+
+                return BaseResponse<bool>.SuccessResult(true, "Organization deleted successfully");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in DeleteAsync for Organization with ID {Id}", id);
+                return BaseResponse<bool>.ErrorResult("Error deleting organization");
+            }
+        }
+
+        #region Helper Methods
+
+        private ClaimsPrincipal GetAuthenticatedUser()
+        {
+            var user = _httpContextAccessor.HttpContext?.User;
+            if (user == null || !user.Identity.IsAuthenticated)
+            {
+                _logger.LogWarning("User is null or not authenticated");
+                throw new UnauthorizedAccessException("User not authenticated");
+            }
+            return user;
+        }
+
+        private bool IsUserAdmin()
+        {
+            try
+            {
+                var user = GetAuthenticatedUser();
+                return user.IsInRole("ADMIN");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        private Guid GetCurrentUserId()
+        {
+            return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
+        }
+
+        private async Task<string> GetUserPersonName(Guid userId)
+        {
+            var user = await _userRepository.GetQueryable()
+                .FirstOrDefaultAsync(u => u.Id == userId);
+
+            if (user == null)
+            {
+                throw new UnauthorizedAccessException("User not found");
+            }
+
+            return user.PersonName;
+        }
+
+        private async Task InvalidateAllOrganizationCache()
+        {
+            await InvalidateCache(GetAllItemsCacheKey());
+            await InvalidatePagedCache();
+        }
+
+        protected override Expression<Func<Organization, bool>> BuildSearchTermFilter(string searchTerm)
+        {
+            return o => EF.Functions.Like(o.OrganizationName ?? "", $"%{searchTerm}%") ||
+                       EF.Functions.Like(o.Address ?? "", $"%{searchTerm}%") ||
+                       EF.Functions.Like(o.Email ?? "", $"%{searchTerm}%") ||
+                       EF.Functions.Like(o.PhoneNumber ?? "", $"%{searchTerm}%");
+        }
+
+        #endregion
     }
 }

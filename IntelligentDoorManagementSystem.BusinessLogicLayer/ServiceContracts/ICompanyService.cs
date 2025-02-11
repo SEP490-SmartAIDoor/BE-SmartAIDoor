@@ -1,0 +1,15 @@
+﻿using BusinessLogicLayer.Models.Requests.CompanyRequest;
+using BusinessLogicLayer.Models.Responses.CompanyResponse;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+
+namespace BusinessLogicLayer.ServiceContracts
+{
+    public interface ICompanyService
+        : IBaseService<Company, CompanyResponse, CreateOrUpdateCompanyRequest>
+    {
+        Task<BaseResponse<List<CompanyResponse>>> GetCompaniesByOrganizationIdAsync(
+            Guid organizationId
+        );
+    }
+}

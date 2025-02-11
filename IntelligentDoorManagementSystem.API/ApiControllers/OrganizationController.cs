@@ -1,53 +1,216 @@
+﻿using BusinessLogicLayer.ServiceContracts;
+using BusinessLogicLayer.Validators.Organization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.OrganizationRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.OrganizationResponse;
-using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
-namespace IntelligentDoorManagementSystem.API.ApiControllers;
-
-// Controllers/OrganizationController.cs
-[ApiController]
-[Route("api/[controller]")]
-public class OrganizationController : BaseController<Organization, CreateOrganizationRequest, OrganizationResponse>
+namespace IntelligentDoorManagementSystem.API.ApiControllers
 {
-    private readonly IOrganizationService _organizationService;
-
-    public OrganizationController(
-        IOrganizationService organizationService,
-        ILogger<OrganizationController> logger)
-        : base(organizationService, logger)
+    [ApiController]
+    [Route("api/[controller]")]
+    [Authorize]
+    public class OrganizationController
+        : BaseController<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>
     {
-        _organizationService = organizationService;
-    }
+        private readonly IOrganizationService _service;
+        private readonly CreateOrUpdateOrganizationValidator _validator;
 
-    [HttpPost]
-    public override async Task<ActionResult<BaseResponse<OrganizationResponse>>> Create(
-        [FromBody] CreateOrganizationRequest request)
-    {
-        try
+        public OrganizationController(
+            IOrganizationService service,
+            ILogger<
+                BaseController<
+                    Organization,
+                    OrganizationResponse,
+                    CreateOrUpdateOrganizationRequest
+                >
+            > logger
+        )
+            : base(service, logger)
         {
-            if (!ModelState.IsValid)
-            {
-                return BadRequest(BaseResponse<OrganizationResponse>.ErrorResult(
-                    "Invalid request",
-                    ModelState.Values
-                        .SelectMany(v => v.Errors)
-                        .Select(e => e.ErrorMessage)
-                        .ToList()
-                ));
-            }
-
-            var response = await _organizationService.CreateAsync(request);
-            if (!response.Success)
-                return BadRequest(response);
-
-            return CreatedAtAction(nameof(GetById), new { id = response.Data.Id }, response);
+            _service = service;
+            _validator = new CreateOrUpdateOrganizationValidator();
         }
-        catch (Exception ex)
+
+        [HttpGet]
+        [Authorize]
+        public override async Task<ActionResult<BaseResponse<List<OrganizationResponse>>>> GetAll(
+            CancellationToken cancellationToken = default
+        )
         {
-            _logger.LogError(ex, "Error creating organization");
-            return StatusCode(500, BaseResponse<OrganizationResponse>.ErrorResult("Internal server error"));
+            try
+            {
+                var response = await _service.GetAllAsync(cancellationToken);
+                if (!response.Success)
+                    return BadRequest(response);
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving organizations");
+                return StatusCode(
+                    500,
+                    BaseResponse<List<OrganizationResponse>>.ErrorResult("Internal server error")
+                );
+            }
+        }
+
+        [HttpGet("paged")]
+        [Authorize]
+        public override async Task<ActionResult<BaseListResponse<OrganizationResponse>>> GetPaged(
+            [FromQuery] int pageIndex = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string searchTerm = "",
+            [FromQuery] string orderBy = null,
+            CancellationToken cancellationToken = default
+        )
+        {
+            try
+            {
+                var response = await _service.GetPagedListAsync(
+                    pageIndex: pageIndex,
+                    pageSize: pageSize,
+                    orderBy: orderBy,
+                    cancellationToken: cancellationToken
+                );
+
+                if (!response.Success)
+                    return BadRequest(response);
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving paged organizations");
+                return StatusCode(
+                    500,
+                    BaseListResponse<OrganizationResponse>.ErrorResult("Internal server error")
+                );
+            }
+        }
+
+        [HttpPost]
+        public override async Task<ActionResult<BaseResponse<OrganizationResponse>>> Create(
+            [FromBody] CreateOrUpdateOrganizationRequest request
+        )
+        {
+            try
+            {
+                var validationResult = await _validator.ValidateAsync(request);
+                if (!validationResult.IsValid)
+                {
+                    return BaseResponse<OrganizationResponse>.ErrorResult(
+                        "Validation failed",
+                        validationResult.Errors.Select(e => e.ErrorMessage).ToList()
+                    );
+                }
+
+                var response = await _service.CreateAsync(request);
+                if (!response.Success)
+                    return response;
+
+                return response;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error creating subscription");
+                return StatusCode(
+                    500,
+                    BaseResponse<OrganizationResponse>.ErrorResult("Internal server error")
+                );
+            }
+        }
+
+        [HttpPut("{id}")]
+        [Authorize]
+        public override async Task<ActionResult<BaseResponse<OrganizationResponse>>> Update(
+            Guid id,
+            [FromBody] CreateOrUpdateOrganizationRequest request
+        )
+        {
+            try
+            {
+                if (!ModelState.IsValid)
+                {
+                    return BadRequest(
+                        BaseResponse<OrganizationResponse>.ErrorResult(
+                            "Invalid request",
+                            ModelState
+                                .Values.SelectMany(v => v.Errors)
+                                .Select(e => e.ErrorMessage)
+                                .ToList()
+                        )
+                    );
+                }
+
+                var response = await _service.UpdateAsync(id, request);
+                if (!response.Success)
+                {
+                    if (response.Message == "Organization not found")
+                        return NotFound(response);
+                    return BadRequest(response);
+                }
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error updating organization with ID {Id}", id);
+                return StatusCode(
+                    500,
+                    BaseResponse<OrganizationResponse>.ErrorResult("Internal server error")
+                );
+            }
+        }
+
+        [HttpDelete("{id}")]
+        [Authorize]
+        public override async Task<ActionResult<BaseResponse<bool>>> Delete(Guid id)
+        {
+            try
+            {
+                var response = await _service.DeleteAsync(id);
+                if (!response.Success)
+                {
+                    return response.Message == "Organization not found"
+                        ? NotFound(response)
+                        : BadRequest(response);
+                }
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error deleting organization with ID {Id}", id);
+                return StatusCode(500, BaseResponse<bool>.ErrorResult("Internal server error"));
+            }
+        }
+
+        [HttpDelete("bulk")]
+        [Authorize]
+        public override async Task<ActionResult<BaseResponse<bool>>> DeleteRange(
+            [FromBody] List<Guid> ids
+        )
+        {
+            try
+            {
+                var response = await _service.DeleteRangeAsync(ids);
+                if (!response.Success)
+                {
+                    return response.Message == "No organizations found"
+                        ? NotFound(response)
+                        : BadRequest(response);
+                }
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in bulk deleting organizations");
+                return StatusCode(500, BaseResponse<bool>.ErrorResult("Internal server error"));
+            }
         }
     }
 }

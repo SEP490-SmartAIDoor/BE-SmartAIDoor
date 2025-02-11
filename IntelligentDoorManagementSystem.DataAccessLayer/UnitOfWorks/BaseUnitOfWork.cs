@@ -1,4 +1,6 @@
 ﻿using System.Reflection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
@@ -7,7 +9,8 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interf
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks;
 
-public class BaseUnitOfWork<TContext> : IBaseUnitOfWork where TContext : ApplicationDbContext
+public class BaseUnitOfWork<TContext> : IBaseUnitOfWork
+    where TContext : ApplicationDbContext
 {
     private readonly TContext _context;
     private readonly IServiceProvider _serviceProvider;
@@ -34,14 +37,16 @@ public class BaseUnitOfWork<TContext> : IBaseUnitOfWork where TContext : Applica
 
     protected virtual void Dispose(bool disposing)
     {
-        if (disposing) _context.Dispose();
+        if (disposing)
+            _context.Dispose();
     }
 
     #endregion
 
     #region GetRepository<TRepository>() + GetRepositoryByEntity<TEntity>()
 
-    public TRepository GetRepository<TRepository>() where TRepository : IBaseRepository
+    public TRepository GetRepository<TRepository>()
+        where TRepository : IBaseRepository
     {
         if (_serviceProvider != null)
         {
@@ -52,7 +57,8 @@ public class BaseUnitOfWork<TContext> : IBaseUnitOfWork where TContext : Applica
         return default;
     }
 
-    public IBaseRepository<TEntity> GetRepositoryByEntity<TEntity>() where TEntity : BaseEntity
+    public IBaseRepository<TEntity> GetRepositoryByEntity<TEntity>()
+        where TEntity : BaseEntity
     {
         var properties = GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance);
         var type = typeof(IBaseRepository<TEntity>);
@@ -65,6 +71,54 @@ public class BaseUnitOfWork<TContext> : IBaseUnitOfWork where TContext : Applica
 
         return new BaseRepository<TEntity>(_context);
     }
+    #endregion
 
+    #region ExecuteInTransactionAsync(Func<Task> operation + cancellationToken)
+    public async Task<IDbContextTransaction> BeginTransactionAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        return await _context.Database.BeginTransactionAsync(cancellationToken);
+    }
+
+    public async Task CommitTransactionAsync(
+        IDbContextTransaction transaction,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task RollbackTransactionAsync(
+        IDbContextTransaction transaction,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await transaction.RollbackAsync(cancellationToken);
+    }
+
+    public async Task ExecuteInTransactionAsync(
+        Func<Task> operation,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var strategy = _context.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            using (var transaction = await BeginTransactionAsync(cancellationToken))
+            {
+                try
+                {
+                    await operation();
+                    await CommitTransactionAsync(transaction, cancellationToken);
+                }
+                catch
+                {
+                    await RollbackTransactionAsync(transaction, cancellationToken);
+                    throw;
+                }
+            }
+        });
+    }
     #endregion
 }

@@ -1,6 +1,6 @@
 ﻿using System.Text.Json.Serialization;
 
-namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
+namespace BusinessLogicLayer.Models.Momo;
 
 public class MomoCreatePaymentResponse
 {
@@ -13,8 +13,5 @@ public class MomoCreatePaymentResponse
     public int ResultCode { get; set; }
 
     [JsonPropertyName("payUrl")] public string PayUrl { get; set; }
-
-    [JsonPropertyName("deeplink")] public string Deeplink { get; set; }
-
-    [JsonPropertyName("qrCodeUrl")] public string QrCodeUrl { get; set; }
+    
 }

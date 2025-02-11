@@ -4,7 +4,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
 public class Subscription : BaseEntity
 {
-    public Guid CompanyTypeID { get; set; } // id company
+    public Guid CompanyTypeID { get; set; } // id companytype
     public Guid? ParentSubscriptionId { get; set; } // id gói con
     public string SubscriptionName { get; set; } // tên
     public PackageType PackageType { get; set; } // Gói cha

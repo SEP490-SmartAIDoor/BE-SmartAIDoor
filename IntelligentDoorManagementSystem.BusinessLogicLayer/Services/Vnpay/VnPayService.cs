@@ -34,7 +34,6 @@ public class VnPayService : IVnPayService
         var timeNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZoneById);
         var pay = new VnPayLibrary();
         var urlCallBack = _configuration["Vnpay:PaymentBackReturnUrl"];
-
         var order = await _unitOfWork.GetRepositoryByEntity<Order>()
             .GetQueryable()
             .FirstOrDefaultAsync(o => o.Id == model.OrderId);
@@ -94,7 +93,6 @@ public class VnPayService : IVnPayService
         return paymentUrl;
     }
 
-
     public PaymentResponse PaymentExecute(IQueryCollection collections)
     {
         var pay = new VnPayLibrary();
@@ -102,7 +100,6 @@ public class VnPayService : IVnPayService
 
         return response;
     }
-
 
     private async Task<string> GetUserPersonName(string userId)
     {

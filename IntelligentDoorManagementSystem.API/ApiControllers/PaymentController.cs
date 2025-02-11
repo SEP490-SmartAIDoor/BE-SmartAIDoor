@@ -40,8 +40,6 @@ public class PaymentController : ControllerBase
             {
                 Message = "Tạo thanh toán thành công",
                 PayUrl = response.PayUrl,
-                Deeplink = response.Deeplink,
-                QrCodeUrl = response.QrCodeUrl
             });
         }
         catch (Exception ex)

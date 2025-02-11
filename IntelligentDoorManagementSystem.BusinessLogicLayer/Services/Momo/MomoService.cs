@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using AutoMapper;
 using BusinessLogicLayer.Helpers;
+using BusinessLogicLayer.Models.Momo;
 using BusinessLogicLayer.ServiceContracts.Momo;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -47,18 +48,13 @@ public class MomoService : IMomoService
         {
             var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
             var userPersonName = await GetUserPersonName(currentUserId);
-
             var order = await _unitOfWork.GetRepositoryByEntity<Order>()
                 .GetQueryable()
                 .FirstOrDefaultAsync(o => o.Id == model.OrderId);
-
             if (order == null) return null;
-
             var orderInfo = $"{userPersonName} - Order: {order.Code}";
             var amount = order.TotalPrice;
-
             var paymentCode = GeneratePaymentCode("PAY");
-
             var newPayment = new Payment
             {
                 Id = Guid.NewGuid(),
@@ -71,10 +67,8 @@ public class MomoService : IMomoService
                 Method = PaymentMethod.MOMO,
                 CreatedDate = DateTime.UtcNow
             };
-
             await _unitOfWork.GetRepositoryByEntity<Payment>().AddAsync(newPayment);
             await _unitOfWork.SaveChangesAsync();
-
             var rawData =
                 $"accessKey={_options.Value.AccessKey}" +
                 $"&amount={amount}" +
@@ -86,9 +80,7 @@ public class MomoService : IMomoService
                 $"&redirectUrl={_options.Value.ReturnUrl}" +
                 $"&requestId={model.OrderId}" +
                 $"&requestType={_options.Value.RequestType}";
-
             var signature = ComputeHmacSha256(rawData, _options.Value.SecretKey);
-
             var requestData = new
             {
                 accessKey = _options.Value.AccessKey,
@@ -104,22 +96,17 @@ public class MomoService : IMomoService
                 extraData = "",
                 signature
             };
-
             var jsonRequest = JsonSerializer.Serialize(requestData);
             var content = new StringContent(jsonRequest, Encoding.UTF8, "application/json");
-
             var response = await _httpClient.PostAsync(_options.Value.MomoApiUrl, content);
             var responseContent = await response.Content.ReadAsStringAsync();
-
             if (!response.IsSuccessStatusCode)
                 throw new Exception($"Momo API returned an error: {response.StatusCode}");
-
             var momoResponse = JsonSerializer.Deserialize<MomoCreatePaymentResponse>(responseContent,
                 new JsonSerializerOptions
                 {
                     PropertyNameCaseInsensitive = true
                 });
-
             return momoResponse;
         }
         catch (Exception ex)

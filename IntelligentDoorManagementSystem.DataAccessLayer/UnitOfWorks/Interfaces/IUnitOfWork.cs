@@ -15,6 +15,7 @@ public interface IUnitOfWork : IBaseUnitOfWork
     public IOrganizationRepository OrganizationRepository { get; }
     public ICompanyTypeRepository CompanyTypeRepository { get; }
     public ILocationRepository LocationRepository { get; }
+    public IPaymentRepository PaymentRepository { get; }
     public IDeviceRepository DeviceRepository { get; }
     public IGateRepository GateRepository { get; }
     public IRoomRepository RoomRepository { get; }

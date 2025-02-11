@@ -19,8 +19,6 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.Code, opt => opt.Ignore())
                 .ForMember(dest => dest.OrganizationID,
                     opt => opt.MapFrom(src => src.OrganizationID))
-                .ForMember(dest => dest.CompanyTypeID,
-                    opt => opt.MapFrom(src => src.CompanyTypeID))
                 .ForMember(dest => dest.CompanyName,
                     opt => opt.MapFrom(src => src.CompanyName))
                 .ForMember(dest => dest.CreatedDate,

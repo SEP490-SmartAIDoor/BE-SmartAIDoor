@@ -162,22 +162,43 @@ namespace BusinessLogicLayer.Services
                         if (!string.IsNullOrWhiteSpace(searchTerm))
                         {
                             searchTerm = searchTerm.Trim().ToLower();
-                            var searchFilter = BuildSearchTermFilter(searchTerm);
-                            if (searchFilter != null)
-                            {
-                                query = query.Where(searchFilter);
-                            }
+                            query = query.Where(c =>
+                                c.CompanyName.ToLower().Contains(searchTerm) ||
+                                c.CompanyType.TypeName.ToString().ToLower().Contains(searchTerm) ||
+                                (c.Location != null && (
+                                    c.Location.City.ToLower().Contains(searchTerm) ||
+                                    c.Location.District.ToLower().Contains(searchTerm) ||
+                                    c.Location.Address.ToLower().Contains(searchTerm)
+                                ))
+                            );
                         }
 
+                        // Apply additional filters
                         if (filter != null)
                         {
                             query = query.Where(filter);
                         }
 
+                        // Get total count before applying paging
                         var totalCount = await query.CountAsync(cancellationToken);
 
+                        // Apply sorting
+                        if (!string.IsNullOrWhiteSpace(orderBy))
+                        {
+                            var orderParams = orderBy.Split(' ');
+                            var propertyName = orderParams[0];
+                            var isDescending = orderParams.Length > 1 && orderParams[1].Equals("desc", StringComparison.OrdinalIgnoreCase);
+
+                            query = ApplyOrdering(query, propertyName, isDescending);
+                        }
+                        else
+                        {
+                            // Default sorting by creation date, newest first
+                            query = query.OrderByDescending(c => c.CreatedDate);
+                        }
+
+                        // Apply paging
                         var companies = await query
-                            .OrderByDescending(c => c.CreatedDate)
                             .Skip((pageIndex - 1) * pageSize)
                             .Take(pageSize)
                             .Select(c => _mapper.Map<CompanyResponse>(c))
@@ -199,7 +220,6 @@ namespace BusinessLogicLayer.Services
                 return BaseListResponse<CompanyResponse>.ErrorResult("Error retrieving paged company list");
             }
         }
-
         public override async Task<BaseResponse<CompanyResponse>> CreateAsync(
             CreateOrUpdateCompanyRequest request)
         {
@@ -586,6 +606,25 @@ namespace BusinessLogicLayer.Services
         protected override Expression<Func<Company, bool>> BuildSearchTermFilter(string searchTerm)
         {
             return c => EF.Functions.Like(c.CompanyName ?? "", $"%{searchTerm}%");
+        }
+        private IQueryable<Company> ApplyOrdering(IQueryable<Company> query, string propertyName, bool isDescending)
+        {
+            return propertyName.ToLower() switch
+            {
+                "companyname" => isDescending
+                    ? query.OrderByDescending(c => c.CompanyName)
+                    : query.OrderBy(c => c.CompanyName),
+                "companytypeid" => isDescending
+                    ? query.OrderByDescending(c => c.CompanyType.TypeName)
+                    : query.OrderBy(c => c.CompanyType.TypeName),
+                "location.city" => isDescending
+                    ? query.OrderByDescending(c => c.Location.City)
+                    : query.OrderBy(c => c.Location.City),
+                "createddate" => isDescending
+                    ? query.OrderByDescending(c => c.CreatedDate)
+                    : query.OrderBy(c => c.CreatedDate),
+                _ => query.OrderByDescending(c => c.CreatedDate) // Default sort
+            };
         }
 
         #endregion

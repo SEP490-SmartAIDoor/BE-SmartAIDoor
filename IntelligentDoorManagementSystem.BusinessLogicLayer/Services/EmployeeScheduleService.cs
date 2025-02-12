@@ -1,104 +1,88 @@
-using System.Linq.Expressions;
 using AutoMapper;
 using BusinessLogicLayer.Models.Requests;
-using BusinessLogicLayer.Models.Requests.TimeSlotRequest;
 using BusinessLogicLayer.ServiceContracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeScheduleResponse;
-using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
-using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
 namespace BusinessLogicLayer.Services;
 
-public class EmployeeScheduleService :
-    BaseService<EmployeeSchedule, EmployeeScheduleResponse, CreateOrUpdateEmployeeScheduleRequest>,
-    IEmployeeScheduleService
+public class EmployeeScheduleService : IEmployeeScheduleService
 {
     private readonly IUnitOfWork _unitOfWork;
-
-    private readonly
-        ILogger<BaseService<EmployeeSchedule, EmployeeScheduleResponse, CreateOrUpdateEmployeeScheduleRequest>> _logger;
-
+    private readonly ILogger<EmployeeScheduleService> _logger;
     private readonly IHttpContextAccessor _httpContextAccessor;
-    private readonly IBaseRepository<Employee> _employeeRepository;
-    private readonly IBaseRepository<Organization> _organizationRepository;
-    private readonly IBaseRepository<Company> _companyRepository;
-    private readonly IBaseRepository<Role> _roleRepository;
-    private readonly IBaseRepository<UserRole> _userRoleRepository;
+    private readonly IMapper _mapper;
+    private const double OVERTIME_THRESHOLD = 8.0;
 
     public EmployeeScheduleService(
         IUnitOfWork unitOfWork,
         IMapper mapper,
         ILogger<EmployeeScheduleService> logger,
-        IDistributedCache cache,
-        IHttpContextAccessor httpContextAccessor) : base(unitOfWork, mapper, logger, cache)
+        IHttpContextAccessor httpContextAccessor)
     {
         _unitOfWork = unitOfWork;
         _logger = logger;
+        _mapper = mapper;
         _httpContextAccessor = httpContextAccessor;
-        _employeeRepository = unitOfWork.GetRepositoryByEntity<Employee>();
-        _organizationRepository = unitOfWork.GetRepositoryByEntity<Organization>();
-        _companyRepository = unitOfWork.GetRepositoryByEntity<Company>();
-        _roleRepository = unitOfWork.GetRepositoryByEntity<Role>();
-        _userRoleRepository = unitOfWork.GetRepositoryByEntity<UserRole>();
     }
 
     public async Task<BaseResponse<List<EmployeeScheduleResponse>>> CreateBatchAsync(
-        CreateOrUpdateEmployeeScheduleRequest request)
+        List<CreateOrUpdateEmployeeScheduleRequest> requests)
     {
         try
         {
             var userId = GetCurrentUserId();
             if (!await ValidateCustomerAccess(userId))
             {
-                return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Access denied");
-            }
-
-            var organization = await GetUserOrganization(userId);
-            if (!await ValidateEmployeeAccess(organization.Id, request.EmployeeIds))
-            {
-                return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Invalid employee access");
+                return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Truy cập bị từ chối");
             }
 
             var schedules = new List<EmployeeSchedule>();
-            foreach (var employeeId in request.EmployeeIds)
+            foreach (var request in requests)
             {
+                var scheduleTypeValidation = await ValidateScheduleTypeAndHours(request);
+                if (!scheduleTypeValidation.Success)
+                {
+                    return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult(scheduleTypeValidation.Message);
+                }
+
+                // Truyền userId thay vì organization.Id
+                var timeSlotValidation = await ValidateTimeSlot(request.TimeSlotID, userId);
+                if (!timeSlotValidation.Success)
+                {
+                    return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult(timeSlotValidation.Message);
+                }
+
+                var timeSlot = await _unitOfWork.GetRepositoryByEntity<TimeSlot>()
+                    .GetQueryable()
+                    .FirstOrDefaultAsync(ts => ts.Id == request.TimeSlotID && !ts.IsDeleted);
+
                 var schedule = new EmployeeSchedule
                 {
                     Id = Guid.NewGuid(),
-                    EmployeeID = employeeId,
+                    EmployeeID = request.EmployeeID,
                     Timestamp = request.Timestamp,
                     WorkingHours = request.WorkingHours,
                     ScheduleType = request.ScheduleType,
                     Code = GenerateCode(typeof(EmployeeSchedule).Name.ToUpper()),
                     CreatedDate = GetLocalTime(),
-                    TimeSlots = request.TimeSlots.Select(ts => new TimeSlot
-                    {
-                        Id = Guid.NewGuid(),
-                        LocationID = ts.LocationID,
-                        DayOfWeek = ts.DayOfWeek,
-                        Code = GenerateCode(typeof(TimeSlot).Name.ToUpper()),
-                        CreatedDate = GetLocalTime()
-                    }).ToList()
+                    TimeSlots = new List<TimeSlot> { timeSlot }
                 };
                 schedules.Add(schedule);
             }
 
-            await _repository.AddRangeAsync(schedules);
+            await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>().AddRangeAsync(schedules);
             var result = await _unitOfWork.SaveChangesAsync();
 
             if (!result)
             {
                 return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Error saving schedules");
             }
-
-            await InvalidateCache(GetAllItemsCacheKey());
-            await InvalidatePagedCache();
 
             var responses = _mapper.Map<List<EmployeeScheduleResponse>>(schedules);
             return BaseResponse<List<EmployeeScheduleResponse>>.SuccessResult(responses);
@@ -110,7 +94,7 @@ public class EmployeeScheduleService :
         }
     }
 
-    public async Task<BaseResponse<List<EmployeeScheduleResponse>>> UpdateBatchAsync(
+    public async Task<BaseResponse<EmployeeScheduleResponse>> UpdateAsync(
         Guid scheduleId,
         CreateOrUpdateEmployeeScheduleRequest request)
     {
@@ -119,136 +103,67 @@ public class EmployeeScheduleService :
             var userId = GetCurrentUserId();
             if (!await ValidateCustomerAccess(userId))
             {
-                return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Access denied");
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Access denied");
             }
 
-            var organization = await GetUserOrganization(userId);
-            if (!await ValidateEmployeeAccess(organization.Id, request.EmployeeIds))
+            var scheduleTypeValidation = await ValidateScheduleTypeAndHours(request);
+            if (!scheduleTypeValidation.Success)
             {
-                return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Invalid employee access");
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(scheduleTypeValidation.Message);
             }
 
-            var schedules = new List<EmployeeSchedule>();
+            // Validate TimeSlot
+            var timeSlotValidation = await ValidateTimeSlot(request.TimeSlotID, userId);
+            if (!timeSlotValidation.Success)
+            {
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(timeSlotValidation.Message);
+            }
 
-            // Get and update existing schedule
-            var existingSchedule = await _repository.GetQueryable()
+            var existingSchedule = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                .GetQueryable()
                 .Include(s => s.TimeSlots)
-                .FirstOrDefaultAsync(s => s.Id == scheduleId);
+                .FirstOrDefaultAsync(s => s.Id == scheduleId && !s.IsDeleted);
 
             if (existingSchedule == null)
             {
-                return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Schedule not found");
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Không tìm thấy lịch làm việc");
             }
 
+            var timeSlot = await _unitOfWork.GetRepositoryByEntity<TimeSlot>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(ts => ts.Id == request.TimeSlotID && !ts.IsDeleted);
+
             // Update existing schedule
+            existingSchedule.EmployeeID = request.EmployeeID;
             existingSchedule.Timestamp = request.Timestamp;
             existingSchedule.WorkingHours = request.WorkingHours;
             existingSchedule.ScheduleType = request.ScheduleType;
             existingSchedule.LastUpdatedDate = GetLocalTime();
+            existingSchedule.TimeSlots = new List<TimeSlot> { timeSlot };
 
-            // Update time slots
-            UpdateTimeSlots(existingSchedule, request.TimeSlots);
-            await _repository.UpdateAsync(existingSchedule);
-            schedules.Add(existingSchedule);
-
-            // Create schedules for new employees
-            var newEmployeeIds = request.EmployeeIds
-                .Where(id => id != existingSchedule.EmployeeID)
-                .ToList();
-
-            if (newEmployeeIds.Any())
-            {
-                foreach (var employeeId in newEmployeeIds)
-                {
-                    var newSchedule = new EmployeeSchedule
-                    {
-                        Id = Guid.NewGuid(),
-                        EmployeeID = employeeId,
-                        Timestamp = request.Timestamp,
-                        WorkingHours = request.WorkingHours,
-                        ScheduleType = request.ScheduleType,
-                        Code = GenerateCode(typeof(EmployeeSchedule).Name.ToUpper()),
-                        CreatedDate = GetLocalTime(),
-                        TimeSlots = request.TimeSlots.Select(ts => new TimeSlot
-                        {
-                            Id = Guid.NewGuid(),
-                            LocationID = ts.LocationID,
-                            DayOfWeek = ts.DayOfWeek,
-                            Code = GenerateCode(typeof(TimeSlot).Name.ToUpper()),
-                            CreatedDate = GetLocalTime()
-                        }).ToList()
-                    };
-                    schedules.Add(newSchedule);
-                }
-
-                await _repository.AddRangeAsync(schedules.Where(s => s.Id != existingSchedule.Id));
-            }
-
+            await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>().UpdateAsync(existingSchedule);
             var result = await _unitOfWork.SaveChangesAsync();
+
             if (!result)
             {
-                return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Error saving schedules");
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Lỗi khi cập nhật lịch làm việc");
             }
 
-            await InvalidateCache(GetAllItemsCacheKey());
-            await InvalidatePagedCache();
-
-            var responses = _mapper.Map<List<EmployeeScheduleResponse>>(schedules);
-            return BaseResponse<List<EmployeeScheduleResponse>>.SuccessResult(responses);
+            var response = _mapper.Map<EmployeeScheduleResponse>(existingSchedule);
+            return BaseResponse<EmployeeScheduleResponse>.SuccessResult(response);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in updating batch schedules");
-            return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Error updating batch schedules");
+            _logger.LogError(ex, "Lỗi khi cập nhật lịch làm việc");
+            return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Đã xảy ra lỗi khi cập nhật lịch làm việc");
         }
     }
 
     #region Helper Method
 
-    private async Task<Organization> GetUserOrganization(Guid userId)
-    {
-        return await _organizationRepository.GetQueryable()
-            .FirstOrDefaultAsync(o => o.UserID == userId && !o.IsDeleted);
-    }
-
-    private void UpdateTimeSlots(EmployeeSchedule schedule, List<CreateTimeSlotLocationRequest> timeSlots)
-    {
-        foreach (var timeSlot in timeSlots)
-        {
-            var existingSlot = schedule.TimeSlots
-                .FirstOrDefault(ts => ts.Id == timeSlot.Id);
-
-            if (existingSlot != null)
-            {
-                existingSlot.LocationID = timeSlot.LocationID;
-                existingSlot.DayOfWeek = timeSlot.DayOfWeek;
-                existingSlot.LastUpdatedDate = GetLocalTime();
-            }
-            else
-            {
-                schedule.TimeSlots.Add(new TimeSlot
-                {
-                    LocationID = timeSlot.LocationID,
-                    DayOfWeek = timeSlot.DayOfWeek,
-                    Code = GenerateCode(typeof(TimeSlot).Name.ToUpper()),
-                    CreatedDate = GetLocalTime()
-                });
-            }
-        }
-
-        var slotsToRemove = schedule.TimeSlots
-            .Where(ts => !timeSlots.Any(t => t.Id == ts.Id))
-            .ToList();
-
-        foreach (var slot in slotsToRemove)
-        {
-            schedule.TimeSlots.Remove(slot);
-        }
-    }
-
     private async Task<bool> ValidateCustomerAccess(Guid userId)
     {
-        var userRole = await _userRoleRepository.GetQueryable()
+        var userRole = await _unitOfWork.GetRepositoryByEntity<UserRole>().GetQueryable()
             .Include(ur => ur.Role)
             .FirstOrDefaultAsync(ur => ur.UserID == userId &&
                                        ur.Role.RoleName == "CUSTOMER");
@@ -256,23 +171,77 @@ public class EmployeeScheduleService :
         return userRole != null;
     }
 
-    private async Task<bool> ValidateEmployeeAccess(Guid organizationId, List<Guid> employeeIds)
+    private async Task<BaseResponse<bool>> ValidateScheduleTypeAndHours(CreateOrUpdateEmployeeScheduleRequest request)
     {
-        var employees = await _employeeRepository.GetQueryable()
-            .Include(e => e.Company)
-            .Where(e => employeeIds.Contains(e.Id))
-            .ToListAsync();
+        if (request.WorkingHours > OVERTIME_THRESHOLD && request.ScheduleType == ScheduleType.REGULAR)
+        {
+            return BaseResponse<bool>.ErrorResult(
+                $"Số giờ làm việc vượt quá {OVERTIME_THRESHOLD} giờ, loại lịch phải là OVERTIME");
+        }
 
-        return employees.Count == employeeIds.Count &&
-               employees.All(e => e.Company.OrganizationID == organizationId);
+        return BaseResponse<bool>.SuccessResult(true);
+    }
+
+    private async Task<BaseResponse<bool>> ValidateTimeSlot(Guid timeSlotId, Guid userId)
+    {
+        try
+        {
+            // Lấy tất cả organizations của user
+            var userOrganizations = await _unitOfWork.GetRepositoryByEntity<Organization>()
+                .GetQueryable()
+                .Where(o => o.UserID == userId && !o.IsDeleted)
+                .Select(o => o.Id)
+                .ToListAsync();
+
+            if (!userOrganizations.Any())
+            {
+                _logger.LogWarning("Không tìm thấy tổ chức nào của user {UserId}", userId);
+                return BaseResponse<bool>.ErrorResult("Không tìm thấy tổ chức của người dùng");
+            }
+
+            // Lấy companies thuộc các organizations của user
+            var companyIds = await _unitOfWork.GetRepositoryByEntity<Company>()
+                .GetQueryable()
+                .Where(c => userOrganizations.Contains(c.OrganizationID) && !c.IsDeleted)
+                .Select(c => c.Id)
+                .ToListAsync();
+
+            // Kiểm tra TimeSlot
+            var timeSlot = await _unitOfWork.GetRepositoryByEntity<TimeSlot>()
+                .GetQueryable()
+                .Include(ts => ts.Location)
+                .ThenInclude(l => l.Company)
+                .FirstOrDefaultAsync(ts => ts.Id == timeSlotId && !ts.IsDeleted);
+
+            if (timeSlot == null)
+            {
+                return BaseResponse<bool>.ErrorResult("TimeSlot không tồn tại hoặc đã bị xóa");
+            }
+
+            if (!companyIds.Contains(timeSlot.Location.CompanyID))
+            {
+                _logger.LogWarning(
+                    "TimeSlot không thuộc về companies của user. TimeSlot: {TimeSlotId}, Location: {Location}",
+                    timeSlotId,
+                    $"{timeSlot.Location.Address}, {timeSlot.Location.District}, {timeSlot.Location.City}");
+                return BaseResponse<bool>.ErrorResult("TimeSlot không thuộc về tổ chức của bạn");
+            }
+
+            return BaseResponse<bool>.SuccessResult(true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error validating TimeSlot for user {UserId}", userId);
+            throw;
+        }
     }
 
     private Guid GetCurrentUserId()
     {
-        var userIdClaim = _httpContextAccessor.HttpContext?.User.Claims
-            .FirstOrDefault(c => c.Type == "userId");
+        var uidClaim = _httpContextAccessor.HttpContext?.User.Claims
+            .FirstOrDefault(c => c.Type == "uid");
 
-        if (userIdClaim == null || !Guid.TryParse(userIdClaim.Value, out var userId))
+        if (uidClaim == null || !Guid.TryParse(uidClaim.Value, out var userId))
         {
             throw new UnauthorizedAccessException("User not authenticated");
         }
@@ -280,10 +249,39 @@ public class EmployeeScheduleService :
         return userId;
     }
 
-    protected override Expression<Func<EmployeeSchedule, bool>> BuildSearchTermFilter(string searchTerm)
+    private string GenerateCode(string prefix, int length = 6)
     {
-        return s => s.Employee.EmployeeName.ToLower().Contains(searchTerm) ||
-                    s.Employee.EmployeeEmail.ToLower().Contains(searchTerm);
+        try
+        {
+            // Get current date components
+            var now = DateTime.Now;
+            var year = now.Year.ToString().Substring(2); // Get last 2 digits of year
+            var month = now.Month.ToString().PadLeft(2, '0');
+            var day = now.Day.ToString().PadLeft(2, '0');
+
+            // Get current count of entities for today
+            var today = now.Date;
+            var tomorrow = today.AddDays(1);
+            var currentCount = _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                .GetQueryable()
+                .Count(e => e.CreatedDate >= today && e.CreatedDate < tomorrow);
+
+            // Generate sequence number
+            var sequence = (currentCount + 1).ToString().PadLeft(length, '0');
+
+            // Format: PREFIX-YYMMDD-SEQUENCE
+            return $"{prefix}-{year}{month}{day}-{sequence}";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error generating code for {EntityType}", typeof(TimeSlot).Name);
+            return null;
+        }
+    }
+
+    private DateTime GetLocalTime()
+    {
+        return DateTime.Now;
     }
 
     #endregion

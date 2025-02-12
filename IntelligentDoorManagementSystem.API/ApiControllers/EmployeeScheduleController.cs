@@ -3,29 +3,27 @@ using BusinessLogicLayer.ServiceContracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeScheduleResponse;
-using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [Route("api/[controller]")]
 [ApiController]
 [Authorize(Roles = "CUSTOMER")]
-public class EmployeeScheduleController : BaseController<EmployeeSchedule, EmployeeScheduleResponse,
-    CreateOrUpdateEmployeeScheduleRequest>
+public class EmployeeScheduleController : ControllerBase
 {
     private readonly IEmployeeScheduleService _employeeScheduleService;
+    private ILogger<EmployeeScheduleController> _logger;
 
     public EmployeeScheduleController(
         IEmployeeScheduleService employeeScheduleService,
-        ILogger<BaseController<EmployeeSchedule, EmployeeScheduleResponse,
-            CreateOrUpdateEmployeeScheduleRequest>> logger) :
-        base(employeeScheduleService, logger)
+        ILogger<EmployeeScheduleController> logger)
     {
+        _logger = logger;
         _employeeScheduleService = employeeScheduleService;
     }
 
     [HttpPost("batch")]
-    public async Task<IActionResult> CreateBatch([FromBody] CreateOrUpdateEmployeeScheduleRequest request)
+    public async Task<IActionResult> CreateBatch([FromBody] List<CreateOrUpdateEmployeeScheduleRequest> request)
     {
         try
         {
@@ -50,8 +48,8 @@ public class EmployeeScheduleController : BaseController<EmployeeSchedule, Emplo
         }
     }
 
-    [HttpPut("batch/{id}")]
-    public async Task<IActionResult> UpdateBatch(Guid id, [FromBody] CreateOrUpdateEmployeeScheduleRequest request)
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(Guid id, [FromBody] CreateOrUpdateEmployeeScheduleRequest request)
     {
         try
         {
@@ -60,7 +58,7 @@ public class EmployeeScheduleController : BaseController<EmployeeSchedule, Emplo
                 return BadRequest(ModelState);
             }
 
-            var result = await _employeeScheduleService.UpdateBatchAsync(id, request);
+            var result = await _employeeScheduleService.UpdateAsync(id, request);
 
             if (!result.Success)
             {
@@ -76,7 +74,7 @@ public class EmployeeScheduleController : BaseController<EmployeeSchedule, Emplo
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error updating batch schedules for scheduleId: {id}", id);
+            _logger.LogError(ex, "Error updating schedules for scheduleId: {id}", id);
             return StatusCode(StatusCodes.Status500InternalServerError,
                 BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Internal server error"));
         }

@@ -5,13 +5,12 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
 namespace BusinessLogicLayer.ServiceContracts;
 
-public interface IEmployeeScheduleService : IBaseService<EmployeeSchedule, EmployeeScheduleResponse,
-    CreateOrUpdateEmployeeScheduleRequest>
+public interface IEmployeeScheduleService
 {
     Task<BaseResponse<List<EmployeeScheduleResponse>>> CreateBatchAsync(
-        CreateOrUpdateEmployeeScheduleRequest request);
+        List<CreateOrUpdateEmployeeScheduleRequest> requests);
 
-    Task<BaseResponse<List<EmployeeScheduleResponse>>> UpdateBatchAsync(
+    Task<BaseResponse<EmployeeScheduleResponse>> UpdateAsync(
         Guid scheduleId,
         CreateOrUpdateEmployeeScheduleRequest request);
 }

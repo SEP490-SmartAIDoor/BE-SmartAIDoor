@@ -65,16 +65,8 @@ public class TimeSlotService : ITimeSlotService
                 }
             }
 
-            var organization = await GetUserOrganization(userId);
-            if (organization == null)
-            {
-                _logger.LogError("Người dùng {UserId} không thuộc tổ chức nào", userId);
-                return BaseResponse<List<TimeSlotLocationResponse>>.ErrorResult(
-                    "Người dùng không thuộc tổ chức nào");
-            }
-
             var locationIds = requests.Select(r => r.LocationID).Distinct().ToList();
-            var locations = await ValidateLocations(locationIds, organization.Id);
+            var locations = await ValidateLocations(locationIds, userId);
             if (!locations.IsValid)
             {
                 return BaseResponse<List<TimeSlotLocationResponse>>.ErrorResult(locations.ErrorMessage);
@@ -108,7 +100,7 @@ public class TimeSlotService : ITimeSlotService
 
             if (!result)
             {
-                _logger.LogError("Lỗi khi lưu khung giờ làm việc cho tổ chức {OrganizationId}", organization.Id);
+                _logger.LogError("Lỗi khi lưu khung giờ làm việc cho user {locationIds}", locationIds);
                 return BaseResponse<List<TimeSlotLocationResponse>>.ErrorResult(
                     "Lỗi khi lưu khung giờ làm việc");
             }
@@ -149,32 +141,6 @@ public class TimeSlotService : ITimeSlotService
                 throw new ArgumentException(errors);
             }
 
-            var organization = await GetUserOrganization(userId);
-            if (organization == null)
-            {
-                _logger.LogError("Người dùng {UserId} không thuộc tổ chức nào", userId);
-                return BaseResponse<TimeSlotLocationResponse>.ErrorResult(
-                    "Người dùng không thuộc tổ chức nào");
-            }
-
-            var locations = await ValidateLocations(new List<Guid> { request.LocationID }, organization.Id);
-            if (!locations.IsValid)
-            {
-                return BaseResponse<TimeSlotLocationResponse>.ErrorResult(locations.ErrorMessage);
-            }
-
-            var validation = await ValidateExistingTimeSlot(request.LocationID, request.DayOfWeek, id);
-            if (!validation.IsValid)
-            {
-                _logger.LogError(
-                    "Lỗi cập nhật TimeSlot {TimeSlotId} - Trùng lịch làm việc cho LocationId: {LocationID}, DayOfWeek: {DayOfWeek}",
-                    id,
-                    request.LocationID,
-                    request.DayOfWeek);
-
-                return BaseResponse<TimeSlotLocationResponse>.ErrorResult(validation.ErrorMessage);
-            }
-
             var existingTimeSlot = await _unitOfWork.GetRepositoryByEntity<TimeSlot>().GetQueryable()
                 .Include(t => t.Location)
                 .ThenInclude(l => l.Company)
@@ -187,11 +153,30 @@ public class TimeSlotService : ITimeSlotService
                     "Không tìm thấy khung giờ cần cập nhật");
             }
 
-            if (existingTimeSlot.Location.Company.OrganizationID != organization.Id)
+            var currentLocations = await ValidateLocations(new List<Guid> { existingTimeSlot.LocationID }, userId);
+            if (!currentLocations.IsValid)
             {
-                _logger.LogError("Người dùng {UserId} không có quyền cập nhật khung giờ {TimeSlotId}", userId, id);
                 return BaseResponse<TimeSlotLocationResponse>.ErrorResult(
-                    "Bạn không có quyền cập nhật khung giờ này");
+                    "Bạn không có quyền cập nhật khung giờ của địa điểm này");
+            }
+
+            // Thay đổi ở đây: truyền userId thay vì organization.Id
+            var newLocations = await ValidateLocations(new List<Guid> { request.LocationID }, userId);
+            if (!newLocations.IsValid)
+            {
+                return BaseResponse<TimeSlotLocationResponse>.ErrorResult(newLocations.ErrorMessage);
+            }
+
+            var validation = await ValidateExistingTimeSlot(request.LocationID, request.DayOfWeek, id);
+            if (!validation.IsValid)
+            {
+                _logger.LogError(
+                    "Lỗi cập nhật TimeSlot {TimeSlotId} - Trùng lịch làm việc cho LocationId: {LocationID}, DayOfWeek: {DayOfWeek}",
+                    id,
+                    request.LocationID,
+                    request.DayOfWeek);
+
+                return BaseResponse<TimeSlotLocationResponse>.ErrorResult(validation.ErrorMessage);
             }
 
             // Update TimeSlot
@@ -213,7 +198,10 @@ public class TimeSlotService : ITimeSlotService
             }
 
             var response = _mapper.Map<TimeSlotLocationResponse>(existingTimeSlot);
-            return BaseResponse<TimeSlotLocationResponse>.SuccessResult(null, "TimeSlot cập nhật thành công");
+            return BaseResponse<TimeSlotLocationResponse>.SuccessResult(
+                null,
+                "TimeSlot cập nhật thành công"
+            );
         }
         catch (Exception ex)
         {
@@ -267,31 +255,65 @@ public class TimeSlotService : ITimeSlotService
         return (true, null);
     }
 
-    private async Task<(bool IsValid, string ErrorMessage)> ValidateLocations(List<Guid> locationIds,
-        Guid organizationId)
+    private async Task<(bool IsValid, string ErrorMessage)> ValidateLocations(List<Guid> locationIds, Guid userId)
     {
-        var locations = await _unitOfWork.GetRepositoryByEntity<Location>().GetQueryable()
-            .Include(l => l.Company)
-            .ThenInclude(c => c.Organization)
-            .Where(l => locationIds.Contains(l.Id) && !l.IsDeleted)
-            .ToListAsync();
-
-        if (locations.Count != locationIds.Count)
+        try
         {
-            _logger.LogError("Một hoặc nhiều địa điểm không tồn tại cho tổ chức {OrganizationId}", organizationId);
-            return (false, "Một hoặc nhiều địa điểm không tồn tại");
-        }
+            // Lấy tất cả organizations của user
+            var userOrganizations = await _unitOfWork.GetRepositoryByEntity<Organization>()
+                .GetQueryable()
+                .Where(o => o.UserID == userId && !o.IsDeleted)
+                .Select(o => o.Id)
+                .ToListAsync();
 
-        var invalidLocations = locations.Where(l => l.Company.OrganizationID != organizationId).ToList();
-        if (invalidLocations.Any())
+            if (!userOrganizations.Any())
+            {
+                _logger.LogWarning("Không tìm thấy tổ chức nào của user {UserId}", userId);
+                return (false, "Không tìm thấy tổ chức của người dùng");
+            }
+
+            // Lấy tất cả companies thuộc các organizations của user
+            var companyIds = await _unitOfWork.GetRepositoryByEntity<Company>()
+                .GetQueryable()
+                .Where(c => userOrganizations.Contains(c.OrganizationID) && !c.IsDeleted)
+                .Select(c => c.Id)
+                .ToListAsync();
+
+            // Kiểm tra locations
+            var locations = await _unitOfWork.GetRepositoryByEntity<Location>()
+                .GetQueryable()
+                .Include(l => l.Company)
+                .Where(l => locationIds.Contains(l.Id) && !l.IsDeleted)
+                .ToListAsync();
+
+            if (locations.Count != locationIds.Count)
+            {
+                _logger.LogWarning("Một số locations không tồn tại. Expected: {Expected}, Found: {Found}",
+                    locationIds.Count, locations.Count);
+                return (false, "Một hoặc nhiều địa điểm không tồn tại");
+            }
+
+            var invalidLocations = locations
+                .Where(l => !companyIds.Contains(l.CompanyID))
+                .ToList();
+
+            if (invalidLocations.Any())
+            {
+                var invalidAddresses = string.Join(", ",
+                    invalidLocations.Select(l => $"{l.Address}, {l.District}, {l.City}"));
+                _logger.LogWarning(
+                    "Locations không thuộc về companies của user. Invalid locations: {InvalidLocations}",
+                    invalidAddresses);
+                return (false, "Một hoặc nhiều địa điểm không thuộc công ty của bạn");
+            }
+
+            return (true, null);
+        }
+        catch (Exception ex)
         {
-            _logger.LogError(
-                "Người dùng đang cố tạo khung giờ cho địa điểm không thuộc tổ chức của họ. Địa điểm: {LocationIds}",
-                string.Join(", ", invalidLocations.Select(l => l.Id)));
-            return (false, "Truy cập bị từ chối. Một hoặc nhiều địa điểm không thuộc tổ chức của bạn");
+            _logger.LogError(ex, "Error validating locations for user {UserId}", userId);
+            throw;
         }
-
-        return (true, null);
     }
 
     private async Task<bool> ValidateCustomerRole(Guid userId)
@@ -301,13 +323,7 @@ public class TimeSlotService : ITimeSlotService
 
         return userRole == "CUSTOMER";
     }
-
-    private async Task<Organization> GetUserOrganization(Guid userId)
-    {
-        return await _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable()
-            .FirstOrDefaultAsync(o => o.UserID == userId && !o.IsDeleted);
-    }
-
+    
     private Guid GetCurrentUserId()
     {
         var uidClaim = _httpContextAccessor.HttpContext?.User.Claims

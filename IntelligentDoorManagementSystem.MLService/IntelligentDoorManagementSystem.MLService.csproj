@@ -6,6 +6,51 @@
   </PropertyGroup>
   <ItemGroup>
     <None Remove="ML\model_metadata.json" />
+    <None Remove="ML\Data\vienminh\a0c635022a55950bcc445.jpg" />
+    <None Remove="ML\Data\vienminh\77577c3f6368dc3685792.jpg" />
+    <None Remove="ML\Data\vienminh\642a16a109f6b6a8efe79.jpg" />
+    <None Remove="ML\Data\vienminh\5cffc93dd66a6934307b4.jpg" />
+    <None Remove="ML\Data\vienminh\50b85a204577fa29a3667.jpg" />
+    <None Remove="ML\Data\vienminh\3d7b0ffb10acaff2f6bd10.jpg" />
+    <None Remove="ML\Data\vienminh\19c160657f32c06c99236.jpg" />
+    <None Remove="ML\Data\vienminh\0a59079918cea790fedf3.jpg" />
+    <None Remove="ML\Data\thaotam\029.jpg" />
+    <None Remove="ML\Data\thaotam\018.jpg" />
+    <None Remove="ML\Data\thaotam\015.jpg" />
+    <None Remove="ML\Data\thaotam\013.jpg" />
+    <None Remove="ML\Data\thaotam\009.jpg" />
+    <None Remove="ML\Data\thaotam\008.jpg" />
+    <None Remove="ML\Data\thaotam\007.jpg" />
+    <None Remove="ML\Data\thaotam\002.jpeg" />
+    <None Remove="ML\Data\sonkieu\da2a905ddd2b62753b3a8.jpg" />
+    <None Remove="ML\Data\sonkieu\c187f9cfb4b90be752a83.jpg" />
+    <None Remove="ML\Data\sonkieu\c1423a027774c82a91656.jpg" />
+    <None Remove="ML\Data\sonkieu\9131dc7591032e5d771210.jpg" />
+    <None Remove="ML\Data\sonkieu\808ad92094562b0872477.jpg" />
+    <None Remove="ML\Data\sonkieu\768312dc5faae0f4b9bb5.jpg" />
+    <None Remove="ML\Data\sonkieu\1d1aa846e5305a6e03214.jpg" />
+    <None Remove="ML\Data\minhhuy\dbb0b0cd6c7dd023896c17.jpg" />
+    <None Remove="ML\Data\minhhuy\c71d487e94ce289071df11.jpg" />
+    <None Remove="ML\Data\minhhuy\afd4d6d00a60b63eef7114.jpg" />
+    <None Remove="ML\Data\minhhuy\1acff97a25ca9994c0db12.jpg" />
+    <None Remove="ML\Data\minhhuy\0ea3fac526759a2bc36418.jpg" />
+    <None Remove="ML\Data\Tai\Tai_20241231_170920.jpg" />
+    <None Remove="ML\Data\Tai\Tai_20241231_170919.jpg" />
+    <None Remove="ML\Data\Quang\Quang_20241231_165311.jpg" />
+    <None Remove="ML\Data\Quang\Quang_20241231_165308.jpg" />
+    <None Remove="ML\Data\Quang\Quang_20241231_165306.jpg" />
+    <None Remove="ML\Data\Quang\Quang_20241231_165303.jpg" />
+    <None Remove="ML\Data\Anh\Anh_20241231_163647.jpg" />
+    <None Remove="ML\Data\Anh\Anh_20241231_163645.jpg" />
+    <None Remove="ML\Data\Anh\Anh_20241231_163643.jpg" />
+    <None Remove="ML\Data\Anh\Anh_20241231_163641.jpg" />
+    <None Remove="ML\Data\Anh\Anh_20241231_163344.jpg" />
+    <None Remove="ML\Data\Anh\Anh_20241231_163343.jpg" />
+    <None Remove="ML\Data\Anh\Anh_20241231_163342.jpg" />
+    <None Remove="ML\Data\Anh\Anh_20241231_163341.jpg" />
+    <None Remove="ML\Data\Anh\Anh_20241231_163339.jpg" />
+    <None Remove="ML\Data\Anh\Anh_20241231_163338.jpg" />
+    <None Remove="ML\Data\Anh\Anh_20241231_163334.jpg" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="ML\model_metadata.json">
@@ -20,5 +65,11 @@
     <PackageReference Include="Microsoft.ML.TensorFlow" Version="4.0.1" />
     <PackageReference Include="Microsoft.ML.Vision" Version="4.0.1" />
     <PackageReference Include="SciSharp.TensorFlow.Redist" Version="2.3.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="ML\Data\minhhuy\" />
+    <Folder Include="ML\Data\Quang\" />
+    <Folder Include="ML\Data\Tai\" />
+    <Folder Include="ML\Data\thaotam\" />
   </ItemGroup>
 </Project>

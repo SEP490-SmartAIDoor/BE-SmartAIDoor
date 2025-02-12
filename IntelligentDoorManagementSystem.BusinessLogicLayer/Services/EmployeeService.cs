@@ -114,10 +114,17 @@ public class EmployeeService : IEmployeeService
     public async Task DeleteEmployeeAsync(Guid id)
     {
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
-        var employee = await employeeRepository.GetById(id);
+        var employee = await employeeRepository.GetQueryable()
+            .Include(e => e.EmployeeSchedules)
+            .FirstOrDefaultAsync(e => e.Id == id);
         if (employee == null || employee.IsDeleted)
         {
-            throw new Exception("Employee not found or already deleted!");
+            throw new Exception("Nhân viên không tìm thấy hoặc đã bị xóa!");
+        }
+        var today = DateTime.Today;
+        if (employee.EmployeeSchedules.Any(schedule => schedule.Timestamp.Date == today))
+        {
+            throw new Exception("Không thể xóa nhân viên khi đang có lịch làm!");
         }
         employeeRepository.Delete(employee);
         await _unitOfWork.SaveChangesAsync();

@@ -4,6 +4,7 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Employ
 using System.Linq.Dynamic.Core;
 using AutoMapper;
 using BusinessLogicLayer.Models.Requests;
+using FluentValidation;
 using Microsoft.AspNetCore.Http;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
@@ -14,13 +15,13 @@ public class EmployeeService : IEmployeeService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
-    private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly IValidator<EmployeeCreateOrUpdateRequest> _validator;
 
-    public EmployeeService(IUnitOfWork unitOfWork, IMapper mapper, IHttpContextAccessor httpContextAccessor)
+    public EmployeeService(IUnitOfWork unitOfWork, IMapper mapper, IValidator<EmployeeCreateOrUpdateRequest> validator)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
-        _httpContextAccessor = httpContextAccessor;
+        _validator = validator;
     }
 
     public async Task<BaseListResponse<EmployeeResponse>> GetEmployeesByCompanyIdAsync(int pageNumber, int pageSize, string sortBy,
@@ -69,6 +70,15 @@ public class EmployeeService : IEmployeeService
 
     public async Task<EmployeeDetailResponse> CreateEmployeeAsync(EmployeeCreateOrUpdateRequest request)
     {
+        var validationResult = await _validator.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            var errorMessages = string.Join(
+                ", ",
+                validationResult.Errors.Select(e => e.ErrorMessage)
+            );
+            throw new Exception($"Validation failed: {errorMessages}");
+        }
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
         var employee = _mapper.Map<Employee>(request);
         employee.Id = Guid.NewGuid();
@@ -80,6 +90,15 @@ public class EmployeeService : IEmployeeService
 
     public async Task<EmployeeDetailResponse> UpdateEmployeeAsync(Guid id, EmployeeCreateOrUpdateRequest request)
     {
+        var validationResult = await _validator.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            var errorMessages = string.Join(
+                ", ",
+                validationResult.Errors.Select(e => e.ErrorMessage)
+            );
+            throw new Exception($"Validation failed: {errorMessages}");
+        }
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
         var employee = await employeeRepository.GetById(id);
         if (employee == null || employee.IsDeleted)

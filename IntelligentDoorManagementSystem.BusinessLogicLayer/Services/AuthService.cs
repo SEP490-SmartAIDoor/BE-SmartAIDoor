@@ -430,11 +430,12 @@ public class AuthService : IAuthService
             Expiration = newAccessTokenResponse.Expiration
         };
     }
-
+    
     public async Task<ExternalAuthResponse> HandleExternalLogin(ExternalAuthRequest externalAuth)
     {
         try
         {
+            // Xác thực token của Google
             var payLoad = await VerifyGoogleToken(externalAuth);
             if (payLoad == null)
                 return new ExternalAuthResponse
@@ -443,15 +444,15 @@ public class AuthService : IAuthService
                     ErrorMessage = "Invalid External Authentication"
                 };
 
-            // Kiểm tra người dùng đã tồn tại chưa
+            // Kiểm tra xem người dùng đã tồn tại chưa
             var user = await _unitOfWork
                 .GetRepositoryByEntity<ApplicationUser>()
                 .GetQueryable()
                 .FirstOrDefaultAsync(u => u.Email == payLoad.Email);
 
+            // Nếu người dùng chưa tồn tại, tạo mới
             if (user == null)
             {
-                // Nếu người dùng chưa tồn tại, tạo mới
                 user = new ApplicationUser
                 {
                     Id = Guid.NewGuid(),
@@ -460,14 +461,14 @@ public class AuthService : IAuthService
                     IsActive = true,
                     CreatedDate = DateTime.Now,
                     Code = GenerateCode(),
-                    PasswordHash = "", // Không có mật khẩu ban đầu
+                    PasswordHash = "", // Chưa có mật khẩu
                     CreatedBy = payLoad.Name
                 };
 
                 await _unitOfWork.GetRepositoryByEntity<ApplicationUser>().AddAsync(user);
                 await _unitOfWork.SaveChangesAsync();
 
-                // Gán vai trò "CUSTOMER" cho người dùng mới nếu chưa có vai trò
+                // Gán vai trò "CUSTOMER" cho người dùng mới nếu chưa có
                 var existingClaims = await _unitOfWork
                     .GetRepositoryByEntity<UserRole>()
                     .GetQueryable()
@@ -479,7 +480,7 @@ public class AuthService : IAuthService
                     var customerRoleId = await _unitOfWork
                         .GetRepositoryByEntity<Role>()
                         .GetQueryable()
-                        .Where(r => r.RoleName == "CUSTOMER")
+                        .Where(r => r.RoleName.ToUpper() == "CUSTOMER")
                         .Select(r => r.Id)
                         .FirstOrDefaultAsync();
 
@@ -495,13 +496,19 @@ public class AuthService : IAuthService
                     await _unitOfWork.SaveChangesAsync();
                 }
 
-                var login = await _unitOfWork
+                // Tạo token cho người dùng mới
+                var userRoles = await _unitOfWork
                     .GetRepositoryByEntity<UserRole>()
                     .GetQueryable()
                     .Where(ur => ur.UserID == user.Id)
                     .Include(ur => ur.Role)
                     .ToListAsync();
-                var tokens = await GenerateJwtToken(user, login);
+                var jwtTokenResponse = await GenerateJwtToken(user, userRoles);
+
+                // Tạo và lưu refresh token vào Redis (ví dụ: hiệu lực 30 ngày)
+                var refreshToken = GenerateRefreshToken();
+                await SaveRefreshTokenToRedis(user.Id.ToString(), refreshToken, DateTime.UtcNow.AddDays(30));
+
                 return new ExternalAuthResponse
                 {
                     IsSucceed = true,
@@ -509,11 +516,12 @@ public class AuthService : IAuthService
                     UserId = user.Id.ToString(),
                     Email = user.Email,
                     RequiresPasswordSetup = true,
-                    Token = tokens.Token
+                    Token = jwtTokenResponse.Token,
+                    RefreshToken = refreshToken
                 };
             }
 
-            // Kiểm tra xem người dùng đã đăng nhập với provider này chưa
+            // Nếu người dùng đã tồn tại, lấy các vai trò của user
             var logins = await _unitOfWork
                 .GetRepositoryByEntity<UserRole>()
                 .GetQueryable()
@@ -521,9 +529,10 @@ public class AuthService : IAuthService
                 .Include(ur => ur.Role)
                 .ToListAsync();
 
+            // Xác định vai trò ưu tiên
             string[] rolePriority = { "ADMIN", "MANAGER", "TECHNICALSTAFF", "CUSTOMER" };
             var userRolesList = logins.Select(ur => ur.Role.RoleName.ToUpper()).ToList();
-            var selectedRole = "CUSTOMER"; // mặc định
+            var selectedRole = "CUSTOMER";
             foreach (var role in rolePriority)
                 if (userRolesList.Contains(role))
                 {
@@ -533,29 +542,40 @@ public class AuthService : IAuthService
 
             var prioritizedLogins =
                 logins.OrderBy(ur => Array.IndexOf(rolePriority, ur.Role.RoleName.ToUpper())).ToList();
-            var token = await GenerateJwtToken(user, prioritizedLogins);
+            var jwtResponse = await GenerateJwtToken(user, prioritizedLogins);
+
+            // Nếu mật khẩu chưa được thiết lập (PasswordHash rỗng)
             if (string.IsNullOrEmpty(user.PasswordHash))
             {
-                var tokenForPasswordSetup = await GenerateJwtToken(user, prioritizedLogins);
+                var jwtForPasswordSetup = await GenerateJwtToken(user, prioritizedLogins);
+                var refreshToken = GenerateRefreshToken();
+                await SaveRefreshTokenToRedis(user.Id.ToString(), refreshToken, DateTime.UtcNow.AddDays(30));
+
                 return new ExternalAuthResponse
                 {
-                    Token = tokenForPasswordSetup.Token,
+                    Token = jwtForPasswordSetup.Token,
                     IsSucceed = true,
                     Role = selectedRole,
                     UserId = user.Id.ToString(),
                     Email = user.Email,
-                    RequiresPasswordSetup = true
+                    RequiresPasswordSetup = true,
+                    RefreshToken = refreshToken
                 };
             }
 
+            // Người dùng đã có mật khẩu, đăng nhập bình thường
+            var normalRefreshToken = GenerateRefreshToken();
+            await SaveRefreshTokenToRedis(user.Id.ToString(), normalRefreshToken, DateTime.UtcNow.AddDays(30));
+
             return new ExternalAuthResponse
             {
-                Token = token.Token,
+                Token = jwtResponse.Token,
                 IsSucceed = true,
                 Role = selectedRole,
                 UserId = user.Id.ToString(),
                 Email = user.Email,
-                RequiresPasswordSetup = false
+                RequiresPasswordSetup = false,
+                RefreshToken = normalRefreshToken
             };
         }
         catch (Exception ex)
@@ -565,13 +585,14 @@ public class AuthService : IAuthService
                 IsSucceed = false,
                 ErrorMessage = ex.Message,
                 Token = null,
+                RefreshToken = null,
                 Email = null,
                 Role = null,
                 RequiresPasswordSetup = false
             };
         }
     }
-
+    
     public async Task SetPasswordAsync(SetPasswordRequest request)
     {
         var validationResult = await _setPasswordValidator.ValidateAsync(request);
@@ -634,9 +655,9 @@ public class AuthService : IAuthService
 
         var claims = new List<Claim>
         {
-            new Claim("uid", user.Id.ToString()),
-            new Claim(ClaimTypes.Email, user.Email),
-            new Claim("r", userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER")
+            new("uid", user.Id.ToString()),
+            new(ClaimTypes.Email, user.Email),
+            new("r", userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER")
         };
 
         var token = new JwtSecurityToken(

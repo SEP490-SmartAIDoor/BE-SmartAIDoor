@@ -239,7 +239,7 @@ public class AuthService : IAuthService
             IsSucceed = true,
             Token = tokenResponse.Token,
             RefreshToken = refreshToken,
-            Expiration = DateTime.UtcNow,
+            Expiration = tokenResponse.Expiration,
             Role = roleName,
             UserId = user.Id,
             Email = user.Email,

@@ -1,4 +1,6 @@
 using BusinessLogicLayer.ServiceContracts;
+using BusinessLogicLayer.ServiceContracts.Momo;
+using BusinessLogicLayer.ServiceContracts.Vnpay;
 using BusinessLogicLayer.Services;
 using BusinessLogicLayer.Services.Vnpay;
 using BusinessLogicLayer.Validators.Company;
@@ -52,6 +54,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateOrganizationValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateLocationValidator>();
+        services.AddValidatorsFromAssemblyContaining<CreateOrUpdateEmployeeRequestValidator>();
 
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

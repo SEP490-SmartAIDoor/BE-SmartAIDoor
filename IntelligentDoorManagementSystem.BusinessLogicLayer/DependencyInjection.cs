@@ -1,5 +1,6 @@
 using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.Services;
+using BusinessLogicLayer.Services.Vnpay;
 using BusinessLogicLayer.Validators.Company;
 using BusinessLogicLayer.Validators.CompanyType;
 using BusinessLogicLayer.Validators.Location;
@@ -10,6 +11,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Momo;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.AuthenticationValidator;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.EmployeeValidator;
 
@@ -22,13 +24,18 @@ public static class DependencyInjection
         IConfiguration configuration
     )
     {
+        services.AddHttpClient<IMomoService, MomoService>();
         // Register services
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IEmailService, EmailService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
         services.AddScoped<ICompanyTypeService, CompanyTypeService>();
         services.AddScoped<IOrganizationService, OrganizationService>();
+        services.AddScoped<IMomoService, MomoService>();
+        services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<ICompanyService, CompanyService>();
+        services.AddScoped<IVnPayService, VnPayService>();
         services.AddScoped<IDeviceService, DeviceService>();
         services.AddScoped<IGateService, GateService>();
         services.AddScoped<IUserService, UserService>();
@@ -45,7 +52,6 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateOrganizationValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateLocationValidator>();
-        services.AddValidatorsFromAssemblyContaining<CreateOrUpdateEmployeeRequestValidator>();
 
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

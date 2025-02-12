@@ -59,7 +59,6 @@ public class UserService : IUserService
             .Include(u => u.UserRoles.Where(ur => !ur.IsDeleted))
             .ThenInclude(ur => ur.Role)
             .Include(u => u.Orders)
-            .ThenInclude(o => o.Subscription)
             .Include(u => u.Organizations)
             .Include(u => u.SupportTickets)
             .FirstOrDefaultAsync(u => u.Id == id);

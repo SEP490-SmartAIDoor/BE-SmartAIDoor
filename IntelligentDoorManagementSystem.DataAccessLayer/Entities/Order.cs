@@ -13,7 +13,6 @@ public class Order : BaseEntity
     //public double BasePrice { get; set; }
     public OrderType OrderType { get; set; }
     public OrderStatus OrderStatus { get; set; }
-
     // public int AddonQuantity { get; set; }
     public Guid CompanyId { get; set; }
     public virtual ICollection<OrderSubscription> OrderSubscriptions { get; set; }

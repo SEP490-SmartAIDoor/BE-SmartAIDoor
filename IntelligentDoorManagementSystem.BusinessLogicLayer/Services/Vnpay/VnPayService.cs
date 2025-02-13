@@ -28,7 +28,7 @@ public class VnPayService : IVnPayService
         _logger = logger;
     }
 
-    public async Task<string> CreatePaymentUrl(PaymentInformation model, HttpContext context)
+    public async Task<string> CreatePaymentUrl(VnpayPaymentRequest model, HttpContext context)
     {
         var timeZoneById = TimeZoneInfo.FindSystemTimeZoneById(_configuration["TimeZoneId"]);
         var timeNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZoneById);

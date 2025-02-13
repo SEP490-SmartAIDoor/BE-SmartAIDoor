@@ -6,6 +6,7 @@ using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Momo;
 using BusinessLogicLayer.ServiceContracts.Momo;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -42,78 +43,90 @@ public class MomoService : IMomoService
         _httpContextAccessor = httpContextAccessor;
     }
 
-    public async Task<MomoCreatePaymentResponse> CreatePaymentAsync(OrderInfo model)
+    public async Task<string> CreatePaymentAsync(MomoPaymentRequest model)
     {
-        try
+        var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
+        var userPersonName = await GetUserPersonName(currentUserId);
+        var order = await _unitOfWork.GetRepositoryByEntity<Order>()
+            .GetQueryable()
+            .FirstOrDefaultAsync(o => o.Id == model.OrderId);
+
+        if (order == null)
         {
-            var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
-            var userPersonName = await GetUserPersonName(currentUserId);
-            var order = await _unitOfWork.GetRepositoryByEntity<Order>()
-                .GetQueryable()
-                .FirstOrDefaultAsync(o => o.Id == model.OrderId);
-            if (order == null) return null;
-            var orderInfo = $"{userPersonName} - Order: {order.Code}";
-            var amount = order.TotalPrice;
-            var paymentCode = GeneratePaymentCode("PAY");
-            var newPayment = new Payment
-            {
-                Id = Guid.NewGuid(),
-                Code = paymentCode,
-                Amount = amount,
-                UserId = Guid.Parse(currentUserId),
-                OrderId = model.OrderId,
-                PersonName = userPersonName,
-                Status = PaymentStatus.PENDING,
-                Method = PaymentMethod.MOMO,
-                CreatedDate = DateTime.UtcNow
-            };
-            await _unitOfWork.GetRepositoryByEntity<Payment>().AddAsync(newPayment);
-            await _unitOfWork.SaveChangesAsync();
-            var rawData =
-                $"accessKey={_options.Value.AccessKey}" +
-                $"&amount={amount}" +
-                $"&extraData=" +
-                $"&ipnUrl={_options.Value.NotifyUrl}" +
-                $"&orderId={model.OrderId}" +
-                $"&orderInfo={orderInfo}" +
-                $"&partnerCode={_options.Value.PartnerCode}" +
-                $"&redirectUrl={_options.Value.ReturnUrl}" +
-                $"&requestId={model.OrderId}" +
-                $"&requestType={_options.Value.RequestType}";
-            var signature = ComputeHmacSha256(rawData, _options.Value.SecretKey);
-            var requestData = new
-            {
-                accessKey = _options.Value.AccessKey,
-                partnerCode = _options.Value.PartnerCode,
-                requestType = _options.Value.RequestType,
-                notifyUrl = _options.Value.NotifyUrl,
-                redirectUrl = _options.Value.ReturnUrl,
-                ipnUrl = _options.Value.NotifyUrl,
-                orderId = model.OrderId,
-                amount = amount.ToString(),
-                orderInfo,
-                requestId = model.OrderId,
-                extraData = "",
-                signature
-            };
-            var jsonRequest = JsonSerializer.Serialize(requestData);
-            var content = new StringContent(jsonRequest, Encoding.UTF8, "application/json");
-            var response = await _httpClient.PostAsync(_options.Value.MomoApiUrl, content);
-            var responseContent = await response.Content.ReadAsStringAsync();
-            if (!response.IsSuccessStatusCode)
-                throw new Exception($"Momo API returned an error: {response.StatusCode}");
-            var momoResponse = JsonSerializer.Deserialize<MomoCreatePaymentResponse>(responseContent,
-                new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                });
-            return momoResponse;
+            throw new Exception("Không tìm thấy đơn hàng.");
         }
-        catch (Exception ex)
+
+        var orderInfo = $"{userPersonName} - Order: {order.Code}";
+        var amount = order.TotalPrice;
+        var paymentCode = GeneratePaymentCode("PAY");
+
+        var newPayment = new Payment
         {
-            return null;
+            Id = Guid.NewGuid(),
+            Code = paymentCode,
+            Amount = amount,
+            UserId = Guid.Parse(currentUserId),
+            OrderId = model.OrderId,
+            PersonName = userPersonName,
+            Status = PaymentStatus.PENDING,
+            Method = PaymentMethod.MOMO,
+            CreatedDate = DateTime.UtcNow
+        };
+
+        await _unitOfWork.GetRepositoryByEntity<Payment>().AddAsync(newPayment);
+        await _unitOfWork.SaveChangesAsync();
+
+        var rawData =
+            $"accessKey={_options.Value.AccessKey}" +
+            $"&amount={amount}" +
+            $"&extraData=" +
+            $"&ipnUrl={_options.Value.NotifyUrl}" +
+            $"&orderId={model.OrderId}" +
+            $"&orderInfo={orderInfo}" +
+            $"&partnerCode={_options.Value.PartnerCode}" +
+            $"&redirectUrl={_options.Value.ReturnUrl}" +
+            $"&requestId={model.OrderId}" +
+            $"&requestType={_options.Value.RequestType}";
+
+        var signature = ComputeHmacSha256(rawData, _options.Value.SecretKey);
+
+        var requestData = new
+        {
+            accessKey = _options.Value.AccessKey,
+            partnerCode = _options.Value.PartnerCode,
+            requestType = _options.Value.RequestType,
+            notifyUrl = _options.Value.NotifyUrl,
+            redirectUrl = _options.Value.ReturnUrl,
+            ipnUrl = _options.Value.NotifyUrl,
+            orderId = model.OrderId,
+            amount = amount.ToString(),
+            orderInfo,
+            requestId = model.OrderId,
+            extraData = "",
+            signature
+        };
+
+        var jsonRequest = JsonSerializer.Serialize(requestData);
+        var content = new StringContent(jsonRequest, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync(_options.Value.MomoApiUrl, content);
+        var responseContent = await response.Content.ReadAsStringAsync();
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new Exception("Momo API trả về lỗi: " + response.StatusCode);
         }
+
+        var momoResponse = JsonSerializer.Deserialize<MomoCreatePaymentResponse>(responseContent,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+        if (momoResponse == null || string.IsNullOrEmpty(momoResponse.PayUrl))
+        {
+            throw new Exception("Không thể tạo thanh toán MoMo.");
+        }
+
+        return momoResponse.PayUrl;
     }
+
 
     public MomoExecuteResponse PaymentExecuteAsync(IQueryCollection collection)
     {

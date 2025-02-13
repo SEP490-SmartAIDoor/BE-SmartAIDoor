@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Vnpay;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using PaymentRequest = BusinessLogicLayer.Models.Requests.PaymentRequest.PaymentRequest;
 
 namespace BusinessLogicLayer.ServiceContracts;
 

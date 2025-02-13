@@ -1,12 +1,13 @@
-﻿using System.Text.Json;
+﻿using System;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
 using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.ServiceContracts.Momo;
 using BusinessLogicLayer.ServiceContracts.Vnpay;
-using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Vnpay;
 
-[Route("api/[controller]")]
+[Route("api/payments")]
 [ApiController]
 public class PaymentController : ControllerBase
 {
@@ -15,8 +16,11 @@ public class PaymentController : ControllerBase
     private readonly IVnPayService _vnPayService;
     private readonly ILogger<PaymentController> _logger;
 
-    public PaymentController(IMomoService momoService, IPaymentService paymentService,
-        IVnPayService vnPayService, ILogger<PaymentController> logger)
+    public PaymentController(
+        IMomoService momoService,
+        IPaymentService paymentService,
+        IVnPayService vnPayService,
+        ILogger<PaymentController> logger)
     {
         _momoService = momoService;
         _paymentService = paymentService;
@@ -25,46 +29,52 @@ public class PaymentController : ControllerBase
     }
 
     [HttpPost("momo")]
-    public async Task<IActionResult> CreateMomoPayment([FromBody] OrderInfo model)
+    public async Task<IActionResult> CreateMomoPayment([FromBody] MomoPaymentRequest model)
     {
         try
         {
-            var response = await _momoService.CreatePaymentAsync(model);
+            var paymentUrl = await _momoService.CreatePaymentAsync(model);
 
-            if (response == null)
-            {
-                return BadRequest(new { Message = "Không thể tạo thanh toán MoMo." });
-            }
-
-            return Ok(new
-            {
-                Message = "Tạo thanh toán thành công",
-                PayUrl = response.PayUrl,
-            });
+            return Ok(new { PaymentUrl = paymentUrl });
         }
         catch (Exception ex)
         {
-            return StatusCode(500, new { Message = "Lỗi xử lý thanh toán", Error = ex.Message });
+            return BadRequest(new { Message = "Không thể tạo thanh toán MoMo.", Error = ex.Message });
         }
     }
 
-    [HttpGet]
-    public async Task<IActionResult> ProcessMomoPaymentCallback()
-    {
-        var response = await _paymentService.HandlePaymentCallbackAsync(Request.Query);
-        if (!response.Success)
-        {
-            return BadRequest(response);
-        }
 
-        return Ok(response);
+
+    [HttpGet("callback")]
+    public async Task<IActionResult> ProcessPaymentCallback()
+    {
+        try
+        {
+            var response = await _paymentService.HandlePaymentCallbackAsync(Request.Query);
+
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { Message = "Lỗi xử lý callback", Error = ex.Message });
+        }
     }
 
     [HttpPost("vnpay")]
-    public async Task<IActionResult> CreateVnpayPayment([FromBody] PaymentInformation model)
+    public async Task<IActionResult> CreateVnpayPayment([FromBody] VnpayPaymentRequest model)
     {
         var url = await _vnPayService.CreatePaymentUrl(model, HttpContext);
-        _logger.LogInformation($"[DEBUG] VnPay Payment URL: {url}");
-        return Redirect(url);
+
+        if (string.IsNullOrEmpty(url))
+        {
+            return BadRequest(new { Message = "Không thể tạo thanh toán VnPay." });
+        }
+    
+        return Ok(new { PaymentUrl = url });
     }
 }

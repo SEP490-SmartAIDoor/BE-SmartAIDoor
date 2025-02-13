@@ -15,6 +15,7 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
+using PaymentRequest = BusinessLogicLayer.Models.Requests.PaymentRequest.PaymentRequest;
 
 namespace BusinessLogicLayer.Services;
 
@@ -41,113 +42,137 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
         _configuration = configuration;
     }
 
-    public async Task<BaseResponse<TransactionResponse>> HandlePaymentCallbackAsync(
-        IQueryCollection queryParameters)
+public async Task<BaseResponse<TransactionResponse>> HandlePaymentCallbackAsync(
+    IQueryCollection queryParameters)
+{
+    try
     {
-        try
+        string resultCode, orderId = null, orderInfo = null, paymentId = null, transactionId = null;
+        PaymentMethod paymentMethod;
+        double amount = 0;
+
+        Order order = null;
+        Payment payment = null;
+        Company company = null;
+        Organization organization = null;
+
+        if (queryParameters.ContainsKey("partnerCode") && queryParameters["partnerCode"].ToString() == "MOMO")
         {
-            string resultCode, orderId = null, orderInfo = null, paymentId = null, transactionId = null;
-            PaymentMethod paymentMethod;
-            double amount = 0;
+            paymentMethod = PaymentMethod.MOMO;
+            orderId = queryParameters["orderId"].ToString();
+            orderInfo = queryParameters["orderInfo"].ToString();
+            resultCode = queryParameters["resultCode"].ToString();
+            amount = double.TryParse(queryParameters["amount"], out var parsedAmount) ? parsedAmount : 0;
 
-            Order order = null;
-            Payment payment = null;
+            order = await _unitOfWork.GetRepositoryByEntity<Order>()
+                .GetQueryable()
+                .Include(o => o.Company)
+                .ThenInclude(c => c.Organization)
+                .FirstOrDefaultAsync(o => o.Id.ToString() == orderId);
 
-            if (queryParameters.ContainsKey("partnerCode") && queryParameters["partnerCode"].ToString() == "MOMO")
+            if (order != null)
             {
-                paymentMethod = PaymentMethod.MOMO;
-                orderId = queryParameters["orderId"].ToString();
-                orderInfo = queryParameters["orderInfo"].ToString();
-                resultCode = queryParameters["resultCode"].ToString();
-                amount = double.TryParse(queryParameters["amount"], out var parsedAmount) ? parsedAmount : 0;
-
-                order = await _unitOfWork.GetRepositoryByEntity<Order>()
-                    .GetQueryable()
-                    .FirstOrDefaultAsync(o => o.Id.ToString() == orderId);
-
-                if (order != null)
-                    payment = await _unitOfWork.GetRepositoryByEntity<Payment>()
-                        .GetQueryable()
-                        .FirstOrDefaultAsync(p => p.OrderId == order.Id);
-            }
-            else if (queryParameters.ContainsKey("vnp_TmnCode"))
-            {
-                paymentMethod = PaymentMethod.VNPAY;
-                var vnPay = new VnPayLibrary();
-                var vnPayResponse =
-                    vnPay.GetFullResponseData(queryParameters, _configuration["Vnpay:HashSecret"]);
-
-                if (!vnPayResponse.Success)
-                    return BaseResponse<TransactionResponse>.ErrorResult("Giao dịch VNPay không hợp lệ.");
-
-                var paymentCode = vnPayResponse.OrderId;
-                amount = vnPayResponse.Amount;
-                orderInfo = vnPayResponse.OrderDescription;
-                resultCode = vnPayResponse.VnPayResponseCode;
-                paymentId = vnPayResponse.PaymentId;
-                transactionId = vnPayResponse.TransactionId;
-                var expectedPaymentCode = vnPayResponse.OrderId;
                 payment = await _unitOfWork.GetRepositoryByEntity<Payment>()
                     .GetQueryable()
-                    .FirstOrDefaultAsync(p => p.Code.Replace("-", "") == paymentCode);
+                    .FirstOrDefaultAsync(p => p.OrderId == order.Id);
 
-                if (payment != null)
-                    order = await _unitOfWork.GetRepositoryByEntity<Order>()
-                        .GetQueryable()
-                        .FirstOrDefaultAsync(o => o.Id == payment.OrderId);
+                company = order.Company;
+                organization = company?.Organization;
             }
-            else
-            {
-                return BaseResponse<TransactionResponse>.ErrorResult(
-                    "Không xác định được phương thức thanh toán.");
-            }
-
-            if (order == null || payment == null)
-                return BaseResponse<TransactionResponse>.ErrorResult("Không tìm thấy đơn hàng hoặc thanh toán.");
-
-            var transactionStatus = PaymentTransactionStatus.FAILED;
-            var paymentStatus = PaymentStatus.FAILED;
-            var orderStatus = OrderStatus.CANCELLED;
-            var message = "Giao dịch thất bại.";
-
-            if (resultCode == "0" || resultCode == "00")
-            {
-                transactionStatus = PaymentTransactionStatus.SUCCESSFUL;
-                paymentStatus = PaymentStatus.COMPLETED;
-                orderStatus = OrderStatus.COMPLETED;
-                message = "Giao dịch thành công!";
-            }
-
-            payment.Status = paymentStatus;
-            order.OrderStatus = orderStatus;
-            _unitOfWork.GetRepositoryByEntity<Payment>().Update(payment);
-            _unitOfWork.GetRepositoryByEntity<Order>().Update(order);
-
-            var transaction = new Transaction
-            {
-                Id = Guid.NewGuid(),
-                Amount = amount,
-                UserID = payment.UserId,
-                PaymentId = payment.Id,
-                OrderId = order.Id,
-                OrderInfo = orderInfo,
-                PaymentMethod = paymentMethod,
-                TransactionId = transactionId,
-                CreatedDate = DateTime.UtcNow,
-                Status = transactionStatus
-            };
-
-            await _unitOfWork.GetRepositoryByEntity<Transaction>().AddAsync(transaction);
-            await _unitOfWork.SaveChangesAsync();
-
-            var response = _mapper.Map<TransactionResponse>(transaction);
-            return BaseResponse<TransactionResponse>.SuccessResult(response, message);
         }
-        catch (Exception ex)
+        else if (queryParameters.ContainsKey("vnp_TmnCode"))
         {
-            return BaseResponse<TransactionResponse>.ErrorResult("Lỗi xử lý callback thanh toán.");
+            paymentMethod = PaymentMethod.VNPAY;
+            var vnPay = new VnPayLibrary();
+            var vnPayResponse =
+                vnPay.GetFullResponseData(queryParameters, _configuration["Vnpay:HashSecret"]);
+
+            if (!vnPayResponse.Success)
+                return BaseResponse<TransactionResponse>.ErrorResult("Giao dịch VNPay không hợp lệ.");
+
+            var paymentCode = vnPayResponse.OrderId;
+            amount = vnPayResponse.Amount;
+            orderInfo = vnPayResponse.OrderDescription;
+            resultCode = vnPayResponse.VnPayResponseCode;
+            paymentId = vnPayResponse.PaymentId;
+            transactionId = vnPayResponse.TransactionId;
+
+            payment = await _unitOfWork.GetRepositoryByEntity<Payment>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(p => p.Code.Replace("-", "") == paymentCode);
+
+            if (payment != null)
+            {
+                order = await _unitOfWork.GetRepositoryByEntity<Order>()
+                    .GetQueryable()
+                    .Include(o => o.Company)
+                    .ThenInclude(c => c.Organization)
+                    .FirstOrDefaultAsync(o => o.Id == payment.OrderId);
+
+                company = order?.Company;
+                organization = company?.Organization;
+            }
         }
+        else
+        {
+            return BaseResponse<TransactionResponse>.ErrorResult(
+                "Không xác định được phương thức thanh toán.");
+        }
+
+        if (order == null || payment == null)
+            return BaseResponse<TransactionResponse>.ErrorResult("Không tìm thấy đơn hàng hoặc thanh toán.");
+
+        var transactionStatus = PaymentTransactionStatus.FAILED;
+        var paymentStatus = PaymentStatus.FAILED;
+        var orderStatus = OrderStatus.CANCELLED;
+        var message = "Giao dịch thất bại.";
+
+        if (resultCode == "0" || resultCode == "00")
+        {
+            transactionStatus = PaymentTransactionStatus.SUCCESSFUL;
+            paymentStatus = PaymentStatus.COMPLETED;
+            orderStatus = OrderStatus.COMPLETED;
+            message = "Giao dịch thành công!";
+        }
+
+        payment.Status = paymentStatus;
+        order.OrderStatus = orderStatus;
+        _unitOfWork.GetRepositoryByEntity<Payment>().Update(payment);
+        _unitOfWork.GetRepositoryByEntity<Order>().Update(order);
+
+        var transaction = new Transaction
+        {
+            Id = Guid.NewGuid(),
+            Amount = amount,
+            UserID = payment.UserId,
+            PaymentId = payment.Id,
+            OrderId = order.Id,
+            OrderInfo = orderInfo,
+            PaymentMethod = paymentMethod,
+            TransactionId = transactionId,
+            CreatedDate = DateTime.UtcNow,
+            Status = transactionStatus
+        };
+
+        await _unitOfWork.GetRepositoryByEntity<Transaction>().AddAsync(transaction);
+        await _unitOfWork.SaveChangesAsync();
+
+        var response = _mapper.Map<TransactionResponse>(transaction);
+
+        // Thêm thông tin Company & Organization vào response
+        response.CompanyId = company?.Id;
+        response.CompanyName = company?.CompanyName;
+        response.OrganizationId = organization?.Id;
+        response.OrganizationName = organization?.OrganizationName;
+
+        return BaseResponse<TransactionResponse>.SuccessResult(response, message);
     }
+    catch (Exception ex)
+    {
+        return BaseResponse<TransactionResponse>.ErrorResult("Lỗi xử lý callback thanh toán.");
+    }
+}
+
 
     public async Task<BaseResponse<List<PaymentResponse>>> GetPaymentsByUserIdAsync(Guid userId)
     {

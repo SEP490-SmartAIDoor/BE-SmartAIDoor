@@ -89,33 +89,14 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
     }
 
 
-    public async Task<BaseResponse<List<OrderResponse>>> GetOrdersByUserIdAsync(Guid userId)
-    {
-        try
-        {
-            var orders = await _repository
-                .GetQueryable()
-                .Where(o => o.UserID == userId)
-                .ToListAsync();
-
-            var response = _mapper.Map<List<OrderResponse>>(orders);
-
-            return BaseResponse<List<OrderResponse>>.SuccessResult(response);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error in GetOrdersByUserIdAsync");
-            return BaseResponse<List<OrderResponse>>.ErrorResult("Error retrieving user orders");
-        }
-    }
-
     public async Task<BaseResponse<OrderResponse>> GetOrderByIdAsync(Guid orderId)
     {
         try
         {
             var order = await _repository
                 .GetQueryable()
-                .Include(o => o.OrderSubscriptions)
+                .Include(o => o.Company)
+                .ThenInclude(c => c.Organization)
                 .FirstOrDefaultAsync(o => o.Id == orderId);
 
             if (order == null) return BaseResponse<OrderResponse>.ErrorResult("Order not found.");
@@ -130,6 +111,28 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         }
     }
 
+    public async Task<BaseResponse<List<OrderResponse>>> GetOrdersByUserIdAsync(Guid userId)
+    {
+        try
+        {
+            var orders = await _repository
+                .GetQueryable()
+                .Where(o => o.UserID == userId)
+                .Include(o => o.Company)
+                .ThenInclude(c => c.Organization)
+                .ToListAsync();
+
+            var response = _mapper.Map<List<OrderResponse>>(orders);
+
+            return BaseResponse<List<OrderResponse>>.SuccessResult(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in GetOrdersByUserIdAsync");
+            return BaseResponse<List<OrderResponse>>.ErrorResult("Error retrieving user orders.");
+        }
+    }
+
     public async Task<BaseListResponse<OrderResponse>> GetPagedOrdersAsync(
         int pageIndex,
         int pageSize,
@@ -139,33 +142,37 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
     {
         try
         {
-            var query = _repository.GetQueryable();
+            var query = _repository
+                .GetQueryable()
+                .Include(o => o.Company)
+                .ThenInclude(c => c.Organization)
+                .AsQueryable();
 
             if (!string.IsNullOrEmpty(searchTerm))
+            {
+                searchTerm = searchTerm.ToLower();
                 query = query.Where(o =>
-                    o.Code.Contains(searchTerm) || o.ApplicationUser.PersonName.Contains(searchTerm));
+                    o.Code.ToLower().Contains(searchTerm) ||
+                    (o.Company != null && o.Company.CompanyName.ToLower().Contains(searchTerm))
+                );
+            }
 
-            if (!string.IsNullOrEmpty(orderBy))
-                switch (orderBy.ToLower())
-                {
-                    case "date":
-                        query = query.OrderBy(o => o.CreatedDate);
-                        break;
-                    case "status":
-                        query = query.OrderBy(o => o.OrderStatus);
-                        break;
-                    default:
-                        query = query.OrderBy(o => o.CreatedDate);
-                        break;
-                }
+            query = orderBy?.ToLower() switch
+            {
+                "date" => query.OrderByDescending(o => o.CreatedDate),
+                "status" => query.OrderBy(o => o.OrderStatus),
+                "totalprice" => query.OrderByDescending(o => o.TotalPrice),
+                _ => query.OrderByDescending(o => o.CreatedDate)
+            };
 
-            var totalCount = await query.CountAsync();
+            // 📊 Phân trang
+            var totalCount = await query.CountAsync(cancellationToken);
             var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 
             var orders = await query
                 .Skip((pageIndex - 1) * pageSize)
                 .Take(pageSize)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
             var responses = _mapper.Map<List<OrderResponse>>(orders);
 
@@ -179,9 +186,10 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in GetPagedOrdersAsync");
-            return BaseListResponse<OrderResponse>.ErrorResult("Error retrieving orders.");
+            return BaseListResponse<OrderResponse>.ErrorResult("Error retrieving paged orders.");
         }
     }
+
 
     private async Task<string> GetUserPersonName(string userId)
     {

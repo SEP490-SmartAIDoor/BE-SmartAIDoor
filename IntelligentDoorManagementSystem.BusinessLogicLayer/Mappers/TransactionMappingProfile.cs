@@ -14,7 +14,12 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.Amount, opt => opt.MapFrom(src => src.Amount))
                 .ForMember(dest => dest.UserId, opt => opt.MapFrom(src => src.UserID))
                 .ForMember(dest => dest.OrderInfo, opt => opt.MapFrom(src => src.OrderInfo))
-                .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.Status.ToString()));
+                .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.Status.ToString()))
+                .ForMember(dest => dest.PaymentMethod, opt => opt.MapFrom(src => src.PaymentMethod.ToString())) // 🔥 Sửa lỗi ở đây!
+                .ForMember(dest => dest.CompanyId, opt => opt.MapFrom(src => src.Order.CompanyId))
+                .ForMember(dest => dest.CompanyName, opt => opt.MapFrom(src => src.Order.Company.CompanyName))
+                .ForMember(dest => dest.OrganizationId, opt => opt.MapFrom(src => src.Order.Company.Organization.Id))
+                .ForMember(dest => dest.OrganizationName, opt => opt.MapFrom(src => src.Order.Company.Organization.OrganizationName));
         }
     }
 }

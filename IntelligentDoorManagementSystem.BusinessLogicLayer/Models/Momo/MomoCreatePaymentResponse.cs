@@ -13,5 +13,5 @@ public class MomoCreatePaymentResponse
     public int ResultCode { get; set; }
 
     [JsonPropertyName("payUrl")] public string PayUrl { get; set; }
-    
+
 }

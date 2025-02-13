@@ -38,12 +38,6 @@ namespace BusinessLogicLayer.Validators.Organization
                 .WithMessage("Phone number is required.")
                 .MaximumLength(20)
                 .WithMessage("Phone number must be at most 20 characters long.");
-
-            RuleFor(x => x.TaxCode)
-                .NotEmpty()
-                .WithMessage("Tax code is required.")
-                .MaximumLength(20)
-                .WithMessage("Tax code must be at most 20 characters long.");
         }
     }
 }

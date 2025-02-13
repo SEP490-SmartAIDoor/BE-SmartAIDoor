@@ -13,6 +13,7 @@ using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
@@ -221,105 +222,103 @@ namespace BusinessLogicLayer.Services
             }
         }
         public override async Task<BaseResponse<CompanyResponse>> CreateAsync(
-            CreateOrUpdateCompanyRequest request)
+            CreateOrUpdateCompanyRequest request
+        )
         {
             try
             {
-                if (request == null)
-                    throw new ArgumentNullException(nameof(request));
+                // Get current user
+                var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
+                var userPersonName = await GetUserPersonName(currentUserId);
 
-                var validationResult = await _companyValidator.ValidateAsync(request);
-                if (!validationResult.IsValid)
-                {
-                    string errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
-                    return BaseResponse<CompanyResponse>.ErrorResult(errors);
-                }
-
-                if (request.Location != null)
-                {
-                    var locationValidationResult = await _locationValidator.ValidateAsync(request.Location);
-                    if (!locationValidationResult.IsValid)
-                    {
-                        string errors = string.Join(", ", locationValidationResult.Errors.Select(e => e.ErrorMessage));
-                        return BaseResponse<CompanyResponse>.ErrorResult(errors);
-                    }
-                }
-
-                var organization = await _organizationRepository.GetQueryable()
+                // Validate Organization
+                var organization = await _unitOfWork
+                    .GetRepositoryByEntity<Organization>()
+                    .GetQueryable()
                     .FirstOrDefaultAsync(o => o.Id == request.OrganizationID && !o.IsDeleted);
-
                 if (organization == null)
-                    return BaseResponse<CompanyResponse>.ErrorResult("Organization not found");
-
-                if (!IsUserAdmin())
                 {
-                    var currentUserId = GetCurrentUserId();
-                    if (organization.UserID != currentUserId)
-                    {
-                        return BaseResponse<CompanyResponse>.ErrorResult(
-                            "You don't have permission to create company for this organization");
-                    }
+                    return BaseResponse<CompanyResponse>.ErrorResult("Organization not found");
                 }
 
-                var companyType = await _companyTypeRepository.GetQueryable()
-                    .FirstOrDefaultAsync(ct => ct.Id == request.CompanyTypeID && !ct.IsDeleted);
+                // Check if user owns the organization or is admin
+                var currentUserRole = _httpContextAccessor.HttpContext.User.FindFirst("r")?.Value;
+                if (currentUserRole != "ADMIN" && organization.UserID != Guid.Parse(currentUserId))
+                {
+                    return BaseResponse<CompanyResponse>.ErrorResult(
+                        "You don't have permission to create company for this organization"
+                    );
+                }
+
+                // Determine CompanyType based on EmployeeCount
+                TypeName companyTypeName = DetermineCompanyType(request.EmployeeCount);
+
+                // Fetch the corresponding CompanyType from the database
+                var companyType = await _unitOfWork
+                    .GetRepositoryByEntity<CompanyType>()
+                    .GetQueryable()
+                    .FirstOrDefaultAsync(ct => ct.TypeName == companyTypeName);
 
                 if (companyType == null)
-                    return BaseResponse<CompanyResponse>.ErrorResult("Company type not found");
+                {
+                    _logger.LogError(
+                        $"CompanyType not found for TypeName: {companyTypeName}. Check if CompanyType table is populated.");
+                    return BaseResponse<CompanyResponse>.ErrorResult(
+                        $"Company type '{companyTypeName}' not found in database.");
+                }
 
-                var currentTime = GetLocalTime();
-                var userPersonName = await GetUserPersonName(GetCurrentUserId());
-
+                // Create company
                 var company = _mapper.Map<Company>(request);
                 company.Code = GenerateCode(typeof(Company).Name.ToUpper());
-                company.CreatedDate = currentTime;
                 company.CreatedBy = userPersonName;
-                company.LastUpdatedDate = currentTime;
                 company.LastUpdatedBy = userPersonName;
+                company.CreatedDate = DateTime.UtcNow;
+                company.LastUpdatedDate = DateTime.UtcNow;
+                company.IsDeleted = false;
+                company.CompanyTypeID = companyType.Id;
+
+                // Create location
+                var location = _mapper.Map<Location>(request.Location);
+                location.Code = GenerateCode(typeof(Location).Name.ToUpper());
+                location.CompanyID = company.Id;
+                location.CreatedBy = userPersonName;
+                location.LastUpdatedBy = userPersonName;
+                location.CreatedDate = DateTime.UtcNow;
+                location.LastUpdatedDate = DateTime.UtcNow;
+                location.IsDeleted = false;
 
                 CompanyResponse response = null;
-                if (request.Location != null)
+                await _unitOfWork.ExecuteInTransactionAsync(async () =>
                 {
-                    var location = _mapper.Map<Location>(request.Location);
-                    location.Code = GenerateCode(typeof(Location).Name.ToUpper());
-                    location.CompanyID = company.Id;
-                    location.CreatedDate = currentTime;
-                    location.CreatedBy = userPersonName;
-                    location.LastUpdatedDate = currentTime;
-                    location.LastUpdatedBy = userPersonName;
-
-                    await _unitOfWork.ExecuteInTransactionAsync(async () =>
-                    {
-                        await _repository.AddAsync(company);
-                        await _unitOfWork.SaveChangesAsync();
-
-                        location.CompanyID = company.Id;
-                        await _locationRepository.AddAsync(location);
-                        await _unitOfWork.SaveChangesAsync();
-
-                        response = _mapper.Map<CompanyResponse>(company);
-                    });
-                }
-                else
-                {
-                    await _repository.AddAsync(company);
+                    await _unitOfWork.GetRepositoryByEntity<Company>().AddAsync(company);
                     await _unitOfWork.SaveChangesAsync();
+
+                    location.CompanyID = company.Id;
+                    await _unitOfWork.GetRepositoryByEntity<Location>().AddAsync(location);
+                    await _unitOfWork.SaveChangesAsync();
+
                     response = _mapper.Map<CompanyResponse>(company);
-                }
+                });
 
-                await InvalidateAllCompanyCache();
-
-                return BaseResponse<CompanyResponse>.SuccessResult(
-                    response,
-                    $"Company {company.CompanyName} has been successfully created");
+                return BaseResponse<CompanyResponse>.SuccessResult(response, "Company created successfully");
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error creating company");
-                return BaseResponse<CompanyResponse>.ErrorResult("Error creating company");
+                return BaseResponse<CompanyResponse>.ErrorResult("Internal server error");
             }
         }
-
+        private TypeName DetermineCompanyType(int employeeCount)
+        {
+            if (employeeCount <= 100)
+                return TypeName.SMALL;
+            else if (employeeCount <= 500)
+                return TypeName.MEDIUM;
+            else if (employeeCount <= 1000)
+                return TypeName.LARGE;
+            else
+                return TypeName.ENTERPRISE;
+        }
         public override async Task<BaseResponse<CompanyResponse>> UpdateAsync(
             Guid id,
             CreateOrUpdateCompanyRequest request)
@@ -353,7 +352,8 @@ namespace BusinessLogicLayer.Services
                     }
                 }
 
-                var userPersonName = await GetUserPersonName(GetCurrentUserId());
+                var currentUserId1 = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
+                var userPersonName = await GetUserPersonName(currentUserId1);
                 _mapper.Map(request, company);
                 company.LastUpdatedDate = GetLocalTime();
                 company.LastUpdatedBy = userPersonName;
@@ -389,7 +389,6 @@ namespace BusinessLogicLayer.Services
 
                 if (company == null)
                     return BaseResponse<bool>.ErrorResult("Company not found");
-
                 if (!IsUserAdmin())
                 {
                     var currentUserId = GetCurrentUserId();
@@ -402,8 +401,8 @@ namespace BusinessLogicLayer.Services
 
                 if (company.Employees.Any())
                     return BaseResponse<bool>.ErrorResult("Cannot delete company that has employees");
-
-                var userPersonName = await GetUserPersonName(GetCurrentUserId());
+                var currentUserId1 = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
+                var userPersonName = await GetUserPersonName(currentUserId1);
                 company.IsDeleted = true;
                 company.LastUpdatedDate = GetLocalTime();
                 company.LastUpdatedBy = userPersonName;
@@ -504,7 +503,8 @@ namespace BusinessLogicLayer.Services
                     }
                 }
 
-                var userPersonName = await GetUserPersonName(GetCurrentUserId());
+                var currentUserId1 = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
+                var userPersonName = await GetUserPersonName(currentUserId1);
                 var currentTime = GetLocalTime();
 
                 if (company.Location == null)
@@ -553,6 +553,7 @@ namespace BusinessLogicLayer.Services
                 _logger.LogWarning("User is null or not authenticated");
                 throw new UnauthorizedAccessException("User not authenticated");
             }
+
             return user;
         }
 
@@ -574,14 +575,16 @@ namespace BusinessLogicLayer.Services
             return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
         }
 
-        private async Task<string> GetUserPersonName(Guid userId)
+        private async Task<string> GetUserPersonName(string userId)
         {
-            var user = await _userRepository.GetQueryable()
-                .FirstOrDefaultAsync(u => u.Id == userId);
+            var user = await _unitOfWork
+                .GetRepositoryByEntity<ApplicationUser>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(u => u.Id.ToString() == userId);
 
             if (user == null)
             {
-                throw new UnauthorizedAccessException("User not found");
+                throw new UnauthorizedAccessException("User not found.");
             }
 
             return user.PersonName;

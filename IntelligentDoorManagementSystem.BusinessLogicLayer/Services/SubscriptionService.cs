@@ -1,8 +1,6 @@
 ﻿using AutoMapper;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.SubscriptionRequest;
-using DataAccessLayer.Repositories.CompanyTypeRepo;
-using DataAccessLayer.Repositories.SubscriptionRepo;
 using DataAccessLayer.RepositoryContracts.Interfaces;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +20,7 @@ public class SubscriptionService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IHttpContextAccessor _httpContextAccessor;
+
     private readonly ILogger<
         BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>
     > _logger;
@@ -58,8 +57,7 @@ public class SubscriptionService
     }
 
     public override async Task<BaseResponse<SubscriptionResponse>> CreateAsync(
-        CreateOrUpdateSubscriptionRequest request
-    )
+        CreateOrUpdateSubscriptionRequest request)
     {
         try
         {
@@ -85,14 +83,56 @@ public class SubscriptionService
             subscription.CreatedBy = userPersonName;
             subscription.LastUpdatedBy = userPersonName;
 
+            if (request.SubscriptionType.HasValue)
+            {
+                var parentSubscription = await _unitOfWork
+                    .GetRepository<ISubscriptionRepository>()
+                    .GetQueryable()
+                    .FirstOrDefaultAsync(s => s.PackageType == request.PackageType
+                                              && s.SubscriptionType == null
+                                              && !s.IsDeleted);
+
+                if (parentSubscription == null)
+                {
+                    var newParentSubscription = new Subscription
+                    {
+                        Id = Guid.NewGuid(),
+                        CompanyTypeID = request.CompanyTypeID,
+                        SubscriptionName = $"Parent for {request.SubscriptionName}",
+                        PackageType = request.PackageType,
+                        SubscriptionType = null,
+                        Description = "Auto-generated parent subscription",
+                        DeviceCount = request.DeviceCount,
+                        BasePrice = request.BasePrice,
+                        MinEmployees = request.MinEmployees,
+                        MaxEmployees = request.MaxEmployees,
+                        DurationMonths = request.DurationMonths,
+                        CreatedDate = GetLocalTime(),
+                        IsDeleted = false,
+                        CreatedBy = userPersonName,
+                        LastUpdatedBy = userPersonName
+                    };
+
+                    await _unitOfWork.GetRepository<ISubscriptionRepository>().AddAsync(newParentSubscription);
+                    await _unitOfWork.SaveChangesAsync();
+
+                    parentSubscription = newParentSubscription;
+                }
+
+                subscription.SubscriptionType = request.SubscriptionType.Value;
+                subscription.ParentSubscriptionId = parentSubscription.Id;
+            }
+            else
+            {
+                subscription.SubscriptionType = null;
+                subscription.ParentSubscriptionId = null;
+            }
+
             await _unitOfWork.GetRepository<ISubscriptionRepository>().AddAsync(subscription);
             await _unitOfWork.SaveChangesAsync();
 
             var response = _mapper.Map<SubscriptionResponse>(subscription);
-            return BaseResponse<SubscriptionResponse>.SuccessResult(
-                response,
-                "Subscription created successfully"
-            );
+            return BaseResponse<SubscriptionResponse>.SuccessResult(response, "Subscription created successfully");
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -108,6 +148,7 @@ public class SubscriptionService
             );
         }
     }
+
 
     public override async Task<BaseResponse<List<SubscriptionResponse>>> CreateRangeAsync(
         List<CreateOrUpdateSubscriptionRequest> requests
@@ -234,14 +275,13 @@ public class SubscriptionService
     {
         existingSubscription.SubscriptionName = request.SubscriptionName;
         existingSubscription.Description = request.Description;
-        existingSubscription.TotalPrice = request.TotalPrice;
+        existingSubscription.BasePrice = request.BasePrice;
         existingSubscription.DurationMonths = request.DurationMonths;
         existingSubscription.CompanyTypeID = request.CompanyTypeID;
         existingSubscription.DeviceCount = request.DeviceCount;
         existingSubscription.MinEmployees = request.MinEmployees;
         existingSubscription.MaxEmployees = request.MaxEmployees;
-        existingSubscription.FaceCount = request.FaceCount;
-        existingSubscription.Level = request.Level;
+        //  existingSubscription.FaceCount = request.FaceCount;
         existingSubscription.PackageType = request.PackageType;
         existingSubscription.CompanyType = companyType;
         existingSubscription.LastUpdatedDate = GetLocalTime();

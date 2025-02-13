@@ -1,4 +1,6 @@
-﻿namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+﻿using DataAccessLayer.Entities;
+
+namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
 public class Company : BaseEntity
 {
@@ -10,4 +12,5 @@ public class Company : BaseEntity
     public virtual Location Location { get; set; }
     public virtual ICollection<Employee> Employees { get; set; }
     public virtual CompanyType CompanyType { get; set; }
+    public virtual ICollection<CompanyModel> CompanyModels { get; set; }
 }

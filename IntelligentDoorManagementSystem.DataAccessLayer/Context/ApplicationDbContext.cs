@@ -1,4 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using DataAccessLayer.Entities;
+using DataAccessLayer.Enums;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.Configuration;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
@@ -60,6 +62,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<UserRole> UserRoles { get; set; }
     public DbSet<DeviceAssigment> DeviceAssigments { get; set; }
     public DbSet<GateAssignment> GateAssignments { get; set; }
+    public DbSet<CompanyModel> CompanyModels { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -75,6 +78,7 @@ public class ApplicationDbContext : DbContext
         // Default Values
         modelBuilder.Entity<ApplicationUser>().Property(u => u.IsActive).HasDefaultValue(false);
         modelBuilder.Entity<AccessLog>().Property(al => al.AccessGranted).HasDefaultValue(false);
+        modelBuilder.Entity<EmployeeFace>().Property(ef => ef.IsTrainedInModel).HasDefaultValue(false);
     }
 
     private void ConfigureEnumConversions(ModelBuilder modelBuilder)
@@ -113,6 +117,12 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<TypeName>());
         modelBuilder.Entity<Device>().Property(dv => dv.Status)
             .HasConversion(new EnumToStringConverter<DeviceStatus>());
+        modelBuilder.Entity<CompanyModel>().Property(cm => cm.Status)
+            .HasConversion(new EnumToStringConverter<ModelStatus>());
+        modelBuilder.Entity<EmployeeFace>().Property(ef => ef.Status)
+            .HasConversion(new EnumToStringConverter<FaceStatus>());
+        modelBuilder.Entity<EmployeeFace>().Property(ef => ef.Quality)
+            .HasConversion(new EnumToStringConverter<FaceQuality>());
     }
 
     private void ConfigureRelationships(ModelBuilder modelBuilder)
@@ -254,5 +264,11 @@ public class ApplicationDbContext : DbContext
             .HasOne(st => st.ApplicationUser)
             .WithMany(u => u.SupportTickets)
             .HasForeignKey(st => st.UserID);
+
+        modelBuilder.Entity<CompanyModel>()
+            .HasOne(cm => cm.Company)
+            .WithMany(c => c.CompanyModels)
+            .HasForeignKey(cm => cm.CompanyID)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -10,8 +10,7 @@ public class Organization : BaseEntity
     public string Address { get; set; }
     public string Email { get; set; }
     public string PhoneNumber { get; set; }
-    public string TaxCode { get; set; }
-
+    public string? TaxCode { get; set; }
     public virtual ApplicationUser ApplicationUser { get; set; }
     public virtual ICollection<Company> Companies { get; set; }
 }

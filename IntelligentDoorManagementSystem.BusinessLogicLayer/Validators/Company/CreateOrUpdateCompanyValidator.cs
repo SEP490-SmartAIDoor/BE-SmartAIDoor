@@ -23,7 +23,7 @@ namespace BusinessLogicLayer.Validators.Company
                 .NotEmpty()
                 .NotNull()
                 .WithMessage("Organization ID is required.");
-            
+
 
             RuleFor(x => x.Location).SetValidator(new CreateOrUpdateLocationValidator());
         }

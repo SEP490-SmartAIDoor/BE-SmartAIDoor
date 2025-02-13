@@ -8,10 +8,9 @@ public class Payment : BaseEntity
     public Guid UserId { get; set; }
     public Guid OrderId { get; set; }
     public string PersonName { get; set; }
-    public PaymentStatus Status { get; set; }    
+    public PaymentStatus Status { get; set; }
     public PaymentMethod Method { get; set; }
 
     public virtual Order Order { get; set; }
     public virtual ApplicationUser ApplicationUser { get; set; }
 }
-    

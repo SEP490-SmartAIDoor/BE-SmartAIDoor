@@ -11,4 +11,6 @@ public interface ITimeSlotService
     Task<BaseResponse<TimeSlotLocationResponse>> UpdateAsync(
         Guid id,
         UpdateTimeSlotLocationRequest request);
+
+    Task<BaseResponse<bool>> DeleteAsync(Guid timeSlotId);
 }

@@ -64,7 +64,9 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.LastUpdatedBy,
                     opt => opt.MapFrom(src => src.LastUpdatedBy))
                 .ForMember(dest => dest.IsDeleted,
-                    opt => opt.MapFrom(src => src.IsDeleted));
+                    opt => opt.MapFrom(src => src.IsDeleted))
+                .ForMember(dest => dest.TimeSlots,
+                    opt => opt.MapFrom(src => src.TimeSlots));
         }
     }
 }

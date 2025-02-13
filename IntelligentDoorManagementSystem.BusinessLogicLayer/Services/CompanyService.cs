@@ -65,6 +65,7 @@ namespace BusinessLogicLayer.Services
                             .Include(c => c.Organization)
                             .Include(c => c.CompanyType)
                             .Include(c => c.Location)
+                            .Include(c => c.Location.TimeSlots)
                             .Where(c => !c.IsDeleted);
 
                         if (!IsUserAdmin())
@@ -103,6 +104,7 @@ namespace BusinessLogicLayer.Services
                             .Include(c => c.Organization)
                             .Include(c => c.CompanyType)
                             .Include(c => c.Location)
+                            .Include(c => c.Location.TimeSlots)
                             .Where(c => c.Id == id && !c.IsDeleted);
 
                         if (!IsUserAdmin())
@@ -151,6 +153,7 @@ namespace BusinessLogicLayer.Services
                             .Include(c => c.Organization)
                             .Include(c => c.CompanyType)
                             .Include(c => c.Location)
+                            .Include(c => c.Location.TimeSlots)
                             .Where(c => !c.IsDeleted);
 
                         if (!IsUserAdmin())

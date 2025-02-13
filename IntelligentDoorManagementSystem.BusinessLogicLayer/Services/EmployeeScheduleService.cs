@@ -1,6 +1,8 @@
 using AutoMapper;
 using BusinessLogicLayer.Models.Requests;
 using BusinessLogicLayer.ServiceContracts;
+using FluentValidation;
+using FluentValidation.Results;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -18,14 +20,17 @@ public class EmployeeScheduleService : IEmployeeScheduleService
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IMapper _mapper;
     private const double OVERTIME_THRESHOLD = 8.0;
+    private readonly IValidator<CreateOrUpdateEmployeeScheduleRequest> _createOrUpdateEmployeeScheduleValidator;
 
     public EmployeeScheduleService(
         IUnitOfWork unitOfWork,
         IMapper mapper,
         ILogger<EmployeeScheduleService> logger,
-        IHttpContextAccessor httpContextAccessor)
+        IHttpContextAccessor httpContextAccessor,
+        IValidator<CreateOrUpdateEmployeeScheduleRequest> createOrUpdateEmployeeScheduleValidator)
     {
         _unitOfWork = unitOfWork;
+        _createOrUpdateEmployeeScheduleValidator = createOrUpdateEmployeeScheduleValidator;
         _logger = logger;
         _mapper = mapper;
         _httpContextAccessor = httpContextAccessor;
@@ -42,16 +47,45 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                 return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Truy cập bị từ chối");
             }
 
-            var schedules = new List<EmployeeSchedule>();
+            if (requests == null)
+                throw new ArgumentNullException(nameof(requests));
+
             foreach (var request in requests)
             {
+                var validationResult = await _createOrUpdateEmployeeScheduleValidator.ValidateAsync(request);
+                if (!validationResult.IsValid)
+                {
+                    var errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+                    _logger.LogWarning("Dữ liệu không hợp lệ: {Errors}", errors);
+                    return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult(errors);
+                }
+            }
+
+            var schedules = new List<EmployeeSchedule>();
+            var scheduleAssignments = new List<EmployeeScheduleAssigment>();
+
+            foreach (var request in requests)
+            {
+                var employeeValidation = await ValidateEmployee(request.EmployeeID, userId);
+                if (!employeeValidation.Success)
+                {
+                    return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult(employeeValidation.Message);
+                }
+
+                var dailyScheduleValidation = await ValidateEmployeeDailySchedule(
+                    request.EmployeeID,
+                    request.Timestamp);
+                if (!dailyScheduleValidation.Success)
+                {
+                    return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult(dailyScheduleValidation.Message);
+                }
+
                 var scheduleTypeValidation = await ValidateScheduleTypeAndHours(request);
                 if (!scheduleTypeValidation.Success)
                 {
                     return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult(scheduleTypeValidation.Message);
                 }
 
-                // Truyền userId thay vì organization.Id
                 var timeSlotValidation = await ValidateTimeSlot(request.TimeSlotID, userId);
                 if (!timeSlotValidation.Success)
                 {
@@ -64,16 +98,21 @@ public class EmployeeScheduleService : IEmployeeScheduleService
 
                 var schedule = new EmployeeSchedule
                 {
-                    Id = Guid.NewGuid(),
                     EmployeeID = request.EmployeeID,
                     Timestamp = request.Timestamp,
                     WorkingHours = request.WorkingHours,
                     ScheduleType = request.ScheduleType,
                     Code = GenerateCode(typeof(EmployeeSchedule).Name.ToUpper()),
-                    CreatedDate = GetLocalTime(),
-                    TimeSlots = new List<TimeSlot> { timeSlot }
+                    CreatedDate = GetLocalTime()
                 };
                 schedules.Add(schedule);
+
+                var scheduleAssignment = new EmployeeScheduleAssigment
+                {
+                    TimeSlotId = request.TimeSlotID,
+                    AssignedDate = request.Timestamp.Date
+                };
+                scheduleAssignments.Add(scheduleAssignment);
             }
 
             await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>().AddRangeAsync(schedules);
@@ -81,7 +120,20 @@ public class EmployeeScheduleService : IEmployeeScheduleService
 
             if (!result)
             {
-                return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Error saving schedules");
+                return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Lỗi khi lưu lịch trình");
+            }
+
+            for (int i = 0; i < schedules.Count; i++)
+            {
+                scheduleAssignments[i].EmployeeScheduleId = schedules[i].Id;
+            }
+
+            await _unitOfWork.GetRepositoryByEntity<EmployeeScheduleAssigment>().AddRangeAsync(scheduleAssignments);
+            result = await _unitOfWork.SaveChangesAsync();
+
+            if (!result)
+            {
+                return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Lỗi khi lưu lịch trình được đánh dấu");
             }
 
             var responses = _mapper.Map<List<EmployeeScheduleResponse>>(schedules);
@@ -89,8 +141,8 @@ public class EmployeeScheduleService : IEmployeeScheduleService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in creating batch schedules");
-            return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Error creating batch schedules");
+            _logger.LogError(ex, "Lỗi khi tạo lịch trình hàng loạt");
+            return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Lỗi khi tạo lịch trình hàng loạt");
         }
     }
 
@@ -103,7 +155,45 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             var userId = GetCurrentUserId();
             if (!await ValidateCustomerAccess(userId))
             {
-                return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Access denied");
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Truy cập bị từ chối");
+            }
+
+            if (request == null)
+                throw new ArgumentNullException(nameof(request));
+
+            ValidationResult createOrUpdateEmployeeScheduleRequestValidationResult =
+                await _createOrUpdateEmployeeScheduleValidator.ValidateAsync(request);
+            if (!createOrUpdateEmployeeScheduleRequestValidationResult.IsValid)
+            {
+                string errors = string.Join(", ",
+                    createOrUpdateEmployeeScheduleRequestValidationResult.Errors
+                        .Select(temp => temp.ErrorMessage));
+                throw new ArgumentException(errors);
+            }
+
+            var employeeValidation = await ValidateEmployee(request.EmployeeID, userId);
+            if (!employeeValidation.Success)
+            {
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(employeeValidation.Message);
+            }
+
+            var dailyScheduleValidation = await ValidateEmployeeDailySchedule(
+                request.EmployeeID,
+                request.Timestamp,
+                scheduleId);
+            if (!dailyScheduleValidation.Success)
+            {
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(dailyScheduleValidation.Message);
+            }
+
+            var overlapValidation = await ValidateEmployeeScheduleOverlap(
+                request.EmployeeID,
+                request.Timestamp,
+                request.WorkingHours,
+                scheduleId);
+            if (!overlapValidation.Success)
+            {
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(overlapValidation.Message);
             }
 
             var scheduleTypeValidation = await ValidateScheduleTypeAndHours(request);
@@ -121,7 +211,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
 
             var existingSchedule = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
                 .GetQueryable()
-                .Include(s => s.TimeSlots)
+                .Include(s => s.EmployeeScheduleAssigments)
                 .FirstOrDefaultAsync(s => s.Id == scheduleId && !s.IsDeleted);
 
             if (existingSchedule == null)
@@ -139,7 +229,24 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             existingSchedule.WorkingHours = request.WorkingHours;
             existingSchedule.ScheduleType = request.ScheduleType;
             existingSchedule.LastUpdatedDate = GetLocalTime();
-            existingSchedule.TimeSlots = new List<TimeSlot> { timeSlot };
+
+            if (existingSchedule.EmployeeScheduleAssigments.Any())
+            {
+                var existingAssignment = existingSchedule.EmployeeScheduleAssigments.First();
+                existingAssignment.TimeSlotId = request.TimeSlotID;
+                existingAssignment.AssignedDate = request.Timestamp.Date;
+                await _unitOfWork.GetRepositoryByEntity<EmployeeScheduleAssigment>().UpdateAsync(existingAssignment);
+            }
+            else
+            {
+                var newAssignment = new EmployeeScheduleAssigment
+                {
+                    EmployeeScheduleId = existingSchedule.Id,
+                    TimeSlotId = request.TimeSlotID,
+                    AssignedDate = request.Timestamp.Date
+                };
+                await _unitOfWork.GetRepositoryByEntity<EmployeeScheduleAssigment>().AddAsync(newAssignment);
+            }
 
             await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>().UpdateAsync(existingSchedule);
             var result = await _unitOfWork.SaveChangesAsync();
@@ -180,6 +287,55 @@ public class EmployeeScheduleService : IEmployeeScheduleService
         }
 
         return BaseResponse<bool>.SuccessResult(true);
+    }
+
+    private async Task<BaseResponse<bool>> ValidateEmployee(Guid employeeId, Guid userId)
+    {
+        try
+        {
+            var userOrganizations = await _unitOfWork.GetRepositoryByEntity<Organization>()
+                .GetQueryable()
+                .Where(o => o.UserID == userId && !o.IsDeleted)
+                .Select(o => o.Id)
+                .ToListAsync();
+
+            if (!userOrganizations.Any())
+            {
+                _logger.LogWarning("Không tìm thấy tổ chức nào của user {UserId}", userId);
+                return BaseResponse<bool>.ErrorResult("Không tìm thấy tổ chức của người dùng");
+            }
+
+            var companyIds = await _unitOfWork.GetRepositoryByEntity<Company>()
+                .GetQueryable()
+                .Where(c => userOrganizations.Contains(c.OrganizationID) && !c.IsDeleted)
+                .Select(c => c.Id)
+                .ToListAsync();
+
+            var employee = await _unitOfWork.GetRepositoryByEntity<Employee>()
+                .GetQueryable()
+                .Include(e => e.Company)
+                .FirstOrDefaultAsync(e =>
+                    e.Id == employeeId &&
+                    companyIds.Contains(e.CompanyID) &&
+                    userOrganizations.Contains(e.Company.OrganizationID) &&
+                    !e.IsDeleted);
+
+            if (employee == null)
+            {
+                _logger.LogWarning(
+                    "Employee không thuộc về tổ chức của user. EmployeeId: {EmployeeId}, UserId: {UserId}",
+                    employeeId,
+                    userId);
+                return BaseResponse<bool>.ErrorResult("Employee không thuộc về tổ chức của bạn");
+            }
+
+            return BaseResponse<bool>.SuccessResult(true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi xác thực nhân viên cho người dùng {UserId}", userId);
+            throw;
+        }
     }
 
     private async Task<BaseResponse<bool>> ValidateTimeSlot(Guid timeSlotId, Guid userId)
@@ -231,7 +387,84 @@ public class EmployeeScheduleService : IEmployeeScheduleService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error validating TimeSlot for user {UserId}", userId);
+            _logger.LogError(ex, "Lỗi xác thực thời gian cho người dùng {UserId}", userId);
+            throw;
+        }
+    }
+
+    private async Task<BaseResponse<bool>> ValidateEmployeeDailySchedule(
+        Guid employeeId,
+        DateTime timestamp,
+        Guid? excludeScheduleId = null)
+    {
+        try
+        {
+            var query = _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                .GetQueryable()
+                .Where(s => s.EmployeeID == employeeId &&
+                            !s.IsDeleted &&
+                            s.Timestamp.Date == timestamp.Date);
+
+            if (excludeScheduleId.HasValue)
+            {
+                query = query.Where(s => s.Id != excludeScheduleId.Value);
+            }
+
+            var existingSchedule = await query.FirstOrDefaultAsync();
+
+            if (existingSchedule != null)
+            {
+                return BaseResponse<bool>.ErrorResult(
+                    $"Nhân viên đã được phân công lịch làm việc vào ngày {timestamp.Date:dd/MM/yyyy}");
+            }
+
+            return BaseResponse<bool>.SuccessResult(true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi xác thực lịch trình chồng chéo cho nhân viên {EmployeeId}", employeeId);
+            throw;
+        }
+    }
+
+    private async Task<BaseResponse<bool>> ValidateEmployeeScheduleOverlap(
+        Guid employeeId,
+        DateTime timestamp,
+        double workingHours,
+        Guid? excludeScheduleId = null)
+    {
+        try
+        {
+            var startTime = timestamp;
+            var endTime = timestamp.AddHours(workingHours);
+
+            var query = _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                .GetQueryable()
+                .Where(s => s.EmployeeID == employeeId &&
+                            !s.IsDeleted);
+
+            if (excludeScheduleId.HasValue)
+            {
+                query = query.Where(s => s.Id != excludeScheduleId.Value);
+            }
+
+            var hasOverlap = await query.AnyAsync(s =>
+                (startTime >= s.Timestamp && startTime < s.Timestamp.AddHours(s.WorkingHours)) ||
+                (endTime > s.Timestamp && endTime <= s.Timestamp.AddHours(s.WorkingHours)) ||
+                (startTime <= s.Timestamp && endTime >= s.Timestamp.AddHours(s.WorkingHours))
+            );
+
+            if (hasOverlap)
+            {
+                return BaseResponse<bool>.ErrorResult(
+                    "Nhân viên đã có lịch làm việc trong khoảng thời gian này");
+            }
+
+            return BaseResponse<bool>.SuccessResult(true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi xác thực lịch trình chồng chéo cho nhân viên {EmployeeId}", employeeId);
             throw;
         }
     }
@@ -243,7 +476,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
 
         if (uidClaim == null || !Guid.TryParse(uidClaim.Value, out var userId))
         {
-            throw new UnauthorizedAccessException("User not authenticated");
+            throw new UnauthorizedAccessException("Người dùng không xác thực");
         }
 
         return userId;

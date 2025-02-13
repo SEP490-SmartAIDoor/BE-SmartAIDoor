@@ -42,7 +42,7 @@ public class TimeSlotController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error creating time slots");
+            _logger.LogError(ex, "Lỗi khi tạo khung giờ làm việc");
             return StatusCode(StatusCodes.Status500InternalServerError,
                 BaseResponse<List<TimeSlotLocationResponse>>.ErrorResult("Internal server error"));
         }
@@ -63,7 +63,25 @@ public class TimeSlotController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error updating device with ID {Id}", id);
+            _logger.LogError(ex, "Lỗi khi cập nhật khung giờ làm việc với {Id}", id);
+            return StatusCode(500, BaseResponse<TimeSlotLocationResponse>.ErrorResult("Internal server error"));
+        }
+    }
+
+    [HttpDelete("{id}")]
+    public async Task<ActionResult<BaseResponse<bool>>> Delete(Guid id)
+    {
+        try
+        {
+            var response = await _timeSlotService.DeleteAsync(id);
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi xoá khung giờ làm việc với {Id}", id);
             return StatusCode(500, BaseResponse<TimeSlotLocationResponse>.ErrorResult("Internal server error"));
         }
     }

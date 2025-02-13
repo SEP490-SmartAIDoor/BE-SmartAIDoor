@@ -131,6 +131,9 @@ public class TimeSlotService : ITimeSlotService
                     "Truy cập bị từ chối. Bạn không phải là khách hàng");
             }
 
+            if (request == null)
+                throw new ArgumentNullException(nameof(request));
+
             ValidationResult updateTimeSlotLocationRequestValidationResult =
                 await _updateTimeSlotValidator.ValidateAsync(request);
             if (!updateTimeSlotLocationRequestValidationResult.IsValid)
@@ -208,6 +211,69 @@ public class TimeSlotService : ITimeSlotService
             _logger.LogError(ex, "Lỗi khi cập nhật khung giờ {TimeSlotId}", id);
             return BaseResponse<TimeSlotLocationResponse>.ErrorResult(
                 "Đã xảy ra lỗi khi cập nhật khung giờ làm việc");
+        }
+    }
+
+    public async Task<BaseResponse<bool>> DeleteAsync(Guid timeSlotId)
+    {
+        try
+        {
+            var userId = GetCurrentUserId();
+
+            if (!await ValidateCustomerRole(userId))
+            {
+                _logger.LogError("Người dùng {UserId} không phải là khách hàng", userId);
+                return BaseResponse<bool>.ErrorResult(
+                    "Truy cập bị từ chối. Bạn không phải là khách hàng");
+            }
+
+            var timeSlot = await _unitOfWork.GetRepositoryByEntity<TimeSlot>()
+                .GetQueryable()
+                .Include(ts => ts.Location)
+                .ThenInclude(l => l.Company)
+                .Include(ts => ts.EmployeeScheduleAssigments)
+                .FirstOrDefaultAsync(ts => ts.Id == timeSlotId && !ts.IsDeleted);
+
+            if (timeSlot == null)
+            {
+                _logger.LogWarning("Không tìm thấy TimeSlot với Id {TimeSlotId}", timeSlotId);
+                return BaseResponse<bool>.ErrorResult("Không tìm thấy khung giờ làm việc");
+            }
+
+            var locationValidation = await ValidateLocations(new List<Guid> { timeSlot.LocationID }, userId);
+            if (!locationValidation.IsValid)
+            {
+                return BaseResponse<bool>.ErrorResult("Bạn không có quyền xóa khung giờ này");
+            }
+
+            if (timeSlot.EmployeeScheduleAssigments.Any(esa => !esa.IsDeleted))
+            {
+                _logger.LogWarning(
+                    "TimeSlot {TimeSlotId} đang được sử dụng trong lịch làm việc của nhân viên",
+                    timeSlotId);
+                return BaseResponse<bool>.ErrorResult(
+                    "Không thể xóa khung giờ đang được sử dụng trong lịch làm việc của nhân viên");
+            }
+
+            timeSlot.IsDeleted = true;
+            timeSlot.LastUpdatedBy = "CUSTOMER";
+            timeSlot.LastUpdatedDate = GetLocalTime();
+
+            await _unitOfWork.GetRepositoryByEntity<TimeSlot>().UpdateAsync(timeSlot);
+            var result = await _unitOfWork.SaveChangesAsync();
+
+            if (!result)
+            {
+                _logger.LogError("Lỗi khi xóa TimeSlot {TimeSlotId}", timeSlotId);
+                return BaseResponse<bool>.ErrorResult("Lỗi khi xóa khung giờ làm việc");
+            }
+
+            return BaseResponse<bool>.SuccessResult(true, "Xóa khung giờ làm việc thành công");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi xóa TimeSlot {TimeSlotId}", timeSlotId);
+            return BaseResponse<bool>.ErrorResult("Đã xảy ra lỗi khi xóa khung giờ làm việc");
         }
     }
 
@@ -311,7 +377,7 @@ public class TimeSlotService : ITimeSlotService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error validating locations for user {UserId}", userId);
+            _logger.LogError(ex, "Vị trí xác nhận lỗi cho người dùng {UserId}", userId);
             throw;
         }
     }
@@ -323,7 +389,7 @@ public class TimeSlotService : ITimeSlotService
 
         return userRole == "CUSTOMER";
     }
-    
+
     private Guid GetCurrentUserId()
     {
         var uidClaim = _httpContextAccessor.HttpContext?.User.Claims
@@ -331,7 +397,7 @@ public class TimeSlotService : ITimeSlotService
 
         if (uidClaim == null || !Guid.TryParse(uidClaim.Value, out var userId))
         {
-            throw new UnauthorizedAccessException("User not authenticated");
+            throw new UnauthorizedAccessException("Người dùng không được xác thực");
         }
 
         return userId;

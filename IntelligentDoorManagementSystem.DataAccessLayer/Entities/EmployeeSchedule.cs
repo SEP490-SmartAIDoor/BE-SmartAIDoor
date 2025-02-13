@@ -10,5 +10,5 @@ public class EmployeeSchedule : BaseEntity
     public ScheduleType ScheduleType { get; set; }
 
     public virtual Employee Employee { get; set; }
-    public virtual ICollection<TimeSlot> TimeSlots { get; set; }
+    public virtual ICollection<EmployeeScheduleAssigment> EmployeeScheduleAssigments { get; set; }
 }

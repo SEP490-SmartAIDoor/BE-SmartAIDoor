@@ -60,6 +60,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<UserRole> UserRoles { get; set; }
     public DbSet<DeviceAssigment> DeviceAssigments { get; set; }
     public DbSet<GateAssignment> GateAssignments { get; set; }
+    public DbSet<EmployeeScheduleAssigment> EmployeeScheduleAssigments { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -187,15 +188,20 @@ public class ApplicationDbContext : DbContext
             .WithMany(e => e.EmployeeSchedules)
             .HasForeignKey(es => es.EmployeeID);
 
+        modelBuilder.Entity<EmployeeScheduleAssigment>()
+            .HasOne(esa => esa.EmployeeSchedule)
+            .WithMany(es => es.EmployeeScheduleAssigments)
+            .HasForeignKey(esa => esa.EmployeeScheduleId);
+
+        modelBuilder.Entity<EmployeeScheduleAssigment>()
+            .HasOne(esa => esa.TimeSlot)
+            .WithMany(ts => ts.EmployeeScheduleAssigments)
+            .HasForeignKey(esa => esa.TimeSlotId);
+
         modelBuilder.Entity<TimeSlot>()
             .HasOne(ts => ts.Location)
             .WithMany(l => l.TimeSlots)
             .HasForeignKey(ts => ts.LocationID);
-
-        modelBuilder.Entity<TimeSlot>()
-            .HasOne(ts => ts.EmployeeSchedule)
-            .WithMany(es => es.TimeSlots)
-            .HasForeignKey(ts => ts.ScheduleID);
 
         modelBuilder.Entity<AccessLog>()
             .HasOne(al => al.EmployeeFace)

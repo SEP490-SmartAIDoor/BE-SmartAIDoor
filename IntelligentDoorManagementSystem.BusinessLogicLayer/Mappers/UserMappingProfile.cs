@@ -2,6 +2,7 @@
 using BusinessLogicLayer.Models.Requests.UserRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace BusinessLogicLayer.Mappers;
 
@@ -13,31 +14,23 @@ public class UserMappingProfile : Profile
 
         CreateMap<ApplicationUser, UserDetailResponse>()
             .ForMember(dest => dest.UserRoles, opt => opt.MapFrom(src => src.UserRoles))
-            .ForMember(dest => dest.Orders, opt => opt.MapFrom(src => src.Orders))
-            .ForMember(dest => dest.Organizations, opt => opt.MapFrom(src => src.Organizations))
-            .ForMember(dest => dest.SupportTickets, opt => opt.MapFrom(src => src.SupportTickets));
+            .ForMember(dest => dest.Orders, opt => opt.MapFrom(src => src.Orders));
 
         CreateMap<UserRole, UserRoleResponse>()
             .ForMember(dest => dest.RoleName, opt => opt.MapFrom(src => src.Role.RoleName));
 
         CreateMap<Order, OrderResponse>()
             .ForMember(dest => dest.OrderType, opt => opt.MapFrom(src => src.OrderType.ToString()))
-            .ForMember(dest => dest.OrderStatus, opt => opt.MapFrom(src => src.OrderStatus.ToString()))
+            .ForMember(dest => dest.OrderStatus, opt => opt.MapFrom(src => src.OrderStatus))
             .ForMember(dest => dest.Subscription,
-                opt => opt.MapFrom(src => src.OrderSubscriptions.FirstOrDefault().Subscription))
+                opt => opt.MapFrom(src => src.OrderStatus == OrderStatus.COMPLETED 
+                    ? src.OrderSubscriptions.FirstOrDefault().Subscription 
+                    : null))
             .ForMember(dest => dest.OrderDetailID, opt => opt.Ignore())
-            .ForMember(dest => dest.OrderDate, opt => opt.Ignore())
             .ForMember(dest => dest.TotalEmployees, opt => opt.Ignore())
             .ForMember(dest => dest.TotalDevices, opt => opt.Ignore())
             .ForMember(dest => dest.BasePrice, opt => opt.Ignore())
             .ForMember(dest => dest.AddonQuantity, opt => opt.Ignore());
-
-
-        CreateMap<Organization, OrganizationResponse>()
-            .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.Status.ToString()));
-
-        CreateMap<SupportTicket, SupportTicketResponse>()
-            .ForMember(dest => dest.TicketType, opt => opt.MapFrom(src => src.TicketType.ToString()));
 
         CreateMap<UpdateUserRequest, ApplicationUser>()
             .ForMember(dest => dest.Id, opt => opt.Ignore())

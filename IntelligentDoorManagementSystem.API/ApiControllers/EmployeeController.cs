@@ -3,84 +3,108 @@ using BusinessLogicLayer.ServiceContracts;
 using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeResponse;
 
-namespace IntelligentDoorManagementSystem.API.ApiControllers;
-[ApiController]
-[Route("api/[controller]")]
-public class EmployeeController : ControllerBase
+namespace IntelligentDoorManagementSystem.API.ApiControllers
 {
-    private readonly IEmployeeService _employeeService;
-
-    public EmployeeController(IEmployeeService employeeService)
+    [ApiController]
+    [Route("api/[controller]")]
+    public class EmployeeController : ControllerBase
     {
-        _employeeService = employeeService;
-    }
-
-    [HttpGet]
-    public async Task<IActionResult> GetEmployees(
-        [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 10,
-        [FromQuery] string sortBy = "",
-        [FromQuery] string sortDirection = "asc",
-        [FromQuery] string searchTerm = "",
-        [FromQuery] Guid companyId = default)
-    {
-        var response = await _employeeService.GetEmployeesByCompanyIdAsync(pageNumber, pageSize, sortBy, sortDirection, searchTerm, companyId);
-        return Ok(response);
-    }
+        private readonly IEmployeeService _employeeService;
     
-    [HttpGet("{id}")]
-    public async Task<IActionResult> GetEmployeeDetail(Guid id)
-    {
-        try
+        public EmployeeController(IEmployeeService employeeService)
         {
-            var employeeDetail = await _employeeService.GetByIdAsync(id);
-            return Ok(BaseResponse<EmployeeDetailResponse>.SuccessResult(employeeDetail, "User retrieved successfully."));
+            _employeeService = employeeService;
         }
-        catch (Exception e)
-        {
-            return BadRequest(BaseResponse<EmployeeDetailResponse>.ErrorResult(e.Message, new List<string> { e.ToString() }));
-        }
-    }
     
-    [HttpPost]
+        [HttpGet]
+        public async Task<IActionResult> GetEmployees(
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string sortBy = "",
+            [FromQuery] string sortDirection = "asc",
+            [FromQuery] string searchTerm = "",
+            [FromQuery] Guid companyId = default)
+        {
+            try
+            {
+                var response = await _employeeService.GetEmployeesByCompanyIdAsync(pageNumber, pageSize, sortBy, sortDirection, searchTerm, companyId);
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(BaseListResponse<EmployeeResponse>.ErrorResult(
+                    $"Error retrieving employees: {ex.Message}", 
+                    new List<string> { ex.ToString() }
+                ));
+            }
+        }
+    
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetEmployeeDetail(Guid id)
+        {
+            try
+            {
+                var response = await _employeeService.GetByIdAsync(id);
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(BaseResponse<EmployeeDetailResponse>.ErrorResult(
+                    ex.Message, 
+                    new List<string> { ex.ToString() }
+                ));
+            }
+        }
+    
+        [HttpPost]
         public async Task<IActionResult> CreateEmployee([FromBody] EmployeeCreateOrUpdateRequest request)
         {
             try
             {
-                var employeeDetail = await _employeeService.CreateEmployeeAsync(request);
-                return Ok(BaseResponse<EmployeeDetailResponse>.SuccessResult(employeeDetail, "Employee created successfully."));
+                var response = await _employeeService.CreateEmployeeAsync(request);
+                return Ok(response);
             }
             catch (Exception ex)
             {
-                return BadRequest(BaseResponse<EmployeeDetailResponse>.ErrorResult(ex.Message, new List<string> { ex.ToString() }));
+                return BadRequest(BaseResponse<EmployeeDetailResponse>.ErrorResult(
+                    ex.Message, 
+                    new List<string> { ex.ToString() }
+                ));
             }
         }
-        
+    
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateEmployee(Guid id, [FromBody] EmployeeCreateOrUpdateRequest request)
         {
             try
             {
-                var employeeDetail = await _employeeService.UpdateEmployeeAsync(id, request);
-                return Ok(BaseResponse<EmployeeDetailResponse>.SuccessResult(employeeDetail, "Employee updated successfully."));
+                var response = await _employeeService.UpdateEmployeeAsync(id, request);
+                return Ok(response);
             }
             catch (Exception ex)
             {
-                return BadRequest(BaseResponse<EmployeeDetailResponse>.ErrorResult(ex.Message, new List<string> { ex.ToString() }));
+                return BadRequest(BaseResponse<EmployeeDetailResponse>.ErrorResult(
+                    ex.Message, 
+                    new List<string> { ex.ToString() }
+                ));
             }
         }
-        
+    
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteEmployee(Guid id)
         {
             try
             {
-                await _employeeService.DeleteEmployeeAsync(id);
-                return Ok(BaseResponse<string>.SuccessResult("Employee deleted successfully.", "Employee deleted successfully."));
+                var response = await _employeeService.DeleteEmployeeAsync(id);
+                return Ok(response);
             }
             catch (Exception ex)
             {
-                return BadRequest(BaseResponse<string>.ErrorResult(ex.Message, new List<string> { ex.ToString() }));
+                return BadRequest(BaseResponse<string>.ErrorResult(
+                    ex.Message, 
+                    new List<string> { ex.ToString() }
+                ));
             }
         }
+    }
 }

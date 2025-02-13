@@ -40,7 +40,7 @@ public class EmployeeService : IEmployeeService
             query = query.OrderBy($"{sortBy} {sortDirection}");
         }
         query = query.Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize);
+                     .Take(pageSize);
         var employees = await query.ToListAsync();
         var mappedEmployee = _mapper.Map<IEnumerable<EmployeeResponse>>(employees);
         return BaseListResponse<EmployeeResponse>.SuccessResult(
@@ -52,7 +52,7 @@ public class EmployeeService : IEmployeeService
         );
     }
 
-    public async Task<EmployeeDetailResponse> GetByIdAsync(Guid id)
+    public async Task<BaseResponse<EmployeeDetailResponse>> GetByIdAsync(Guid id)
     {
         var repository = _unitOfWork.GetRepositoryByEntity<Employee>();
         var employee = await repository.GetQueryable()
@@ -61,57 +61,53 @@ public class EmployeeService : IEmployeeService
             .Include(e => e.EmployeeSchedules.Where(es => es.IsDeleted == false))
             .FirstOrDefaultAsync(e => e.Id == id);
         if (employee == null)
-            throw new Exception("Employee not found!");
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Employee not found!");
         if (employee.IsDeleted)
-            throw new Exception("Employee has been deleted!");
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Employee has been deleted!");
         var response = _mapper.Map<EmployeeDetailResponse>(employee);
-        return response;
+        return BaseResponse<EmployeeDetailResponse>.SuccessResult(response, "Employee retrieved successfully");
     }
 
-    public async Task<EmployeeDetailResponse> CreateEmployeeAsync(EmployeeCreateOrUpdateRequest request)
+    public async Task<BaseResponse<EmployeeDetailResponse>> CreateEmployeeAsync(EmployeeCreateOrUpdateRequest request)
     {
         var validationResult = await _validator.ValidateAsync(request);
         if (!validationResult.IsValid)
         {
-            var errorMessages = string.Join(
-                ", ",
-                validationResult.Errors.Select(e => e.ErrorMessage)
-            );
-            throw new Exception($"Validation failed: {errorMessages}");
+            var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult($"Validation failed: {errorMessages}");
         }
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
         var employee = _mapper.Map<Employee>(request);
         employee.Id = Guid.NewGuid();
         employee.IsDeleted = false;
-        employeeRepository.AddAsync(employee);
+        await employeeRepository.AddAsync(employee);
         await _unitOfWork.SaveChangesAsync();
-        return _mapper.Map<EmployeeDetailResponse>(employee);
+        var response = _mapper.Map<EmployeeDetailResponse>(employee);
+        return BaseResponse<EmployeeDetailResponse>.SuccessResult(response, "Employee created successfully");
     }
 
-    public async Task<EmployeeDetailResponse> UpdateEmployeeAsync(Guid id, EmployeeCreateOrUpdateRequest request)
+    public async Task<BaseResponse<EmployeeDetailResponse>> UpdateEmployeeAsync(Guid id, EmployeeCreateOrUpdateRequest request)
     {
         var validationResult = await _validator.ValidateAsync(request);
         if (!validationResult.IsValid)
         {
-            var errorMessages = string.Join(
-                ", ",
-                validationResult.Errors.Select(e => e.ErrorMessage)
-            );
-            throw new Exception($"Validation failed: {errorMessages}");
+            var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult($"Validation failed: {errorMessages}");
         }
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
         var employee = await employeeRepository.GetById(id);
         if (employee == null || employee.IsDeleted)
         {
-            throw new Exception("Employee not found or has been deleted!");
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Employee not found or has been deleted!");
         }
         _mapper.Map(request, employee);
         employeeRepository.Update(employee);
         await _unitOfWork.SaveChangesAsync();
-        return _mapper.Map<EmployeeDetailResponse>(employee);
+        var response = _mapper.Map<EmployeeDetailResponse>(employee);
+        return BaseResponse<EmployeeDetailResponse>.SuccessResult(response, "Employee updated successfully");
     }
 
-    public async Task DeleteEmployeeAsync(Guid id)
+    public async Task<BaseResponse<bool>> DeleteEmployeeAsync(Guid id)
     {
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
         var employee = await employeeRepository.GetQueryable()
@@ -119,14 +115,15 @@ public class EmployeeService : IEmployeeService
             .FirstOrDefaultAsync(e => e.Id == id);
         if (employee == null || employee.IsDeleted)
         {
-            throw new Exception("Nhân viên không tìm thấy hoặc đã bị xóa!");
+            return BaseResponse<bool>.ErrorResult("Employee not found or already deleted!");
         }
         var today = DateTime.Today;
         if (employee.EmployeeSchedules.Any(schedule => schedule.Timestamp.Date == today))
         {
-            throw new Exception("Không thể xóa nhân viên khi đang có lịch làm!");
+            return BaseResponse<bool>.ErrorResult("Cannot delete employee when there is a schedule for today!");
         }
         employeeRepository.Delete(employee);
         await _unitOfWork.SaveChangesAsync();
+        return BaseResponse<bool>.SuccessResult(true, "Employee deleted successfully");
     }
 }

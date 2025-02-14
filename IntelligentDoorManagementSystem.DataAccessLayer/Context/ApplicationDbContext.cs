@@ -61,6 +61,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<DeviceAssigment> DeviceAssigments { get; set; }
     public DbSet<GateAssignment> GateAssignments { get; set; }
     public DbSet<EmployeeScheduleAssigment> EmployeeScheduleAssigments { get; set; }
+    public DbSet<CompanyModel> CompanyModels { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -230,10 +231,22 @@ public class ApplicationDbContext : DbContext
 
         modelBuilder
             .Entity<Order>()
-            .HasOne(o => o.Subscription)
-            .WithMany(s => s.Orders)
-            .HasForeignKey(o => o.SubscriptionId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .HasOne(o => o.Company)
+            .WithMany(c => c.Orders)
+            .HasForeignKey(o => o.CompanyId);
+
+        modelBuilder.Entity<OrderSubscription>()
+            .HasKey(os => new { os.OrderId, os.SubscriptionId });
+
+        modelBuilder.Entity<OrderSubscription>()
+            .HasOne(os => os.Order)
+            .WithMany(o => o.OrderSubscriptions)
+            .HasForeignKey(os => os.OrderId);
+
+        modelBuilder.Entity<OrderSubscription>()
+            .HasOne(os => os.Subscription)
+            .WithMany(s => s.OrderSubscriptions)
+            .HasForeignKey(os => os.SubscriptionId);
 
         modelBuilder.Entity<Invoice>()
             .HasOne(i => i.Order)
@@ -260,5 +273,42 @@ public class ApplicationDbContext : DbContext
             .HasOne(st => st.ApplicationUser)
             .WithMany(u => u.SupportTickets)
             .HasForeignKey(st => st.UserID);
+
+        modelBuilder
+            .Entity<Payment>()
+            .HasOne(p => p.ApplicationUser)
+            .WithMany()
+            .HasForeignKey(p => p.UserId);
+
+        modelBuilder
+            .Entity<Payment>()
+            .HasOne(p => p.Order)
+            .WithOne(o => o.Payment)
+            .HasForeignKey<Payment>(p => p.OrderId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder
+            .Entity<Transaction>()
+            .HasOne(t => t.ApplicationUser)
+            .WithMany()
+            .HasForeignKey(t => t.UserID);
+
+        modelBuilder
+            .Entity<Transaction>()
+            .HasOne(t => t.Payment)
+            .WithMany()
+            .HasForeignKey(t => t.PaymentId);
+
+        modelBuilder
+            .Entity<Transaction>()
+            .HasOne(t => t.Order)
+            .WithMany()
+            .HasForeignKey(t => t.OrderId);
+
+        modelBuilder.Entity<CompanyModel>()
+            .HasOne(cm => cm.Company)
+            .WithMany(c => c.CompanyModels)
+            .HasForeignKey(cm => cm.CompanyID)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

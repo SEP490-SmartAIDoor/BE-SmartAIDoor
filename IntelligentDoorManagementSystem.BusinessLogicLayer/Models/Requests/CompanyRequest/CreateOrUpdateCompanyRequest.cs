@@ -12,7 +12,7 @@ namespace BusinessLogicLayer.Models.Requests.CompanyRequest
     {
         public string CompanyName { get; set; }
         public Guid OrganizationID { get; set; }
-        public Guid CompanyTypeID { get; set; }
         public CreateOrUpdateLocationRequest Location { get; set; }
+        public int EmployeeCount { get; set; }
     }
 }

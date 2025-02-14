@@ -1,19 +1,20 @@
+using System.Text;
+using System.Text.Json.Serialization;
+using FluentValidation.AspNetCore;
+using IntelligentDoorManagementSystem.API.Middlewares;
+using IntelligentDoorManagementSystem.API.OperationFilters;
+using IntelligentDoorManagementSystem.API.TransformOutbound;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Any;
+using Microsoft.OpenApi.Models;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
-using System.Text;
-using FluentValidation.AspNetCore;
-using IntelligentDoorManagementSystem.API.Middlewares;
-using Microsoft.OpenApi.Any;
-using Microsoft.OpenApi.Models;
 using StackExchange.Redis;
-using IntelligentDoorManagementSystem.API.OperationFilters;
-using System.Text.Json.Serialization;
-using IntelligentDoorManagementSystem.API.TransformOutbound;
-using Microsoft.AspNetCore.Mvc.ApplicationModels;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,7 +46,8 @@ builder.Services.AddControllers(options =>
 // Add services to the container.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
-
+// Connect MoMoAPI
+builder.Services.Configure<MomoOption>(builder.Configuration.GetSection("MomoAPI"));
 // Configure JWT authentication
 var jwtSettings = builder.Configuration.GetSection("JWT");
 var secretKey = jwtSettings.GetValue<string>("SecretKey");

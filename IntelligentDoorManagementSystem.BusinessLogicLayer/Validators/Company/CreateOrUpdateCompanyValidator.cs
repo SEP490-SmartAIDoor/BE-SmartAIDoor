@@ -24,10 +24,6 @@ namespace BusinessLogicLayer.Validators.Company
                 .NotNull()
                 .WithMessage("Organization ID is required.");
 
-            RuleFor(x => x.CompanyTypeID)
-                .NotEmpty()
-                .NotNull()
-                .WithMessage("Company type ID is required.");
 
             RuleFor(x => x.Location).SetValidator(new CreateOrUpdateLocationValidator());
         }

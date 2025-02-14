@@ -4,8 +4,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+    <UserSecretsId>a881561e-fbc8-49f0-9c2b-237930ffcb7e</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.23.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.12" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.2" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.2">
@@ -22,23 +24,14 @@
     <PackageReference Include="Microsoft.ML.ImageAnalytics" Version="4.0.1" />
     <PackageReference Include="Microsoft.ML.TensorFlow" Version="4.0.1" />
     <PackageReference Include="Microsoft.ML.Vision" Version="4.0.1" />
+    <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.21.0" />
     <PackageReference Include="Pomelo.EntityFrameworkCore.MySql" Version="8.0.2" />
     <PackageReference Include="SciSharp.TensorFlow.Redist" Version="2.3.1" />
     <PackageReference Include="StackExchange.Redis" Version="2.8.24" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="..\.dockerignore">
-      <Link>.dockerignore</Link>
-    </Content>
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\IntelligentDoorManagementSystem.BusinessLogicLayer\IntelligentDoorManagementSystem.BusinessLogicLayer.csproj" />
     <ProjectReference Include="..\IntelligentDoorManagementSystem.MLService\IntelligentDoorManagementSystem.MLService.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Update="docker-compose.yml">
-      <DependentUpon>Dockerfile</DependentUpon>
-    </None>
   </ItemGroup>
 </Project>

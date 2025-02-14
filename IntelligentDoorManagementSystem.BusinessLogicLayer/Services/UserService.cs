@@ -32,6 +32,7 @@ public class UserService : IUserService
             query = query.Where(u => u.PersonName.Contains(searchTerm) || u.Email.Contains(searchTerm));
         query = query.Where(u => u.IsDeleted == false);
         query = query.Where(u => u.UserRoles.Count() == 1 && u.UserRoles.Any(ur => ur.Role.RoleName == "CUSTOMER"));
+        query = query.OrderByDescending(u => u.CreatedDate);
         var totalCount = await query.CountAsync();
         if (!string.IsNullOrWhiteSpace(sortBy))
         {
@@ -64,12 +65,12 @@ public class UserService : IUserService
             .Include(u => u.Organizations)
             .Include(u => u.SupportTickets)
             .FirstOrDefaultAsync(u => u.Id == id);
-        
+
         if (user == null)
             return BaseResponse<UserDetailResponse>.ErrorResult("User not found!");
         if (user.IsDeleted)
             return BaseResponse<UserDetailResponse>.ErrorResult("User has been deleted!");
-        
+
         var response = _mapper.Map<UserDetailResponse>(user);
         return BaseResponse<UserDetailResponse>.SuccessResult(response, "User retrieved successfully");
     }
@@ -87,7 +88,7 @@ public class UserService : IUserService
         var user = await repository.GetById(id);
         if (user == null)
             return BaseResponse<bool>.ErrorResult("User not found!");
-        
+
         _mapper.Map(request, user);
         await repository.UpdateAsync(user);
         await _unitOfWork.SaveChangesAsync();
@@ -102,12 +103,12 @@ public class UserService : IUserService
             .ThenInclude(ur => ur.Role)
             .Include(u => u.Orders)
             .FirstOrDefaultAsync(u => u.Id == id);
-        
+
         if (user == null)
             return BaseResponse<bool>.ErrorResult("User not found!");
         if (user.UserRoles != null && user.UserRoles.Any(ur => ur.Role.RoleName == "ADMIN"))
             return BaseResponse<bool>.ErrorResult("Cannot delete an Admin user.");
-        
+
         var orderRepository = _unitOfWork.GetRepositoryByEntity<Order>();
         if (user.Orders != null)
         {
@@ -116,6 +117,7 @@ public class UserService : IUserService
                 order.IsDeleted = true;
                 await orderRepository.UpdateAsync(order);
             }
+
             await _unitOfWork.SaveChangesAsync();
         }
 

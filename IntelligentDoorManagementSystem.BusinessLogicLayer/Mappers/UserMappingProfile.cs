@@ -22,6 +22,7 @@ public class UserMappingProfile : Profile
         CreateMap<Order, OrderResponse>()
             .ForMember(dest => dest.OrderType, opt => opt.MapFrom(src => src.OrderType.ToString()))
             .ForMember(dest => dest.OrderStatus, opt => opt.MapFrom(src => src.OrderStatus))
+            .ForMember(dest => dest.Code, otp => otp.MapFrom(src => src.Code))
             .ForMember(dest => dest.Subscription,
                 opt => opt.MapFrom(src => src.OrderStatus == OrderStatus.COMPLETED 
                     ? src.OrderSubscriptions.FirstOrDefault().Subscription 

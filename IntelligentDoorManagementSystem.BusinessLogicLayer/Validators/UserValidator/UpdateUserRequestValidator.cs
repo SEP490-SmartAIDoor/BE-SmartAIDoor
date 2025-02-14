@@ -15,5 +15,8 @@ public class UpdateUserRequestValidator : AbstractValidator<UpdateUserRequest>
         RuleFor(x => x.PersonName)
             .NotEmpty()
             .WithMessage("Name is required!");
+        RuleFor(x => x.DateOfBirth)
+            .LessThanOrEqualTo(DateTime.Today)
+            .WithMessage("Ngày sinh không được vượt quá ngày hôm nay");
     }
 }

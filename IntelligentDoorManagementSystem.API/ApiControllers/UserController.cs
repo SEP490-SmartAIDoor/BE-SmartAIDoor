@@ -4,86 +4,106 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse;
 
-namespace IntelligentDoorManagementSystem.API.ApiControllers;
-
-[ApiController]
-[Route("api/[controller]")]
-public class UserController : ControllerBase
+namespace IntelligentDoorManagementSystem.API.ApiControllers
 {
-    private readonly IUserService _userService;
-
-    public UserController(IUserService userService)
+    [ApiController]
+    [Route("api/[controller]")]
+    public class UserController : ControllerBase
     {
-        _userService = userService;
-    }
-
-    [HttpGet]
-    [Authorize(Roles = "ADMIN, MANAGER")]
-    public async Task<IActionResult> GetUsers(
-        [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 10,
-        [FromQuery] string? sortBy = "PersonName",
-        [FromQuery] string? sortDirection = "asc",
-        [FromQuery] string searchTerm = "")
-    {
-        var users = await _userService.GetAllAsync(pageNumber, pageSize, sortBy, sortDirection, searchTerm);
-        return Ok(users);
-    }
-
-    [HttpGet("{id}")]
-    [Authorize(Roles = "ADMIN, MANAGER")]
-    public async Task<IActionResult> GetById(Guid id)
-    {
-        try
+        private readonly IUserService _userService;
+    
+        public UserController(IUserService userService)
         {
-            var user = await _userService.GetByIdAsync(id);
-            if (user == null)
-                return NotFound();
-            return Ok(BaseResponse<UserDetailResponse>.SuccessResult(user, "User retrieved successfully."));
+            _userService = userService;
         }
-        catch (Exception e)
+    
+        [HttpGet]
+        [Authorize(Roles = "ADMIN, MANAGER")]
+        public async Task<IActionResult> GetUsers(
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string? sortBy = "PersonName",
+            [FromQuery] string? sortDirection = "asc",
+            [FromQuery] string searchTerm = "")
         {
-            return Ok(BaseResponse<UserDetailResponse>.ErrorResult(e.Message, new List<string> { e.ToString() }));
+            try
+            {
+                var response = await _userService.GetAllAsync(pageNumber, pageSize, sortBy, sortDirection, searchTerm);
+                return Ok(response);
+            }
+            catch(Exception ex)
+            {
+                return BadRequest(BaseListResponse<UserResponse>.ErrorResult(
+                    $"Error retrieving users: {ex.Message}", new List<string> { ex.ToString() }
+                ));
+            }
         }
-    }
-
-    [HttpPut("{id}")]
-    [Authorize(Roles = "ADMIN, MANAGER")]
-    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateUserRequest updateModel)
-    {
-        if (!ModelState.IsValid)
-            return Ok(BaseResponse<bool>.ErrorResult("Invalid data",
-                ModelState.Values.SelectMany(v => v.Errors.Select(e => e.ErrorMessage)).ToList()));
-
-        try
+    
+        [HttpGet("{id}")]
+        [Authorize(Roles = "ADMIN, MANAGER")]
+        public async Task<IActionResult> GetById(Guid id)
         {
-            var success = await _userService.UpdateAsync(id, updateModel);
-            if (!success)
-                return Ok(BaseResponse<bool>.ErrorResult("User not found!"));
-
-            return Ok(BaseResponse<bool>.SuccessResult(true, "User updated successfully."));
+            try
+            {
+                var response = await _userService.GetByIdAsync(id);
+                if (!response.Success)
+                    return NotFound(response);
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(BaseResponse<UserDetailResponse>.ErrorResult(
+                    ex.Message, new List<string> { ex.ToString() }
+                ));
+            }
         }
-        catch (Exception ex)
+    
+        [HttpPut("{id}")]
+        [Authorize(Roles = "ADMIN, MANAGER")]
+        public async Task<IActionResult> Update(Guid id, [FromBody] UpdateUserRequest updateModel)
         {
-            return Ok(BaseResponse<bool>.ErrorResult(ex.Message, new List<string> { ex.ToString() }));
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(BaseResponse<bool>.ErrorResult(
+                    "Invalid data",
+                    ModelState.Values.SelectMany(v => v.Errors.Select(e => e.ErrorMessage)).ToList()
+                ));
+            }
+    
+            try
+            {
+                var response = await _userService.UpdateAsync(id, updateModel);
+                if (!response.Success)
+                    return NotFound(response);
+    
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(BaseResponse<bool>.ErrorResult(
+                    ex.Message, new List<string> { ex.ToString() }
+                ));
+            }
         }
-    }
-
-    [HttpDelete("{id}")]
-    [Authorize(Roles = "ADMIN")]
-    public async Task<IActionResult> Delete(Guid id)
-    {
-        try
+    
+        [HttpDelete("{id}")]
+        [Authorize(Roles = "ADMIN")]
+        public async Task<IActionResult> Delete(Guid id)
         {
-            var success = await _userService.DeleteAsync(id);
-            if (!success)
-                return Ok(BaseResponse<bool>.ErrorResult("User not found!"));
-
-            return Ok(BaseResponse<bool>.SuccessResult(true, "User deleted successfully."));
-        }
-        catch (Exception ex)
-        {
-            return Ok(BaseResponse<bool>.ErrorResult(ex.Message, new List<string> { ex.ToString() }));
+            try
+            {
+                var response = await _userService.DeleteAsync(id);
+                if (!response.Success)
+                    return NotFound(response);
+    
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(BaseResponse<bool>.ErrorResult(
+                    ex.Message, new List<string> { ex.ToString() }
+                ));
+            }
         }
     }
 }

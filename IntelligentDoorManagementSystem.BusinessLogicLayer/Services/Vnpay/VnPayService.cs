@@ -39,31 +39,51 @@ public class VnPayService : IVnPayService
             .FirstOrDefaultAsync(o => o.Id == model.OrderId);
 
         if (order == null)
-        {
-            throw new Exception("Order not found");
-        }
+            throw new Exception("Không tìm thấy đơn hàng.");
 
         var currentUserId = UserHelper.GetCurrentUserId(context);
         var userPersonName = await GetUserPersonName(currentUserId);
-        var paymentCode = await GeneratePaymentCode("PAY");
 
-        var newPayment = new Payment
+        Payment payment = await _unitOfWork.GetRepositoryByEntity<Payment>()
+            .GetQueryable()
+            .FirstOrDefaultAsync(p => p.OrderId == order.Id &&
+                                      (p.Status == PaymentStatus.FAILED || p.Status == PaymentStatus.PENDING));
+
+        if (payment != null)
         {
-            Id = Guid.NewGuid(),
-            Code = paymentCode,
-            Amount = order.TotalPrice,
-            UserId = Guid.Parse(currentUserId),
-            OrderId = order.Id,
-            PersonName = userPersonName,
-            Status = PaymentStatus.PENDING,
-            Method = PaymentMethod.VNPAY,
-            CreatedDate = DateTime.UtcNow
-        };
+            if (payment.Status == PaymentStatus.FAILED)
+            {
+                payment.Status = PaymentStatus.PENDING;
+                payment.LastUpdatedDate = DateTime.UtcNow;
 
-        await _unitOfWork.GetRepositoryByEntity<Payment>().AddAsync(newPayment);
-        await _unitOfWork.SaveChangesAsync();
+                _unitOfWork.GetRepositoryByEntity<Payment>().Update(payment);
+                await _unitOfWork.SaveChangesAsync();
+            }
+        }
+        else
+        {
+            var paymentCode = await GeneratePaymentCode("PAY");
+            payment = new Payment
+            {
+                Id = Guid.NewGuid(),
+                Code = paymentCode,
+                Amount = order.TotalPrice,
+                UserId = Guid.Parse(currentUserId),
+                OrderId = order.Id,
+                PersonName = userPersonName,
+                Status = PaymentStatus.PENDING,
+                Method = PaymentMethod.VNPAY,
+                CreatedDate = DateTime.UtcNow
+            };
+
+            await _unitOfWork.GetRepositoryByEntity<Payment>().AddAsync(payment);
+            await _unitOfWork.SaveChangesAsync();
+        }
+
+        // 🔢 Xử lý số tiền (VNPay yêu cầu nhân 100)
         var amount = (int)Math.Round(order.TotalPrice, 0) * 100;
 
+        // 🔗 Gửi dữ liệu đến VNPay
         pay.AddRequestData("vnp_Version", _configuration["Vnpay:Version"]);
         pay.AddRequestData("vnp_Command", _configuration["Vnpay:Command"]);
         pay.AddRequestData("vnp_TmnCode", _configuration["Vnpay:TmnCode"]);
@@ -75,23 +95,21 @@ public class VnPayService : IVnPayService
         pay.AddRequestData("vnp_OrderInfo", $"{userPersonName} Order: {order.Code}");
         pay.AddRequestData("vnp_ReturnUrl", urlCallBack);
         pay.AddRequestData("vnp_OrderType", "other");
-        pay.AddRequestData("vnp_TxnRef", paymentCode.Replace("-", ""));
-
+        pay.AddRequestData("vnp_TxnRef", payment.Code.Replace("-", ""));
+        
+        // 🔑 Ký hash để bảo mật
         var sortedQuery = pay.GetSortedQueryString();
-
         var hashSecret = _configuration["Vnpay:HashSecret"];
-        if (string.IsNullOrEmpty(hashSecret)) throw new Exception("Lỗi cấu hình: Vnpay:HashSecret không được tìm thấy");
-
         var secureHash = VnPayLibrary.HmacSha512(hashSecret, sortedQuery);
-
         pay.AddRequestData("vnp_SecureHash", secureHash);
 
+        // 🌍 Tạo URL thanh toán
         var paymentUrl = pay.CreateRequestUrl(_configuration["Vnpay:BaseUrl"]);
-
         _logger.LogInformation($"[DEBUG] Final Payment URL Sent to VNPAY: {paymentUrl}");
 
         return paymentUrl;
     }
+
 
     public PaymentResponse PaymentExecute(IQueryCollection collections)
     {

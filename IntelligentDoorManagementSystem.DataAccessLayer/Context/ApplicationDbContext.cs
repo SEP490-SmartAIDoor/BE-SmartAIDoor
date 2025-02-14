@@ -97,11 +97,6 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<PermissionLevel>());
         modelBuilder.Entity<MaintenanceGate>().Property(mg => mg.Status)
             .HasConversion(new EnumToStringConverter<MaintenanceStatus>());
-
-//         modelBuilder
-//             .Entity<Order>()
-//             .Property(o => o.OrderType)
-//             .HasConversion(new EnumToStringConverter<OrderType>());
         modelBuilder.Entity<Order>().Property(o => o.OrderType)
             .HasConversion(new EnumToStringConverter<OrderType>());
         modelBuilder.Entity<Order>().Property(o => o.OrderStatus)
@@ -122,7 +117,6 @@ public class ApplicationDbContext : DbContext
             .Entity<Payment>()
             .Property(p => p.Status)
             .HasConversion(new EnumToStringConverter<PaymentStatus>());
-
         modelBuilder
             .Entity<Transaction>()
             .Property(t => t.Status)

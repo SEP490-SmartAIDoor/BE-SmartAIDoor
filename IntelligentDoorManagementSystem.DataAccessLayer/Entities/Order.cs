@@ -1,4 +1,5 @@
-﻿using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
+﻿using System.Runtime.InteropServices.JavaScript;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
@@ -14,6 +15,7 @@ public class Order : BaseEntity
     public OrderType OrderType { get; set; }
     public OrderStatus OrderStatus { get; set; }
     // public int AddonQuantity { get; set; }
+    public DateTime ExpiryDate { get; set; }
     public Guid CompanyId { get; set; }
     public virtual ICollection<OrderSubscription> OrderSubscriptions { get; set; }
     public virtual Payment Payment { get; set; }

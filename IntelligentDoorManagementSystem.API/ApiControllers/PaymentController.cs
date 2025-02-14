@@ -6,6 +6,7 @@ using BusinessLogicLayer.ServiceContracts.Momo;
 using BusinessLogicLayer.ServiceContracts.Vnpay;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Vnpay;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 [Route("api/payments")]
 [ApiController]
@@ -77,4 +78,14 @@ public class PaymentController : ControllerBase
     
         return Ok(new { PaymentUrl = url });
     }
+    [HttpPost("retry/{orderId}")]
+    public async Task<ActionResult<BaseResponse<string>>> RetryPayment(Guid orderId, [FromQuery] PaymentMethod paymentMethod)
+    {
+        var response = await _paymentService.RetryPaymentAsync(orderId, paymentMethod);
+        if (!response.Success)
+            return BadRequest(response);
+    
+        return Ok(response);
+    }
+
 }

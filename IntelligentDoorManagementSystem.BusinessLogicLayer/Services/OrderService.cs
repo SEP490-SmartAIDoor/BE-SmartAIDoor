@@ -52,7 +52,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 .FirstOrDefaultAsync(c => c.Id == request.CompanyId);
 
             if (company == null) return BaseResponse<OrderResponse>.ErrorResult("Invalid company.");
-
+            var expiryDate = DateTime.UtcNow.AddMonths(subscriptions.Max(s => s.DurationMonths));
             var order = new Order
             {
                 Id = Guid.NewGuid(),
@@ -65,7 +65,8 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 LastUpdatedBy = userPersonName,
                 CreatedDate = DateTime.UtcNow,
                 LastUpdatedDate = DateTime.UtcNow,
-
+                ExpiryDate = expiryDate,
+                OrderType = OrderType.NEW,
                 Company = company
             };
 

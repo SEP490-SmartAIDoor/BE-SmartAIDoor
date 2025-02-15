@@ -37,8 +37,6 @@ namespace BusinessLogicLayer.Mappers
                     opt => opt.MapFrom(src => false))
                 .ForMember(dest => dest.Company,
                     opt => opt.Ignore())
-                .ForMember(dest => dest.TimeSlots,
-                    opt => opt.Ignore())
                 .ForMember(dest => dest.Rooms,
                     opt => opt.Ignore());
 
@@ -64,9 +62,7 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.LastUpdatedBy,
                     opt => opt.MapFrom(src => src.LastUpdatedBy))
                 .ForMember(dest => dest.IsDeleted,
-                    opt => opt.MapFrom(src => src.IsDeleted))
-                .ForMember(dest => dest.TimeSlots,
-                    opt => opt.MapFrom(src => src.TimeSlots));
+                    opt => opt.MapFrom(src => src.IsDeleted));
         }
     }
 }

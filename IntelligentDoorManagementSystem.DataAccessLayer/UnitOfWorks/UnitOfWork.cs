@@ -24,12 +24,10 @@ public class UnitOfWork : BaseUnitOfWork<ApplicationDbContext>, IUnitOfWork
     public IPaymentRepository PaymentRepository => GetRepository<IPaymentRepository>();
     public ILocationRepository LocationRepository => GetRepository<ILocationRepository>();
     public ICompanyRepository CompanyRepository => GetRepository<ICompanyRepository>();
-    public IOrganizationRepository OrganizationRepository => GetRepository<IOrganizationRepository>();
     public IDeviceRepository DeviceRepository => GetRepository<IDeviceRepository>();
     public IGateRepository GateRepository => GetRepository<IGateRepository>();
     public IRoomRepository RoomRepository => GetRepository<IRoomRepository>();
     public IGateAssignmentRepository GateAssignmentRepository => GetRepository<IGateAssignmentRepository>();
     public IEmployeeScheduleRepository EmployeeScheduleRepository => GetRepository<IEmployeeScheduleRepository>();
     public IEmployeeRepository EmployeeRepository => GetRepository<IEmployeeRepository>();
-    public ITimeSlotRepository TimeSlotRepository => GetRepository<ITimeSlotRepository>();
 }

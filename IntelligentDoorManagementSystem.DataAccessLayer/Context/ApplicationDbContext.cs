@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using DataAccessLayer.Entities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.Configuration;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
@@ -52,15 +53,15 @@ public class ApplicationDbContext : DbContext
     public DbSet<Order> Orders { get; set; }
     public DbSet<Organization> Organizations { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
+    public DbSet<Payment> Payments { get; set; }
+    public DbSet<Transaction> Transactions { get; set; }
     public DbSet<Role> Roles { get; set; }
     public DbSet<Room> Rooms { get; set; }
     public DbSet<Subscription> Subscriptions { get; set; }
     public DbSet<SupportTicket> SupportTickets { get; set; }
-    public DbSet<TimeSlot> TimeSlots { get; set; }
     public DbSet<UserRole> UserRoles { get; set; }
-    public DbSet<DeviceAssigment> DeviceAssigments { get; set; }
+    public DbSet<DeviceAssignment> DeviceAssignments { get; set; }
     public DbSet<GateAssignment> GateAssignments { get; set; }
-    public DbSet<EmployeeScheduleAssigment> EmployeeScheduleAssigments { get; set; }
     public DbSet<CompanyModel> CompanyModels { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -99,6 +100,10 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<MaintenanceStatus>());
         modelBuilder.Entity<Order>().Property(o => o.OrderType)
             .HasConversion(new EnumToStringConverter<OrderType>());
+        modelBuilder.Entity<Payment>().Property(p => p.Status)
+            .HasConversion(new EnumToStringConverter<PaymentStatus>());
+        modelBuilder.Entity<Transaction>().Property(t => t.Status)
+            .HasConversion(new EnumToStringConverter<PaymentTransactionStatus>());
         modelBuilder.Entity<Order>().Property(o => o.OrderStatus)
             .HasConversion(new EnumToStringConverter<OrderStatus>());
         modelBuilder.Entity<Organization>().Property(o => o.Status)
@@ -149,14 +154,14 @@ public class ApplicationDbContext : DbContext
             .WithMany(l => l.Rooms)
             .HasForeignKey(r => r.LocationID);
 
-        modelBuilder.Entity<DeviceAssigment>()
+        modelBuilder.Entity<DeviceAssignment>()
             .HasOne(da => da.Device)
-            .WithMany(d => d.DeviceAssigments)
+            .WithMany(d => d.DeviceAssignments)
             .HasForeignKey(da => da.DeviceID);
 
-        modelBuilder.Entity<DeviceAssigment>()
+        modelBuilder.Entity<DeviceAssignment>()
             .HasOne(da => da.Gate)
-            .WithMany(g => g.DeviceAssigments)
+            .WithMany(g => g.DeviceAssignments)
             .HasForeignKey(da => da.GateID);
 
         modelBuilder.Entity<GateAssignment>()
@@ -189,20 +194,14 @@ public class ApplicationDbContext : DbContext
             .WithMany(e => e.EmployeeSchedules)
             .HasForeignKey(es => es.EmployeeID);
 
-        modelBuilder.Entity<EmployeeScheduleAssigment>()
-            .HasOne(esa => esa.EmployeeSchedule)
-            .WithMany(es => es.EmployeeScheduleAssigments)
-            .HasForeignKey(esa => esa.EmployeeScheduleId);
+        modelBuilder.Entity<EmployeeSchedule>()
+            .HasOne(es => es.Location)
+            .WithMany(l => l.EmployeeSchedules)
+            .HasForeignKey(es => es.LocationID);
 
-        modelBuilder.Entity<EmployeeScheduleAssigment>()
-            .HasOne(esa => esa.TimeSlot)
-            .WithMany(ts => ts.EmployeeScheduleAssigments)
-            .HasForeignKey(esa => esa.TimeSlotId);
-
-        modelBuilder.Entity<TimeSlot>()
-            .HasOne(ts => ts.Location)
-            .WithMany(l => l.TimeSlots)
-            .HasForeignKey(ts => ts.LocationID);
+        modelBuilder.Entity<EmployeeSchedule>()
+            .HasIndex(es => new { es.EmployeeID, es.Timestamp })
+            .IsUnique();
 
         modelBuilder.Entity<AccessLog>()
             .HasOne(al => al.EmployeeFace)
@@ -218,11 +217,6 @@ public class ApplicationDbContext : DbContext
             .HasOne(al => al.Employee)
             .WithMany(e => e.AccessLogs)
             .HasForeignKey(al => al.EmployeeID);
-
-        modelBuilder.Entity<AccessLog>()
-            .HasOne(al => al.TimeSlot)
-            .WithMany(ts => ts.AccessLogs)
-            .HasForeignKey(al => al.TimeSlotID);
 
         modelBuilder.Entity<Order>()
             .HasOne(o => o.ApplicationUser)

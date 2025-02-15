@@ -8,9 +8,9 @@ namespace BusinessLogicLayer.ServiceContracts;
 public interface IEmployeeScheduleService
 {
     Task<BaseResponse<List<EmployeeScheduleResponse>>> CreateBatchAsync(
-        List<CreateOrUpdateEmployeeScheduleRequest> requests);
+        List<CreateEmployeeScheduleRequest> requests);
 
     Task<BaseResponse<EmployeeScheduleResponse>> UpdateAsync(
         Guid scheduleId,
-        CreateOrUpdateEmployeeScheduleRequest request);
+        CreateEmployeeScheduleRequest request);
 }

@@ -23,7 +23,7 @@ public class EmployeeScheduleController : ControllerBase
     }
 
     [HttpPost("batch")]
-    public async Task<IActionResult> CreateBatch([FromBody] List<CreateOrUpdateEmployeeScheduleRequest> request)
+    public async Task<IActionResult> CreateBatch([FromBody] List<CreateEmployeeScheduleRequest> request)
     {
         try
         {
@@ -49,7 +49,7 @@ public class EmployeeScheduleController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    public async Task<IActionResult> Update(Guid id, [FromBody] CreateOrUpdateEmployeeScheduleRequest request)
+    public async Task<IActionResult> Update(Guid id, [FromBody] CreateEmployeeScheduleRequest request)
     {
         try
         {

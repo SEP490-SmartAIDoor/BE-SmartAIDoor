@@ -22,6 +22,32 @@ public class EmployeeScheduleController : ControllerBase
         _employeeScheduleService = employeeScheduleService;
     }
 
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetById(Guid id)
+    {
+        try
+        {
+            var result = await _employeeScheduleService.GetByIdAsync(id);
+            if (!result.Success)
+            {
+                if (result.Message.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                {
+                    return NotFound(result);
+                }
+
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting schedule: {id}", id);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                BaseResponse<EmployeeScheduleResponse>.ErrorResult("Internal server error"));
+        }
+    }
+
     [HttpPost("batch")]
     public async Task<IActionResult> CreateBatch([FromBody] List<CreateEmployeeScheduleRequest> request)
     {
@@ -49,7 +75,7 @@ public class EmployeeScheduleController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    public async Task<IActionResult> Update(Guid id, [FromBody] CreateEmployeeScheduleRequest request)
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateEmployeeScheduleRequest request)
     {
         try
         {
@@ -77,6 +103,23 @@ public class EmployeeScheduleController : ControllerBase
             _logger.LogError(ex, "Error updating schedules for scheduleId: {id}", id);
             return StatusCode(StatusCodes.Status500InternalServerError,
                 BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Internal server error"));
+        }
+    }
+
+    [HttpDelete("{id}")]
+    public async Task<ActionResult<BaseResponse<bool>>> Delete(Guid id)
+    {
+        try
+        {
+            var response = await _employeeScheduleService.DeleteAsync(id);
+            if (!response.Success)
+                return NotFound(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, BaseResponse<bool>.ErrorResult("Internal server error"));
         }
     }
 }

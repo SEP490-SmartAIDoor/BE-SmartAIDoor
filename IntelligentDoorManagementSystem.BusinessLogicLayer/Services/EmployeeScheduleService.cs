@@ -19,20 +19,48 @@ public class EmployeeScheduleService : IEmployeeScheduleService
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IMapper _mapper;
     private const double OVERTIME_THRESHOLD = 8.0;
-    private readonly IValidator<CreateEmployeeScheduleRequest> _createOrUpdateEmployeeScheduleValidator;
+    private readonly IValidator<CreateEmployeeScheduleRequest> _createEmployeeScheduleValidator;
+    private readonly IValidator<UpdateEmployeeScheduleRequest> _updateEmployeeScheduleValidator;
 
     public EmployeeScheduleService(
         IUnitOfWork unitOfWork,
         IMapper mapper,
         ILogger<EmployeeScheduleService> logger,
         IHttpContextAccessor httpContextAccessor,
-        IValidator<CreateEmployeeScheduleRequest> createOrUpdateEmployeeScheduleValidator)
+        IValidator<CreateEmployeeScheduleRequest> createEmployeeScheduleValidator,
+        IValidator<UpdateEmployeeScheduleRequest> updateEmployeeScheduleValidator)
     {
         _unitOfWork = unitOfWork;
-        _createOrUpdateEmployeeScheduleValidator = createOrUpdateEmployeeScheduleValidator;
+        _createEmployeeScheduleValidator = createEmployeeScheduleValidator;
+        _updateEmployeeScheduleValidator = updateEmployeeScheduleValidator;
         _logger = logger;
         _mapper = mapper;
         _httpContextAccessor = httpContextAccessor;
+    }
+
+    public async Task<BaseResponse<EmployeeScheduleResponse>> GetByIdAsync(Guid id)
+    {
+        try
+        {
+            var schedule = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                .GetQueryable()
+                .Include(s => s.Employee)
+                .Include(s => s.Location)
+                .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
+
+            if (schedule == null)
+            {
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Không tìm thấy lịch làm việc");
+            }
+
+            var response = _mapper.Map<EmployeeScheduleResponse>(schedule);
+            return BaseResponse<EmployeeScheduleResponse>.SuccessResult(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi lấy lịch làm việc");
+            return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Đã xảy ra lỗi khi lấy lịch làm việc");
+        }
     }
 
     public async Task<BaseResponse<List<EmployeeScheduleResponse>>> CreateBatchAsync(
@@ -57,7 +85,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             foreach (var request in requests)
             {
                 // Validate request data
-                var validationResult = await _createOrUpdateEmployeeScheduleValidator.ValidateAsync(request);
+                var validationResult = await _createEmployeeScheduleValidator.ValidateAsync(request);
                 if (!validationResult.IsValid)
                 {
                     var errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
@@ -137,7 +165,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
 
             var responses = _mapper.Map<List<EmployeeScheduleResponse>>(schedules);
             return BaseResponse<List<EmployeeScheduleResponse>>.SuccessResult(
-                responses,
+                null,
                 "Tạo mới lịch làm việc nhân viên thành công"
             );
         }
@@ -150,7 +178,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
 
     public async Task<BaseResponse<EmployeeScheduleResponse>> UpdateAsync(
         Guid scheduleId,
-        CreateEmployeeScheduleRequest request)
+        UpdateEmployeeScheduleRequest request)
     {
         try
         {
@@ -163,8 +191,8 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             if (request == null)
                 throw new ArgumentNullException(nameof(request));
 
-            // Validate request
-            var validationResult = await _createOrUpdateEmployeeScheduleValidator.ValidateAsync(request);
+            // 1. Validate request data
+            var validationResult = await _updateEmployeeScheduleValidator.ValidateAsync(request);
             if (!validationResult.IsValid)
             {
                 string errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
@@ -172,45 +200,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                 return BaseResponse<EmployeeScheduleResponse>.ErrorResult(errors);
             }
 
-            // Kiểm tra ngày cuối tuần
-            if (request.Timestamp.DayOfWeek == DayOfWeek.Saturday ||
-                request.Timestamp.DayOfWeek == DayOfWeek.Sunday)
-            {
-                _logger.LogWarning(
-                    "User {UserId} đang cố gắng cập nhật lịch vào ngày cuối tuần cho employee {EmployeeId}",
-                    userId, request.EmployeeID);
-                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(
-                    $"Không thể cập nhật lịch làm việc vào ngày {request.Timestamp.DayOfWeek}");
-            }
-
-            // Validate employee
-            var employeeValidation = await ValidateEmployee(request.EmployeeID, userId);
-            if (!employeeValidation.Success)
-            {
-                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(employeeValidation.Message);
-            }
-
-            // Validate daily schedule
-            var dailyScheduleValidation = await ValidateEmployeeDailySchedule(
-                request.EmployeeID,
-                request.Timestamp,
-                scheduleId);
-            if (!dailyScheduleValidation.Success)
-            {
-                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(dailyScheduleValidation.Message);
-            }
-
-            // Validate schedule type and working hours
-            var scheduleTypeValidation = await ValidateScheduleTypeAndWorkingHours(
-                request.StartTime,
-                request.EndTime,
-                request.ScheduleType);
-            if (!scheduleTypeValidation.Success)
-            {
-                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(scheduleTypeValidation.Message);
-            }
-
-            // Get existing schedule
+            // 2. Get existing schedule
             var existingSchedule = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
                 .GetQueryable()
                 .Include(s => s.Location)
@@ -222,8 +212,55 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                 return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Không tìm thấy lịch làm việc");
             }
 
+            // 3. Validate working time
+            var workingTimeValidation = await ValidateWorkingTime(scheduleId);
+            if (!workingTimeValidation.Success)
+            {
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(workingTimeValidation.Message);
+            }
+
+            // 4. Validate weekend
+            if (request.Timestamp.DayOfWeek == DayOfWeek.Saturday ||
+                request.Timestamp.DayOfWeek == DayOfWeek.Sunday)
+            {
+                _logger.LogWarning(
+                    "User {UserId} đang cố gắng cập nhật lịch vào ngày cuối tuần",
+                    userId);
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(
+                    $"Không thể cập nhật lịch làm việc vào ngày {request.Timestamp.DayOfWeek}");
+            }
+
+            // 5. Validate employee
+            var employeeValidation = await ValidateEmployee(existingSchedule.EmployeeID, userId);
+            if (!employeeValidation.Success)
+            {
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(employeeValidation.Message);
+            }
+
+            // 6. Validate daily schedule
+            if (existingSchedule.Timestamp.Date != request.Timestamp.Date)
+            {
+                var dailyScheduleValidation = await ValidateEmployeeDailySchedule(
+                    existingSchedule.EmployeeID,
+                    request.Timestamp,
+                    scheduleId);
+                if (!dailyScheduleValidation.Success)
+                {
+                    return BaseResponse<EmployeeScheduleResponse>.ErrorResult(dailyScheduleValidation.Message);
+                }
+            }
+
+            // 7. Validate schedule type and working hours
+            var scheduleTypeValidation = await ValidateScheduleTypeAndWorkingHours(
+                request.StartTime,
+                request.EndTime,
+                request.ScheduleType);
+            if (!scheduleTypeValidation.Success)
+            {
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(scheduleTypeValidation.Message);
+            }
+
             // Update existing schedule
-            existingSchedule.EmployeeID = request.EmployeeID;
             existingSchedule.Timestamp = request.Timestamp;
             existingSchedule.Title = request.Title;
             existingSchedule.StartTime = request.StartTime;
@@ -241,7 +278,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
 
             var response = _mapper.Map<EmployeeScheduleResponse>(existingSchedule);
             return BaseResponse<EmployeeScheduleResponse>.SuccessResult(
-                response,
+                null,
                 "Cập nhật lịch làm việc của nhân viên thành công"
             );
         }
@@ -249,6 +286,55 @@ public class EmployeeScheduleService : IEmployeeScheduleService
         {
             _logger.LogError(ex, "Lỗi khi cập nhật lịch làm việc: {Message}", ex.Message);
             return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Đã xảy ra lỗi khi cập nhật lịch làm việc");
+        }
+    }
+
+    public async Task<BaseResponse<bool>> DeleteAsync(Guid scheduleId)
+    {
+        try
+        {
+            var userId = GetCurrentUserId();
+            if (!await ValidateCustomerAccess(userId))
+            {
+                return BaseResponse<bool>.ErrorResult("Truy cập bị từ chối");
+            }
+
+            var schedule = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                .GetQueryable()
+                .Include(s => s.Employee)
+                .FirstOrDefaultAsync(s => s.Id == scheduleId && !s.IsDeleted);
+
+            if (schedule == null)
+            {
+                return BaseResponse<bool>.ErrorResult("Không tìm thấy lịch làm việc");
+            }
+
+            // Validate employee thuộc về organization của user
+            var employeeValidation = await ValidateEmployee(schedule.EmployeeID, userId);
+            if (!employeeValidation.Success)
+            {
+                return BaseResponse<bool>.ErrorResult(employeeValidation.Message);
+            }
+
+            // Validate không thể xóa lịch làm việc khi đang trong giờ làm
+            var workingTimeValidation = await ValidateWorkingTime(scheduleId);
+            if (!workingTimeValidation.Success)
+            {
+                return BaseResponse<bool>.ErrorResult(workingTimeValidation.Message);
+            }
+
+            var deleted = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>().DeleteAsync(scheduleId);
+            if (!deleted)
+            {
+                return BaseResponse<bool>.ErrorResult("Lỗi khi xóa lịch làm việc");
+            }
+
+            return BaseResponse<bool>.SuccessResult(true, "Xóa lịch làm việc thành công");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi xóa lịch làm việc");
+            return BaseResponse<bool>.ErrorResult("Đã xảy ra lỗi khi xóa lịch làm việc");
         }
     }
 
@@ -323,7 +409,6 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             var query = _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
                 .GetQueryable()
                 .Where(s => s.EmployeeID == employeeId &&
-                            !s.IsDeleted &&
                             s.Timestamp.Date == timestamp.Date);
 
             if (excludeScheduleId.HasValue)
@@ -331,7 +416,8 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                 query = query.Where(s => s.Id != excludeScheduleId.Value);
             }
 
-            var existingSchedule = await query.FirstOrDefaultAsync();
+            // Chỉ kiểm tra các lịch chưa bị xóa và đang active
+            var existingSchedule = await query.FirstOrDefaultAsync(s => !s.IsDeleted);
 
             if (existingSchedule != null)
             {
@@ -388,6 +474,46 @@ public class EmployeeScheduleService : IEmployeeScheduleService
         }
 
         return (employee, null);
+    }
+
+    private bool IsEmployeeWorking(DateTime timestamp, TimeSpan startTime, TimeSpan endTime)
+    {
+        var currentTime = GetLocalTime();
+        var scheduleDate = timestamp.Date;
+
+        // Nếu không phải ngày hôm nay thì không cần check
+        if (scheduleDate.Date != currentTime.Date) return false;
+
+        var currentTimeOfDay = currentTime.TimeOfDay;
+        return currentTimeOfDay >= startTime && currentTimeOfDay <= endTime;
+    }
+
+    private async Task<BaseResponse<bool>> ValidateWorkingTime(Guid scheduleId)
+    {
+        try
+        {
+            var schedule = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(s => s.Id == scheduleId && !s.IsDeleted);
+
+            if (schedule == null)
+            {
+                return BaseResponse<bool>.ErrorResult("Không tìm thấy lịch làm việc");
+            }
+
+            if (IsEmployeeWorking(schedule.Timestamp, schedule.StartTime, schedule.EndTime))
+            {
+                return BaseResponse<bool>.ErrorResult(
+                    "Không thể thay đổi lịch làm việc trong khoảng thời gian nhân viên đang làm việc");
+            }
+
+            return BaseResponse<bool>.SuccessResult(true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi kiểm tra thời gian làm việc");
+            throw;
+        }
     }
 
     private Guid GetCurrentUserId()

@@ -6,16 +6,15 @@ public record EmployeeScheduleResponse(
     Guid ScheduleID,
     Guid EmployeeID,
     Guid LocationID,
-    string EmployeeName,
-    EmployeePosition Position,
-    EmployeeStatus Status,
     DateTime Timestamp,
-    double WorkingHours,
+    TimeSpan StartTime,
+    TimeSpan EndTime,
+    string Title,
     ScheduleType ScheduleType
 )
 {
-    public EmployeeScheduleResponse() : this(default, default, default, default, default,
-        default, default, default, default)
+    public EmployeeScheduleResponse() : this(default, default, default, default, default
+        , default, default, default)
     {
     }
 }

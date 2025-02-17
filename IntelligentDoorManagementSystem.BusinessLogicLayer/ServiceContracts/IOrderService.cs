@@ -12,5 +12,12 @@ namespace BusinessLogicLayer.ServiceContracts
         Task<BaseResponse<List<OrderResponse>>> GetOrdersByUserIdAsync(Guid userId);
         Task<BaseResponse<OrderResponse>> GetOrderByIdAsync(Guid orderId);
         Task<BaseListResponse<OrderResponse>> GetPagedOrdersAsync(int pageIndex, int pageSize, string searchTerm, string orderBy, CancellationToken cancellationToken);
+
+        Task<BaseListResponse<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.OrderResponse>> GetOrders(int pageNumber, int pageSize,
+            string sortBy, string sortDirection, string searchTerm);
+
+        Task<BaseResponse<
+                SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.OrderResponse>>
+            GetOrderDetails(Guid id);
     }
 }

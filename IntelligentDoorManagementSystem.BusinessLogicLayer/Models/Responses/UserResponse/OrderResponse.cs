@@ -15,4 +15,5 @@ public class OrderResponse
     public int AddonQuantity { get; set; }
     public string Code { get; set; }
     public SubscriptionResponse Subscription { get; set; }
+    public PaymentResponse Payment { get; set; }
 }

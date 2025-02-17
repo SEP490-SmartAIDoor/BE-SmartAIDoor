@@ -1,4 +1,5 @@
 ﻿using AutoMapper;
+using System.Linq.Dynamic.Core;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.OrderRequest;
 using BusinessLogicLayer.Models.Responses.OrderResponse;
@@ -208,5 +209,52 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         var sequence = (orderCount + 1).ToString("D6");
 
         return $"{entityPrefix}-{now:ddMMyyyy}-{sequence}";
+    }
+    
+    public async Task<BaseListResponse<Models.Responses.UserResponse.OrderResponse>> GetOrders(int pageNumber, int pageSize, string sortBy, string sortDirection, string searchTerm)
+    {
+        var orderRepository = _unitOfWork.GetRepositoryByEntity<Order>();
+        var query = orderRepository.GetQueryable();
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+            query = query.Where(o => o.Code.Contains(searchTerm) || o.ApplicationUser.PersonName.Contains(searchTerm) || o.OrderSubscriptions.Any(os => os.Subscription.SubscriptionName.Contains(searchTerm)));
+        query = query.Where(o => o.IsDeleted == false);
+        query = query.OrderByDescending(o => o.CreatedDate);
+        query = query.Include(o => o.OrderSubscriptions)
+            .ThenInclude(os => os.Subscription)
+            .Include(o => o.Payment);
+        var totalCount = await query.CountAsync();
+        if (!string.IsNullOrWhiteSpace(sortBy))
+        {
+            sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
+            query = query.OrderBy($"{sortBy} {sortDirection}");
+        }
+        query = query.Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize);
+        var orders = await query.ToListAsync();
+        var mapOrders = _mapper.Map<IEnumerable<Models.Responses.UserResponse.OrderResponse>>(orders);
+        return BaseListResponse<Models.Responses.UserResponse.OrderResponse>.SuccessResult(
+            mapOrders.ToList(),
+            totalCount,
+            pageSize,
+            pageNumber,
+            "Lấy đơn hàng thành công!"
+        );
+    }
+
+    public async Task<BaseResponse<Models.Responses.UserResponse.OrderResponse>> GetOrderDetails(Guid id)
+    {
+        var repository = _unitOfWork.GetRepositoryByEntity<Order>();
+        var order = await repository.GetQueryable()
+            .Include(o => o.OrderSubscriptions)
+            .ThenInclude(os => os.Subscription)
+            .Include(o => o.Payment)
+            .FirstOrDefaultAsync(o => o.Id == id);
+        if (order == null)
+            return BaseResponse<Models.Responses.UserResponse.OrderResponse>.ErrorResult("Không tìm  thấy đơn hàng!");
+        if (order.IsDeleted)
+            return BaseResponse<Models.Responses.UserResponse.OrderResponse>.ErrorResult("Đơn hàng đã bị xóa!");
+        var response = _mapper.Map<Models.Responses.UserResponse.OrderResponse>(order);
+        return BaseResponse<Models.Responses.UserResponse.OrderResponse>.SuccessResult(response,
+            "Đơn hàng được lấy thành công!");
     }
 }

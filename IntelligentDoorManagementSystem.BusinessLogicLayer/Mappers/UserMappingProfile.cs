@@ -24,8 +24,8 @@ public class UserMappingProfile : Profile
             .ForMember(dest => dest.OrderStatus, opt => opt.MapFrom(src => src.OrderStatus))
             .ForMember(dest => dest.Code, otp => otp.MapFrom(src => src.Code))
             .ForMember(dest => dest.Subscription,
-                opt => opt.MapFrom(src => src.OrderStatus == OrderStatus.COMPLETED 
-                    ? src.OrderSubscriptions.FirstOrDefault().Subscription 
+                opt => opt.MapFrom(src => src.OrderStatus == OrderStatus.COMPLETED
+                    ? src.OrderSubscriptions.FirstOrDefault().Subscription
                     : null))
             .ForMember(dest => dest.OrderDetailID, opt => opt.Ignore())
             .ForMember(dest => dest.TotalEmployees, opt => opt.Ignore())

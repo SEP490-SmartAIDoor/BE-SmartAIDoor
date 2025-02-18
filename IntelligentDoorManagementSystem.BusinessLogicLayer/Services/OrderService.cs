@@ -221,7 +221,8 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         query = query.OrderByDescending(o => o.CreatedDate);
         query = query.Include(o => o.OrderSubscriptions)
             .ThenInclude(os => os.Subscription)
-            .Include(o => o.Payment);
+            .Include(o => o.Payment)
+            .Include(o => o.Company);
         var totalCount = await query.CountAsync();
         if (!string.IsNullOrWhiteSpace(sortBy))
         {
@@ -248,6 +249,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             .Include(o => o.OrderSubscriptions)
             .ThenInclude(os => os.Subscription)
             .Include(o => o.Payment)
+            .Include(o => o.Company)
             .FirstOrDefaultAsync(o => o.Id == id);
         if (order == null)
             return BaseResponse<Models.Responses.UserResponse.OrderResponse>.ErrorResult("Không tìm  thấy đơn hàng!");

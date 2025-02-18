@@ -23,6 +23,7 @@ public class UserMappingProfile : Profile
             .ForMember(dest => dest.OrderType, opt => opt.MapFrom(src => src.OrderType.ToString()))
             .ForMember(dest => dest.OrderStatus, opt => opt.MapFrom(src => src.OrderStatus))
             .ForMember(dest => dest.Code, opt => opt.MapFrom(src => src.Code))
+            .ForMember(dest => dest.CompanyName, opt => opt.MapFrom(src => src.Company.CompanyName))
             .ForMember(dest => dest.Subscription, opt => opt.MapFrom(src =>
                 src.OrderStatus == OrderStatus.COMPLETED && src.OrderSubscriptions.Any()
                     ? src.OrderSubscriptions.FirstOrDefault().Subscription

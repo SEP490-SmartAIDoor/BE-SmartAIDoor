@@ -1,3 +1,4 @@
+using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
 using System.Security.Claims;
 using AutoMapper;
@@ -466,6 +467,33 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
             _logger.LogError(ex, "Error in AssignToRoomAsync for Gate with ID {Id}", id);
             return BaseResponse<GateDetailResponse>.ErrorResult("Error assigning gate to room");
         }
+    }
+
+    public async Task<BaseListResponse<GateDetailResponse>> GetGatesByRoom(Guid roomId, int pageNumber, int pageSize, string sortBy, string sortDirection, string searchTerm)
+    {
+        var gateRepository = _unitOfWork.GetRepositoryByEntity<Gate>();
+        var query = gateRepository.GetQueryable();
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+            query = query.Where(g => g.GateName.Contains(searchTerm) || g.Status.ToString().Contains(searchTerm));
+        query = query.Where(g => g.GateAssignments.Any(ga => ga.RoomID == roomId) && g.IsDeleted == false);
+        query = query.OrderByDescending(g => g.CreatedDate);
+        var totalCount = await query.CountAsync();
+        if (!string.IsNullOrWhiteSpace(sortBy))
+        {
+            sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
+            query = query.OrderBy($"{sortBy} {sortDirection}");
+        }
+        query = query.Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize);
+        var gates = await query.ToListAsync();
+        var mappedGate = _mapper.Map<IEnumerable<GateDetailResponse>>(gates);
+        return BaseListResponse<GateDetailResponse>.SuccessResult(
+            mappedGate.ToList(),
+            totalCount,
+            pageSize,
+            pageNumber,
+            "Get gates successfully"
+        );
     }
 
     public override async Task<BaseResponse<bool>> DeleteAsync(Guid id)

@@ -1,5 +1,5 @@
-﻿using AutoMapper;
-using System.Linq.Dynamic.Core;
+﻿using System.Linq.Dynamic.Core;
+using AutoMapper;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.OrderRequest;
 using BusinessLogicLayer.Models.Responses.OrderResponse;
@@ -184,39 +184,15 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         }
     }
 
-    private async Task<string> GetUserPersonName(string userId)
-    {
-        var user = await _unitOfWork
-            .GetRepositoryByEntity<ApplicationUser>()
-            .GetQueryable()
-            .FirstOrDefaultAsync(u => u.Id.ToString() == userId);
-
-        if (user == null) throw new UnauthorizedAccessException("User not found.");
-
-        return user.PersonName;
-    }
-
-    protected virtual async Task<string> GenerateOrderCodeAsync(string entityPrefix)
-    {
-        var now = DateTime.UtcNow;
-        var today = now.Date;
-        var tomorrow = today.AddDays(1);
-
-        var orderCount = await _unitOfWork.GetRepositoryByEntity<Order>()
-            .GetQueryable()
-            .CountAsync(o => o.CreatedDate >= today && o.CreatedDate < tomorrow);
-
-        var sequence = (orderCount + 1).ToString("D6");
-
-        return $"{entityPrefix}-{now:ddMMyyyy}-{sequence}";
-    }
-    
-    public async Task<BaseListResponse<Models.Responses.UserResponse.OrderResponse>> GetOrders(int pageNumber, int pageSize, string sortBy, string sortDirection, string searchTerm)
+    public async Task<BaseListResponse<Models.Responses.UserResponse.OrderResponse>> GetOrders(int pageNumber,
+        int pageSize, string sortBy, string sortDirection, string searchTerm)
     {
         var orderRepository = _unitOfWork.GetRepositoryByEntity<Order>();
         var query = orderRepository.GetQueryable();
         if (!string.IsNullOrWhiteSpace(searchTerm))
-            query = query.Where(o => o.Code.Contains(searchTerm) || o.ApplicationUser.PersonName.Contains(searchTerm) || o.OrderSubscriptions.Any(os => os.Subscription.SubscriptionName.Contains(searchTerm)));
+            query = query.Where(o =>
+                o.Code.Contains(searchTerm) || o.ApplicationUser.PersonName.Contains(searchTerm) ||
+                o.OrderSubscriptions.Any(os => os.Subscription.SubscriptionName.Contains(searchTerm)));
         query = query.Where(o => o.IsDeleted == false);
         query = query.OrderByDescending(o => o.CreatedDate);
         query = query.Include(o => o.OrderSubscriptions)
@@ -229,6 +205,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
             query = query.OrderBy($"{sortBy} {sortDirection}");
         }
+
         query = query.Skip((pageNumber - 1) * pageSize)
             .Take(pageSize);
         var orders = await query.ToListAsync();
@@ -258,5 +235,32 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         var response = _mapper.Map<Models.Responses.UserResponse.OrderResponse>(order);
         return BaseResponse<Models.Responses.UserResponse.OrderResponse>.SuccessResult(response,
             "Đơn hàng được lấy thành công!");
+    }
+
+    private async Task<string> GetUserPersonName(string userId)
+    {
+        var user = await _unitOfWork
+            .GetRepositoryByEntity<ApplicationUser>()
+            .GetQueryable()
+            .FirstOrDefaultAsync(u => u.Id.ToString() == userId);
+
+        if (user == null) throw new UnauthorizedAccessException("User not found.");
+
+        return user.PersonName;
+    }
+
+    protected virtual async Task<string> GenerateOrderCodeAsync(string entityPrefix)
+    {
+        var now = DateTime.UtcNow;
+        var today = now.Date;
+        var tomorrow = today.AddDays(1);
+
+        var orderCount = await _unitOfWork.GetRepositoryByEntity<Order>()
+            .GetQueryable()
+            .CountAsync(o => o.CreatedDate >= today && o.CreatedDate < tomorrow);
+
+        var sequence = (orderCount + 1).ToString("D6");
+
+        return $"{entityPrefix}-{now:ddMMyyyy}-{sequence}";
     }
 }

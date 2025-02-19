@@ -70,15 +70,14 @@ public class SubscriptionService
             if (companyType == null)
             {
                 return BaseResponse<SubscriptionResponse>.ErrorResult(
-                    $"CompanyType with ID {request.CompanyTypeID} not found."
+                    $"Không tìm thấy id  {request.CompanyTypeID} của loại công ty."
                 );
             }
 
-            SubscriptionResponse response; // Dùng một biến duy nhất
+            SubscriptionResponse response;
 
             if (request.SubscriptionType == null)
             {
-                // Gói cha (PackageType nhưng không có SubscriptionType)
                 var parentSubscription = new Subscription
                 {
                     Id = Guid.NewGuid(),
@@ -103,7 +102,7 @@ public class SubscriptionService
 
                 response = _mapper.Map<SubscriptionResponse>(parentSubscription);
                 return BaseResponse<SubscriptionResponse>.SuccessResult(response,
-                    "Parent Subscription created successfully");
+                    "Gói chính của bạn đã tạo thành công !");
             }
             else
             {
@@ -155,19 +154,17 @@ public class SubscriptionService
 
                 response = _mapper.Map<SubscriptionResponse>(subscriptionMonthly);
                 return BaseResponse<SubscriptionResponse>.SuccessResult(response,
-                    "Child Subscriptions created successfully");
+                    "Gói phụ của bạn đã tạo thành công!");
             }
         }
         catch (UnauthorizedAccessException ex)
         {
-            _logger.LogError(ex, "Authorization error creating subscription");
             return BaseResponse<SubscriptionResponse>.ErrorResult(ex.Message);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error creating subscription");
             return BaseResponse<SubscriptionResponse>.ErrorResult(
-                "An error occurred while creating the subscription",
+                "Đã xuất hiện lỗi khi tạo gói!",
                 new List<string> { ex.Message }
             );
         }

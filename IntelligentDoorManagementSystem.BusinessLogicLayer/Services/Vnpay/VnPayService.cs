@@ -80,10 +80,8 @@ public class VnPayService : IVnPayService
             await _unitOfWork.SaveChangesAsync();
         }
 
-        // 🔢 Xử lý số tiền (VNPay yêu cầu nhân 100)
         var amount = (int)Math.Round(order.TotalPrice, 0) * 100;
-
-        // 🔗 Gửi dữ liệu đến VNPay
+        
         pay.AddRequestData("vnp_Version", _configuration["Vnpay:Version"]);
         pay.AddRequestData("vnp_Command", _configuration["Vnpay:Command"]);
         pay.AddRequestData("vnp_TmnCode", _configuration["Vnpay:TmnCode"]);
@@ -97,16 +95,13 @@ public class VnPayService : IVnPayService
         pay.AddRequestData("vnp_OrderType", "other");
         pay.AddRequestData("vnp_TxnRef", payment.Code.Replace("-", ""));
         
-        // 🔑 Ký hash để bảo mật
         var sortedQuery = pay.GetSortedQueryString();
         var hashSecret = _configuration["Vnpay:HashSecret"];
         var secureHash = VnPayLibrary.HmacSha512(hashSecret, sortedQuery);
         pay.AddRequestData("vnp_SecureHash", secureHash);
 
-        // 🌍 Tạo URL thanh toán
         var paymentUrl = pay.CreateRequestUrl(_configuration["Vnpay:BaseUrl"]);
-        _logger.LogInformation($"[DEBUG] Final Payment URL Sent to VNPAY: {paymentUrl}");
-
+        
         return paymentUrl;
     }
 

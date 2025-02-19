@@ -175,8 +175,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 "totalprice" => query.OrderByDescending(o => o.TotalPrice),
                 _ => query.OrderByDescending(o => o.CreatedDate)
             };
-
-            // 📊 Phân trang
+            
             var totalCount = await query.CountAsync(cancellationToken);
             var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
 

@@ -49,7 +49,7 @@ public class MomoService : IMomoService
         {
             var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
             var userPersonName = await GetUserPersonName(currentUserId);
-            
+
             var order = await _unitOfWork.GetRepositoryByEntity<Order>()
                 .GetQueryable()
                 .FirstOrDefaultAsync(o => o.Id == model.OrderId);
@@ -59,7 +59,7 @@ public class MomoService : IMomoService
 
             var orderInfo = $"{userPersonName} - Order: {order.Code}";
             var amount = order.TotalPrice;
-            
+
             var payment = await _unitOfWork.GetRepositoryByEntity<Payment>()
                 .GetQueryable()
                 .FirstOrDefaultAsync(p => p.OrderId == order.Id &&
@@ -96,7 +96,7 @@ public class MomoService : IMomoService
                 await _unitOfWork.GetRepositoryByEntity<Payment>().AddAsync(payment);
                 await _unitOfWork.SaveChangesAsync();
             }
-            
+
             var rawData =
                 $"accessKey={_options.Value.AccessKey}" +
                 $"&amount={amount}" +
@@ -119,7 +119,7 @@ public class MomoService : IMomoService
                 notifyUrl = _options.Value.NotifyUrl,
                 redirectUrl = _options.Value.ReturnUrl,
                 ipnUrl = _options.Value.NotifyUrl,
-                orderId = model.OrderId, // ✅ Đúng paymentCode
+                orderId = model.OrderId,
                 amount = amount.ToString(),
                 orderInfo,
                 requestId = payment.Code.Replace("-", ""),
@@ -141,16 +141,13 @@ public class MomoService : IMomoService
             if (momoResponse == null || string.IsNullOrEmpty(momoResponse.PayUrl))
                 throw new Exception("Không thể tạo liên kết thanh toán MoMo.");
 
-            _logger.LogInformation($"✅ MoMo Payment Link: {momoResponse.PayUrl}");
             return momoResponse.PayUrl;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ Lỗi khi tạo thanh toán MoMo.");
-            throw;
+            throw new Exception("Lỗi khi tạo thanh toán MoMo.");
         }
     }
-
 
     public MomoExecuteResponse PaymentExecuteAsync(IQueryCollection collection)
     {

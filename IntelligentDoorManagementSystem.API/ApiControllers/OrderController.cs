@@ -48,7 +48,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error in CreateOrder");
                 return StatusCode(500, BaseResponse<OrderResponse>.ErrorResult("Internal server error"));
             }
         }
@@ -66,7 +65,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Lỗi khi lấy danh sách đơn hàng.");
                 return StatusCode(500, BaseResponse<List<OrderResponse>>.ErrorResult("Lỗi hệ thống."));
             }
         }
@@ -87,7 +85,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Lỗi khi lấy thông tin đơn hàng với ID: {OrderId}", orderId);
                 return StatusCode(500, BaseResponse<OrderResponse>.ErrorResult("Lỗi hệ thống."));
             }
         }
@@ -108,7 +105,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Lỗi khi lấy danh sách đơn hàng của người dùng với ID: {UserId}", userId);
                 return StatusCode(500, BaseResponse<List<OrderResponse>>.ErrorResult("Lỗi hệ thống."));
             }
         }
@@ -134,7 +130,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Lỗi khi lấy danh sách đơn hàng theo phân trang.");
                 return StatusCode(500, BaseListResponse<OrderResponse>.ErrorResult("Lỗi hệ thống."));
             }
         }

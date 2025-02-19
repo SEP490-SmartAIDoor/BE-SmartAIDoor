@@ -67,7 +67,6 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
             Company company = null;
             Organization organization = null;
 
-            // 🛠 Xử lý callback từ MOMO
             if (queryParameters.ContainsKey("partnerCode") && queryParameters["partnerCode"].ToString() == "MOMO")
             {
                 paymentMethod = PaymentMethod.MOMO;
@@ -130,13 +129,11 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
                 return BaseResponse<TransactionResponse>.ErrorResult("Không xác định được phương thức thanh toán.");
             }
 
-            // 🔍 Kiểm tra nếu không tìm thấy đơn hàng hoặc thanh toán
             if (order == null || payment == null)
             {
                 return BaseResponse<TransactionResponse>.ErrorResult("Không tìm thấy đơn hàng hoặc thanh toán.");
             }
 
-            // ✅ Cập nhật trạng thái thanh toán
             var transactionStatus = PaymentTransactionStatus.FAILED;
             var paymentStatus = PaymentStatus.FAILED;
             var orderStatus = OrderStatus.CANCELLED;
@@ -150,13 +147,11 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
                 message = "Giao dịch thành công!";
             }
 
-            // 🔄 Cập nhật trạng thái trong DB
             payment.Status = paymentStatus;
             order.OrderStatus = orderStatus;
             _unitOfWork.GetRepositoryByEntity<Payment>().Update(payment);
             _unitOfWork.GetRepositoryByEntity<Order>().Update(order);
 
-            // 🔍 Kiểm tra transaction hiện có
             var transaction = await _unitOfWork.GetRepositoryByEntity<Transaction>()
                 .GetQueryable()
                 .FirstOrDefaultAsync(t => t.OrderId == order.Id && t.PaymentId == payment.Id);
@@ -170,7 +165,6 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
             }
             else
             {
-                // 🆕 Tạo mới Transaction nếu chưa có
                 transaction = new Transaction
                 {
                     Id = Guid.NewGuid(),
@@ -188,10 +182,8 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
                 await _unitOfWork.GetRepositoryByEntity<Transaction>().AddAsync(transaction);
             }
 
-            // 💾 Lưu thay đổi
             await _unitOfWork.SaveChangesAsync();
 
-            // ✅ Dù giao dịch thất bại, vẫn trả về thông tin đơn hàng
             var response = _mapper.Map<TransactionResponse>(transaction);
             response.CompanyId = company?.Id;
             response.CompanyName = company?.CompanyName;
@@ -210,15 +202,12 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
     {
         try
         {
-            _logger.LogInformation($"🔄 Bắt đầu retry payment cho OrderId: {orderId}");
-
             var existingPayment = await _unitOfWork.GetRepositoryByEntity<Payment>()
                 .GetQueryable()
                 .FirstOrDefaultAsync(p => p.OrderId == orderId && p.Status == PaymentStatus.FAILED);
 
             if (existingPayment == null)
             {
-                _logger.LogWarning($"⚠️ Không tìm thấy payment thất bại nào cho OrderId: {orderId}");
                 return BaseResponse<string>.ErrorResult("Không tìm thấy thanh toán thất bại để thanh toán lại.");
             }
 
@@ -231,16 +220,12 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
 
             var userPersonName = await GetUserPersonName(existingPayment.UserId.ToString());
 
-            // ✅ Cập nhật lại Payment để retry
             existingPayment.Status = PaymentStatus.PENDING;
             existingPayment.LastUpdatedDate = DateTime.UtcNow;
 
             _unitOfWork.GetRepositoryByEntity<Payment>().Update(existingPayment);
             await _unitOfWork.SaveChangesAsync();
 
-            _logger.LogInformation($"✅ Payment cập nhật thành PENDING. ID: {existingPayment.Id}");
-
-            // 🔗 Gửi yêu cầu tạo lại link thanh toán
             string paymentUrl;
             if (paymentMethod == PaymentMethod.VNPAY)
             {
@@ -260,7 +245,6 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "❌ Lỗi khi xử lý thanh toán lại.");
             return BaseResponse<string>.ErrorResult("Lỗi khi xử lý thanh toán lại.");
         }
     }

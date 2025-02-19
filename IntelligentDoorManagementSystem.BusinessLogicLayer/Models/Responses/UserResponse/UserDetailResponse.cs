@@ -12,6 +12,4 @@ public class UserDetailResponse
     public bool IsActive { get; set; }
     public IEnumerable<UserRoleResponse> UserRoles { get; set; }
     public IEnumerable<OrderResponse> Orders { get; set; }
-    public IEnumerable<OrganizationResponse> Organizations { get; set; }
-    public IEnumerable<SupportTicketResponse> SupportTickets { get; set; }
 }

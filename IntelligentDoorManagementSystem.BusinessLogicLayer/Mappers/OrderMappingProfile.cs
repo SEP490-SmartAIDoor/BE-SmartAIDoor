@@ -30,7 +30,7 @@ namespace BusinessLogicLayer.Mappers
                     opt => opt.MapFrom(src =>
                         src.OrderSubscriptions.Select(os => os.SubscriptionId)
                             .ToList()));
-            
+
             CreateMap<Company, CompanyResponse>();
             CreateMap<Organization, OrganizationResponse>();
         }

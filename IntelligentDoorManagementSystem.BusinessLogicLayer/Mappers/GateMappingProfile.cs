@@ -26,7 +26,7 @@ public class GateMappingProfile : Profile
                 opt => opt.Ignore())
             .ForMember(dest => dest.AccessLogs,
                 opt => opt.Ignore())
-            .ForMember(dest => dest.DeviceAssigments,
+            .ForMember(dest => dest.DeviceAssignments,
                 opt => opt.Ignore())
             .ForMember(dest => dest.SupportTickets,
                 opt => opt.Ignore());

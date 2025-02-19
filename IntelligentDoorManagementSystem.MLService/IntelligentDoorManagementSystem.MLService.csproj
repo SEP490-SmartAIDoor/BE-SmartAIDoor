@@ -15,10 +15,14 @@
     </Content>
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.23.0" />
     <PackageReference Include="Microsoft.ML" Version="4.0.1" />
     <PackageReference Include="Microsoft.ML.ImageAnalytics" Version="4.0.1" />
     <PackageReference Include="Microsoft.ML.TensorFlow" Version="4.0.1" />
     <PackageReference Include="Microsoft.ML.Vision" Version="4.0.1" />
     <PackageReference Include="SciSharp.TensorFlow.Redist" Version="2.3.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="meta\" />
   </ItemGroup>
 </Project>

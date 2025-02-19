@@ -15,6 +15,7 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Momo;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.AuthenticationValidator;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.EmployeeValidator;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer;
 
@@ -40,6 +41,12 @@ public static class DependencyInjection
         services.AddScoped<IDeviceService, DeviceService>();
         services.AddScoped<IGateService, GateService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IEmployeeScheduleService, EmployeeScheduleService>();
+        services.AddScoped<IEmployeeService, EmployeeService>();
+
+        // HttpContextAccessor
+        services.AddHttpContextAccessor();
+
         // Validators
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyTypeValidator>();
@@ -48,6 +55,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateOrganizationValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateLocationValidator>();
+        services.AddValidatorsFromAssemblyContaining<CreateOrUpdateEmployeeRequestValidator>();
 
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

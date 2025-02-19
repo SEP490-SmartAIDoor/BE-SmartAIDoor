@@ -170,5 +170,69 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 return StatusCode(500, BaseResponse<bool>.ErrorResult("Internal server error"));
             }
         }
+
+        [HttpGet("paged")]
+        [Authorize]
+        public override async Task<ActionResult<BaseListResponse<CompanyResponse>>> GetPaged(
+            [FromQuery] int pageIndex = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string searchTerm = "",
+            [FromQuery] string orderBy = "",
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var response = await _service.GetPagedListAsync(
+                    searchTerm: searchTerm,
+                    orderBy: orderBy,
+                    pageIndex: pageIndex,
+                    pageSize: pageSize,
+                    cancellationToken: cancellationToken
+                );
+
+                if (!response.Success)
+                    return BadRequest(response);
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving paged companies");
+                return StatusCode(500, BaseListResponse<CompanyResponse>.ErrorResult("Internal server error"));
+            }
+        }
+
+        [HttpGet("organization/{organization-id}/paged")]
+        [Authorize]
+        public async Task<ActionResult<BaseListResponse<CompanyResponse>>> GetPagedByOrganization(
+            [FromRoute(Name = "organization-id")] Guid organizationId,
+            [FromQuery(Name = "page-index")] int pageIndex = 1,
+            [FromQuery(Name = "page-size")] int pageSize = 10,
+            [FromQuery(Name = "search-term")] string searchTerm = "",
+            [FromQuery(Name = "order-by")] string orderBy = "",
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var response = await _service.GetPagedListAsync(
+                    filter: c => c.OrganizationID == organizationId,
+                    searchTerm: searchTerm,
+                    orderBy: orderBy,
+                    pageIndex: pageIndex,
+                    pageSize: pageSize,
+                    cancellationToken: cancellationToken
+                );
+
+                if (!response.Success)
+                    return BadRequest(response);
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving paged companies for organization {OrganizationId}", organizationId);
+                return StatusCode(500, BaseListResponse<CompanyResponse>.ErrorResult("Internal server error"));
+            }
+        }
     }
 }

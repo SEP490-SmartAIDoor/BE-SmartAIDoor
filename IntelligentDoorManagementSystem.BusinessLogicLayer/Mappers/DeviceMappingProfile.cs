@@ -23,7 +23,7 @@ public class DeviceMappingProfile : Profile
                 opt => opt.Ignore())
             .ForMember(dest => dest.Code,
                 opt => opt.Ignore())
-            .ForMember(dest => dest.DeviceAssigments,
+            .ForMember(dest => dest.DeviceAssignments,
                 opt => opt.Ignore());
 
         CreateMap<Device, DeviceDetailResponse>()
@@ -48,11 +48,11 @@ public class DeviceMappingProfile : Profile
             .ForMember(dest => dest.TotalQuantity,
                 opt => opt.MapFrom(src => src.TotalQuantity))
             .ForMember(dest => dest.TotalAssigned,
-                opt => opt.MapFrom(src => src.DeviceAssigments.Sum(da => da.AssignedQuantity)))
+                opt => opt.MapFrom(src => src.DeviceAssignments.Sum(da => da.AssignedQuantity)))
             .ForMember(dest => dest.DeviceAssignments,
-                opt => opt.MapFrom(src => src.DeviceAssigments));
+                opt => opt.MapFrom(src => src.DeviceAssignments));
 
-        CreateMap<DeviceAssigment, DeviceAssignmentResponse>()
+        CreateMap<DeviceAssignment, DeviceAssignmentResponse>()
             .ForMember(dest => dest.GateID,
                 opt => opt.MapFrom(src => src.Gate.Id))
             .ForMember(dest => dest.GateName,

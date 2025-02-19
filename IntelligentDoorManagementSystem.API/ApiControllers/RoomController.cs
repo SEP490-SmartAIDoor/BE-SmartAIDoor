@@ -35,7 +35,7 @@ public class RoomController : ControllerBase
         catch (Exception ex)
         {
             return BadRequest(BaseListResponse<RoomResponse>.ErrorResult(
-                $"Error retrieving employees: {ex.Message}",
+                $"Error retrieving rooms: {ex.Message}",
                 new List<string> { ex.ToString() }
             ));
         }

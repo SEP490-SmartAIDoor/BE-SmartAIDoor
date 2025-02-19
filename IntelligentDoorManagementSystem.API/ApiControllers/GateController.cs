@@ -99,7 +99,7 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
         catch (Exception ex)
         {
             return BadRequest(BaseListResponse<GateDetailResponse>.ErrorResult(
-                $"Error retrieving employees: {ex.Message}",
+                $"Error retrieving gates: {ex.Message}",
                 new List<string> { ex.ToString() }
             ));
         }

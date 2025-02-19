@@ -1,6 +1,17 @@
-﻿namespace BusinessLogicLayer.Models.Responses.AccessLogResponse;
+﻿using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeResponse;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
+
+namespace BusinessLogicLayer.Models.Responses.AccessLogResponse;
 
 public class AccessLogResponse
 {
-    
+    public Guid Id { get; set; }
+    public Guid GateID { get; set; }
+    public Guid EmployeeFaceID { get; set; }
+    public Guid? EmployeeID { get; set; }
+    public Guid? TimeSlotID { get; set; }
+    public bool AccessGranted { get; set; }
+    public AccessType AccessType { get; set; }
+    public DateTime Timestamp { get; set; }
+    public EmployeeResponse Employee { get; set; }
 }

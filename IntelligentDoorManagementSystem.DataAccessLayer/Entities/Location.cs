@@ -8,6 +8,6 @@ public class Location : BaseEntity
     public string District { get; set; }
 
     public virtual Company Company { get; set; }
-    public virtual ICollection<TimeSlot> TimeSlots { get; set; }
+    public virtual ICollection<EmployeeSchedule> EmployeeSchedules { get; set; }
     public virtual ICollection<Room> Rooms { get; set; }
 }

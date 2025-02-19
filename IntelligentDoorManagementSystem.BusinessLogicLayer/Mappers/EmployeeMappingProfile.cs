@@ -1,7 +1,7 @@
 ﻿using AutoMapper;
 using BusinessLogicLayer.Models.Requests;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeResponse;
-using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeScheduleResponse;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
 namespace BusinessLogicLayer.Mappers

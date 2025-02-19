@@ -188,7 +188,8 @@ namespace BusinessLogicLayer.Services
                         {
                             var orderParams = orderBy.Split(' ');
                             var propertyName = orderParams[0];
-                            var isDescending = orderParams.Length > 1 && orderParams[1].Equals("desc", StringComparison.OrdinalIgnoreCase);
+                            var isDescending = orderParams.Length > 1 &&
+                                               orderParams[1].Equals("desc", StringComparison.OrdinalIgnoreCase);
 
                             query = ApplyOrdering(query, propertyName, isDescending);
                         }
@@ -221,6 +222,7 @@ namespace BusinessLogicLayer.Services
                 return BaseListResponse<CompanyResponse>.ErrorResult("Error retrieving paged company list");
             }
         }
+
         public override async Task<BaseResponse<CompanyResponse>> CreateAsync(
             CreateOrUpdateCompanyRequest request
         )
@@ -308,6 +310,7 @@ namespace BusinessLogicLayer.Services
                 return BaseResponse<CompanyResponse>.ErrorResult("Internal server error");
             }
         }
+
         private TypeName DetermineCompanyType(int employeeCount)
         {
             if (employeeCount <= 100)
@@ -319,6 +322,7 @@ namespace BusinessLogicLayer.Services
             else
                 return TypeName.ENTERPRISE;
         }
+
         public override async Task<BaseResponse<CompanyResponse>> UpdateAsync(
             Guid id,
             CreateOrUpdateCompanyRequest request)
@@ -610,6 +614,7 @@ namespace BusinessLogicLayer.Services
         {
             return c => EF.Functions.Like(c.CompanyName ?? "", $"%{searchTerm}%");
         }
+
         private IQueryable<Company> ApplyOrdering(IQueryable<Company> query, string propertyName, bool isDescending)
         {
             return propertyName.ToLower() switch

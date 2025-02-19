@@ -80,4 +80,28 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
             return StatusCode(500, BaseResponse<GateDetailResponse>.ErrorResult("Internal server error"));
         }
     }
+    
+    [HttpGet("room")]
+    public async Task<IActionResult> GetGates(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] string sortBy = "",
+        [FromQuery] string sortDirection = "asc",
+        [FromQuery] string searchTerm = "",
+        [FromQuery] Guid roomId = default)
+    {
+        try
+        {
+            var response = await _gateService.GetGatesByRoom(roomId, pageNumber, pageSize, sortBy,
+                sortDirection, searchTerm);
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(BaseListResponse<GateDetailResponse>.ErrorResult(
+                $"Error retrieving employees: {ex.Message}",
+                new List<string> { ex.ToString() }
+            ));
+        }
+    }
 }

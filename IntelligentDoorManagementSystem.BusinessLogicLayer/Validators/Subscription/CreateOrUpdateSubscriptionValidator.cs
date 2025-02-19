@@ -40,13 +40,6 @@ namespace BusinessLogicLayer.Validators.Subscription
                 .WithMessage("Min employees must be less than or equal to max employees");
             RuleFor(x => x.MinEmployees).NotEmpty().WithMessage("Min employees is required");
 
-
-            RuleFor(x => x.DurationMonths).NotEmpty().WithMessage("Duration is required");
-            RuleFor(x => x.DurationMonths)
-                .GreaterThan(0)
-                .WithMessage("Duration must be greater than 0");
-
-
             RuleFor(x => x.CompanyTypeID).NotNull().WithMessage("Company Type is required");
         }
     }

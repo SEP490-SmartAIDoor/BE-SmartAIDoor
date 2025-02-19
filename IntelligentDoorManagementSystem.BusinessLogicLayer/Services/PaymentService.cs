@@ -54,8 +54,7 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
         _vnPayService = vnPayService;
     }
 
-    public async Task<BaseResponse<TransactionResponse>> HandlePaymentCallbackAsync(
-        IQueryCollection queryParameters)
+    public async Task<BaseResponse<TransactionResponse>> HandlePaymentCallbackAsync(IQueryCollection queryParameters)
     {
         try
         {
@@ -68,6 +67,7 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
             Company company = null;
             Organization organization = null;
 
+            // 🛠 Xử lý callback từ MOMO
             if (queryParameters.ContainsKey("partnerCode") && queryParameters["partnerCode"].ToString() == "MOMO")
             {
                 paymentMethod = PaymentMethod.MOMO;
@@ -127,13 +127,16 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
             }
             else
             {
-                return BaseResponse<TransactionResponse>.ErrorResult(
-                    "Không xác định được phương thức thanh toán.");
+                return BaseResponse<TransactionResponse>.ErrorResult("Không xác định được phương thức thanh toán.");
             }
 
+            // 🔍 Kiểm tra nếu không tìm thấy đơn hàng hoặc thanh toán
             if (order == null || payment == null)
+            {
                 return BaseResponse<TransactionResponse>.ErrorResult("Không tìm thấy đơn hàng hoặc thanh toán.");
+            }
 
+            // ✅ Cập nhật trạng thái thanh toán
             var transactionStatus = PaymentTransactionStatus.FAILED;
             var paymentStatus = PaymentStatus.FAILED;
             var orderStatus = OrderStatus.CANCELLED;
@@ -147,19 +150,19 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
                 message = "Giao dịch thành công!";
             }
 
+            // 🔄 Cập nhật trạng thái trong DB
             payment.Status = paymentStatus;
             order.OrderStatus = orderStatus;
             _unitOfWork.GetRepositoryByEntity<Payment>().Update(payment);
             _unitOfWork.GetRepositoryByEntity<Order>().Update(order);
 
-            // 🔍 Tìm Transaction cũ nếu có
+            // 🔍 Kiểm tra transaction hiện có
             var transaction = await _unitOfWork.GetRepositoryByEntity<Transaction>()
                 .GetQueryable()
                 .FirstOrDefaultAsync(t => t.OrderId == order.Id && t.PaymentId == payment.Id);
 
             if (transaction != null)
             {
-                // ✅ Nếu Transaction đã tồn tại, cập nhật lại trạng thái
                 transaction.Status = transactionStatus;
                 transaction.TransactionId = transactionId;
                 transaction.LastUpdatedDate = DateTime.UtcNow;
@@ -167,7 +170,7 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
             }
             else
             {
-                // 🆕 Nếu Transaction chưa có, tạo mới
+                // 🆕 Tạo mới Transaction nếu chưa có
                 transaction = new Transaction
                 {
                     Id = Guid.NewGuid(),
@@ -185,13 +188,11 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
                 await _unitOfWork.GetRepositoryByEntity<Transaction>().AddAsync(transaction);
             }
 
-// 💾 Lưu thay đổi
+            // 💾 Lưu thay đổi
             await _unitOfWork.SaveChangesAsync();
 
-
+            // ✅ Dù giao dịch thất bại, vẫn trả về thông tin đơn hàng
             var response = _mapper.Map<TransactionResponse>(transaction);
-
-            // Thêm thông tin Company & Organization vào response
             response.CompanyId = company?.Id;
             response.CompanyName = company?.CompanyName;
             response.OrganizationId = organization?.Id;

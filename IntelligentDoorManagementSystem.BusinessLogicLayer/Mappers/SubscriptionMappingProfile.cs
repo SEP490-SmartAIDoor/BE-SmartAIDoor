@@ -12,9 +12,8 @@ public class SubscriptionMappingProfile : Profile
         CreateMap<CreateOrUpdateSubscriptionRequest, Subscription>()
             .ReverseMap()
             .ForMember(dest => dest.Id, opt => opt.Ignore());
-        ;
+
         CreateMap<Subscription, SubscriptionResponse>()
             .ForMember(dest => dest.ParentSubscriptionId, opt => opt.MapFrom(src => src.ParentSubscriptionId));
-
     }
 }

@@ -15,6 +15,5 @@ namespace BusinessLogicLayer.Models.Requests.SubscriptionRequest
         public double BasePrice { get; set; }
         public int MinEmployees { get; set; }
         public int MaxEmployees { get; set; }
-        public int DurationMonths { get; set; }
     }
 }

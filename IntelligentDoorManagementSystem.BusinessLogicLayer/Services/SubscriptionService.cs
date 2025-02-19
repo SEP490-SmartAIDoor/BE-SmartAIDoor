@@ -74,65 +74,89 @@ public class SubscriptionService
                 );
             }
 
-            var subscription = _mapper.Map<Subscription>(request);
-            subscription.CompanyType = companyType;
-            subscription.CompanyTypeID = companyType.Id;
-            subscription.Code = GenerateCode(typeof(Subscription).Name.ToUpper());
-            subscription.CreatedDate = GetLocalTime();
-            subscription.IsDeleted = false;
-            subscription.CreatedBy = userPersonName;
-            subscription.LastUpdatedBy = userPersonName;
+            SubscriptionResponse response; // Dùng một biến duy nhất
 
-            if (request.SubscriptionType.HasValue)
+            if (request.SubscriptionType == null)
             {
-                var parentSubscription = await _unitOfWork
-                    .GetRepository<ISubscriptionRepository>()
-                    .GetQueryable()
-                    .FirstOrDefaultAsync(s => s.PackageType == request.PackageType
-                                              && s.SubscriptionType == null
-                                              && !s.IsDeleted);
-
-                if (parentSubscription == null)
+                // Gói cha (PackageType nhưng không có SubscriptionType)
+                var parentSubscription = new Subscription
                 {
-                    var newParentSubscription = new Subscription
-                    {
-                        Id = Guid.NewGuid(),
-                        CompanyTypeID = request.CompanyTypeID,
-                        SubscriptionName = $"Parent for {request.SubscriptionName}",
-                        PackageType = request.PackageType,
-                        SubscriptionType = null,
-                        Description = "Auto-generated parent subscription",
-                        DeviceCount = request.DeviceCount,
-                        BasePrice = request.BasePrice,
-                        MinEmployees = request.MinEmployees,
-                        MaxEmployees = request.MaxEmployees,
-                        DurationMonths = request.DurationMonths,
-                        CreatedDate = GetLocalTime(),
-                        IsDeleted = false,
-                        CreatedBy = userPersonName,
-                        LastUpdatedBy = userPersonName
-                    };
+                    Id = Guid.NewGuid(),
+                    CompanyTypeID = request.CompanyTypeID,
+                    SubscriptionName = request.SubscriptionName,
+                    PackageType = request.PackageType,
+                    MinEmployees = request.MinEmployees,
+                    MaxEmployees = request.MaxEmployees,
+                    SubscriptionType = null,
+                    Description = request.Description,
+                    DeviceCount = request.DeviceCount,
+                    BasePrice = request.BasePrice,
+                    DurationMonths = 1,
+                    CreatedDate = GetLocalTime(),
+                    IsDeleted = false,
+                    CreatedBy = userPersonName,
+                    LastUpdatedBy = userPersonName
+                };
 
-                    await _unitOfWork.GetRepository<ISubscriptionRepository>().AddAsync(newParentSubscription);
-                    await _unitOfWork.SaveChangesAsync();
+                await _unitOfWork.GetRepository<ISubscriptionRepository>().AddAsync(parentSubscription);
+                await _unitOfWork.SaveChangesAsync();
 
-                    parentSubscription = newParentSubscription;
-                }
-
-                subscription.SubscriptionType = request.SubscriptionType.Value;
-                subscription.ParentSubscriptionId = parentSubscription.Id;
+                response = _mapper.Map<SubscriptionResponse>(parentSubscription);
+                return BaseResponse<SubscriptionResponse>.SuccessResult(response,
+                    "Parent Subscription created successfully");
             }
             else
             {
-                subscription.SubscriptionType = null;
-                subscription.ParentSubscriptionId = null;
+                // Gói con (Có SubscriptionType)
+                var subscriptionMonthly = new Subscription
+                {
+                    Id = Guid.NewGuid(),
+                    ParentSubscriptionId = request.ParentSubscriptionId,
+                    CompanyTypeID = request.CompanyTypeID,
+                    SubscriptionName = request.SubscriptionName,
+                    PackageType = request.PackageType,
+                    MinEmployees = request.MinEmployees,
+                    MaxEmployees = request.MaxEmployees,
+                    SubscriptionType = request.SubscriptionType,
+                    Description = request.Description,
+                    DeviceCount = request.DeviceCount,
+                    BasePrice = request.BasePrice,
+                    DurationMonths = 1,
+                    CreatedDate = GetLocalTime(),
+                    IsDeleted = false,
+                    CreatedBy = userPersonName,
+                    LastUpdatedBy = userPersonName
+                };
+
+                var subscriptionYearly = new Subscription
+                {
+                    Id = Guid.NewGuid(),
+                    ParentSubscriptionId = request.ParentSubscriptionId,
+                    CompanyTypeID = request.CompanyTypeID,
+                    SubscriptionName = request.SubscriptionName + " (Yearly)",
+                    PackageType = request.PackageType,
+                    MinEmployees = request.MinEmployees,
+                    MaxEmployees = request.MaxEmployees,
+                    SubscriptionType = request.SubscriptionType,
+                    Description = request.Description,
+                    DeviceCount = request.DeviceCount,
+                    BasePrice = request.BasePrice * 12,
+                    DurationMonths = 12,
+                    CreatedDate = GetLocalTime(),
+                    IsDeleted = false,
+                    CreatedBy = userPersonName,
+                    LastUpdatedBy = userPersonName
+                };
+
+                await _unitOfWork.GetRepository<ISubscriptionRepository>()
+                    .AddRangeAsync(new[] { subscriptionMonthly, subscriptionYearly });
+
+                await _unitOfWork.SaveChangesAsync();
+
+                response = _mapper.Map<SubscriptionResponse>(subscriptionMonthly);
+                return BaseResponse<SubscriptionResponse>.SuccessResult(response,
+                    "Child Subscriptions created successfully");
             }
-
-            await _unitOfWork.GetRepository<ISubscriptionRepository>().AddAsync(subscription);
-            await _unitOfWork.SaveChangesAsync();
-
-            var response = _mapper.Map<SubscriptionResponse>(subscription);
-            return BaseResponse<SubscriptionResponse>.SuccessResult(response, "Subscription created successfully");
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -276,7 +300,6 @@ public class SubscriptionService
         existingSubscription.SubscriptionName = request.SubscriptionName;
         existingSubscription.Description = request.Description;
         existingSubscription.BasePrice = request.BasePrice;
-        existingSubscription.DurationMonths = request.DurationMonths;
         existingSubscription.CompanyTypeID = request.CompanyTypeID;
         existingSubscription.DeviceCount = request.DeviceCount;
         existingSubscription.MinEmployees = request.MinEmployees;

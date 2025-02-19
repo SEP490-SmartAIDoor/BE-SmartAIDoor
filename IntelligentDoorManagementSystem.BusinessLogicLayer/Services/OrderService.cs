@@ -41,18 +41,27 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 .Where(s => request.SubscriptionIDs.Contains(s.Id) && !s.IsDeleted)
                 .ToListAsync();
 
-            if (!subscriptions.Any()) return BaseResponse<OrderResponse>.ErrorResult("No valid subscriptions found.");
+            if (!subscriptions.Any())
+                return BaseResponse<OrderResponse>.ErrorResult("Không tìm thấy gói đăng ký hợp lệ.");
 
-            var totalPrice = subscriptions.Sum(s => s.BasePrice);
+            var totalPrice = subscriptions.Sum(s => (s.DurationMonths ?? 1) == 12
+                ? (s.BasePrice ?? 0) * 12
+                : (s.BasePrice ?? 0));
+
             var orderCode = await GenerateOrderCodeAsync("ORD");
+
             var company = await _unitOfWork
                 .GetRepositoryByEntity<Company>()
                 .GetQueryable()
                 .Include(c => c.Organization)
                 .FirstOrDefaultAsync(c => c.Id == request.CompanyId);
 
-            if (company == null) return BaseResponse<OrderResponse>.ErrorResult("Invalid company.");
-            var expiryDate = DateTime.UtcNow.AddMonths(subscriptions.Max(s => s.DurationMonths));
+            if (company == null)
+                return BaseResponse<OrderResponse>.ErrorResult("Công ty không hợp lệ.");
+
+            var startDate = DateTime.UtcNow;
+            var endDate = startDate.AddMonths(subscriptions.Max(s => s.DurationMonths) ?? 1);
+
             var order = new Order
             {
                 Id = Guid.NewGuid(),
@@ -65,7 +74,8 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 LastUpdatedBy = userPersonName,
                 CreatedDate = DateTime.UtcNow,
                 LastUpdatedDate = DateTime.UtcNow,
-                ExpiryDate = expiryDate,
+                StartDate = startDate,
+                EndDate = endDate,
                 OrderType = OrderType.NEW,
                 Company = company
             };
@@ -80,15 +90,14 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             await _unitOfWork.SaveChangesAsync();
 
             var response = _mapper.Map<OrderResponse>(order);
-            return BaseResponse<OrderResponse>.SuccessResult(response, "Order created successfully.");
+            return BaseResponse<OrderResponse>.SuccessResult(response, "Đơn hàng đã được tạo thành công.");
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in CreateOrderAsync");
-            return BaseResponse<OrderResponse>.ErrorResult("Error creating order.");
+            _logger.LogError(ex, "Lỗi khi tạo đơn hàng.");
+            return BaseResponse<OrderResponse>.ErrorResult("Lỗi trong quá trình tạo đơn hàng.");
         }
     }
-
 
     public async Task<BaseResponse<OrderResponse>> GetOrderByIdAsync(Guid orderId)
     {
@@ -100,15 +109,15 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 .ThenInclude(c => c.Organization)
                 .FirstOrDefaultAsync(o => o.Id == orderId);
 
-            if (order == null) return BaseResponse<OrderResponse>.ErrorResult("Order not found.");
+            if (order == null) return BaseResponse<OrderResponse>.ErrorResult("Không tìm thấy đơn hàng.");
 
             var response = _mapper.Map<OrderResponse>(order);
             return BaseResponse<OrderResponse>.SuccessResult(response);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in GetOrderByIdAsync");
-            return BaseResponse<OrderResponse>.ErrorResult("Error retrieving order.");
+            _logger.LogError(ex, "Lỗi khi lấy đơn hàng theo ID.");
+            return BaseResponse<OrderResponse>.ErrorResult("Lỗi trong quá trình truy xuất đơn hàng.");
         }
     }
 
@@ -129,8 +138,9 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in GetOrdersByUserIdAsync");
-            return BaseResponse<List<OrderResponse>>.ErrorResult("Error retrieving user orders.");
+            _logger.LogError(ex, "Lỗi khi lấy danh sách đơn hàng của người dùng.");
+            return BaseResponse<List<OrderResponse>>.ErrorResult(
+                "Lỗi trong quá trình truy xuất đơn hàng của người dùng.");
         }
     }
 
@@ -186,11 +196,10 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in GetPagedOrdersAsync");
-            return BaseListResponse<OrderResponse>.ErrorResult("Error retrieving paged orders.");
+            _logger.LogError(ex, "Lỗi khi lấy danh sách đơn hàng có phân trang.");
+            return BaseListResponse<OrderResponse>.ErrorResult("Lỗi trong quá trình truy xuất danh sách đơn hàng.");
         }
     }
-
 
     private async Task<string> GetUserPersonName(string userId)
     {
@@ -199,7 +208,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             .GetQueryable()
             .FirstOrDefaultAsync(u => u.Id.ToString() == userId);
 
-        if (user == null) throw new UnauthorizedAccessException("User not found.");
+        if (user == null) throw new UnauthorizedAccessException("Không tìm thấy người dùng.");
 
         return user.PersonName;
     }

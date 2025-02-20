@@ -2,6 +2,7 @@ using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
 using System.Security.Claims;
 using AutoMapper;
+using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.GateRequest;
 using BusinessLogicLayer.ServiceContracts;
 using FluentValidation;
@@ -473,18 +474,29 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
     {
         var gateRepository = _unitOfWork.GetRepositoryByEntity<Gate>();
         var query = gateRepository.GetQueryable();
+        
         if (!string.IsNullOrWhiteSpace(searchTerm))
             query = query.Where(g => g.GateName.Contains(searchTerm) || g.Status.ToString().Contains(searchTerm));
-        query = query.Where(g => g.GateAssignments.Any(ga => ga.RoomID == roomId) && g.IsDeleted == false);
+        
+        query = query
+            .Include(g => g.GateAssignments)
+            .ThenInclude(ga => ga.Room)
+            .ThenInclude(r => r.Location)
+            .ThenInclude(l => l.Company)
+            .ThenInclude(c => c.Organization);
+        
+        query = query.Where(g => g.GateAssignments.Any(ga => ga.RoomID == roomId && ga.Room.Location.Company.Organization.UserID == GetCurrentUserId()) && g.IsDeleted == false);
         query = query.OrderByDescending(g => g.CreatedDate);
+        
         var totalCount = await query.CountAsync();
         if (!string.IsNullOrWhiteSpace(sortBy))
         {
             sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
             query = query.OrderBy($"{sortBy} {sortDirection}");
         }
-        query = query.Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize);
+        
+        query = query.Skip((pageNumber - 1) * pageSize).Take(pageSize);
+        
         var gates = await query.ToListAsync();
         var mappedGate = _mapper.Map<IEnumerable<GateDetailResponse>>(gates);
         return BaseListResponse<GateDetailResponse>.SuccessResult(
@@ -538,6 +550,11 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         }
 
         return user;
+    }
+    
+    private Guid GetCurrentUserId()
+    {
+        return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
     }
 
     private bool IsUserAdmin()

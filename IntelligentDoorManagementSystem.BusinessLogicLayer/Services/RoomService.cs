@@ -1,7 +1,10 @@
 ﻿using System.Linq.Dynamic.Core;
+using System.Security.Claims;
 using AutoMapper;
+using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests;
 using BusinessLogicLayer.ServiceContracts;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
@@ -16,22 +19,32 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>,IRoomSer
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
-    private readonly ILogger<BaseService<Room, RoomResponse, RoomRequest>> _logger; 
-
-    public RoomService(IUnitOfWork unitOfWork, IMapper mapper, ILogger<BaseService<Room, RoomResponse, RoomRequest>> logger, IDistributedCache cache) : base(unitOfWork, mapper, logger, cache)
+    private readonly ILogger<BaseService<Room, RoomResponse, RoomRequest>> _logger;
+    private readonly IHttpContextAccessor _httpContextAccessor;
+    public RoomService(IUnitOfWork unitOfWork, IMapper mapper, IHttpContextAccessor httpContextAccessor, ILogger<BaseService<Room, RoomResponse, RoomRequest>> logger, IDistributedCache cache) : base(unitOfWork, mapper, logger, cache)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
         _logger = logger;
+        _httpContextAccessor = httpContextAccessor;
     }
     
     public async Task<BaseListResponse<RoomResponse>> GetListRoom(int pageNumber, int pageSize, string sortBy, string sortDirection, string searchTerm, Guid companyId)
     {
         var roomRepository = _unitOfWork.GetRepositoryByEntity<Room>();
         var query = roomRepository.GetQueryable();
+        
         if (!string.IsNullOrWhiteSpace(searchTerm))
             query = query.Where(r => r.RoomType.ToString().Contains(searchTerm) || r.RoomNumber.Contains(searchTerm));
-        query = query.Where(r => r.Location.CompanyID == companyId && r.IsDeleted == false);
+        
+        query = query.Include(r => r.Location)
+            .ThenInclude(l => l.Company)
+            .ThenInclude(c => c.Organization);
+        
+        query = query.Where(r => r.Location.CompanyID == companyId 
+                                 && r.Location.Company.Organization.UserID == GetCurrentUserId() 
+                                 && r.IsDeleted == false);
+        
         query = query.OrderByDescending(r => r.CreatedDate);
         var totalCount = await query.CountAsync();
         if (!string.IsNullOrWhiteSpace(sortBy))
@@ -39,10 +52,11 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>,IRoomSer
             sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
             query = query.OrderBy($"{sortBy} {sortDirection}");
         }
-        query = query.Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize);
+        
+        query = query.Skip((pageNumber - 1) * pageSize).Take(pageSize);
         var rooms = await query.ToListAsync();
         var mappedRoom = _mapper.Map<IEnumerable<RoomResponse>>(rooms);
+        
         return BaseListResponse<RoomResponse>.SuccessResult(
             mappedRoom.ToList(),
             totalCount,
@@ -147,5 +161,10 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>,IRoomSer
         {
             return BaseResponse<bool>.ErrorResult($"Error deleting {ex}");
         }
+    }
+    
+    private Guid GetCurrentUserId()
+    {
+        return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
     }
 }

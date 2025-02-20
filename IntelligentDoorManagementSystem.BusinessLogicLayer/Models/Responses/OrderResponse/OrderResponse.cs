@@ -19,10 +19,8 @@ public class OrderResponse
 
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
-
-    // ✅ Danh sách SubscriptionId
+    
     public List<Guid> SubscriptionIDs { get; set; } = new List<Guid>();
-
-    // ✅ Trả về danh sách Subscription đầy đủ (FE không cần gọi API riêng lẻ)
+    
     public List<SubscriptionResponse> Subscriptions { get; set; } = new List<SubscriptionResponse>();
 }

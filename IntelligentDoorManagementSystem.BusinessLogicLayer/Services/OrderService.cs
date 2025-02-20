@@ -100,29 +100,6 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         }
     }
 
-    // public async Task<BaseResponse<OrderResponse>> GetOrderByIdAsync(Guid orderId)
-    // {
-    //     try
-    //     {
-    //         var order = await _repository
-    //             .GetQueryable()
-    //             .Include(o => o.Company)
-    //             .ThenInclude(c => c.Organization)
-    //             .Include(o => o.OrderSubscriptions) // ✅ Bao gồm danh sách OrderSubscriptions
-    //             .ThenInclude(os => os.Subscription) // ✅ Bao gồm Subscription
-    //             .FirstOrDefaultAsync(o => o.Id == orderId);
-    //
-    //         if (order == null) return BaseResponse<OrderResponse>.ErrorResult("Không tìm thấy đơn hàng.");
-    //
-    //         var response = _mapper.Map<OrderResponse>(order);
-    //         return BaseResponse<OrderResponse>.SuccessResult(response);
-    //     }
-    //     catch (Exception ex)
-    //     {
-    //         _logger.LogError(ex, "Lỗi khi lấy đơn hàng theo ID.");
-    //         return BaseResponse<OrderResponse>.ErrorResult("Lỗi trong quá trình truy xuất đơn hàng.");
-    //     }
-    // }
     public async Task<BaseResponse<OrderResponse>> GetOrderByIdAsync(Guid orderId)
     {
         try
@@ -131,27 +108,26 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 .GetQueryable()
                 .Include(o => o.Company)
                 .ThenInclude(c => c.Organization)
-                .Include(o => o.OrderSubscriptions) // ✅ Bao gồm danh sách OrderSubscriptions
-                .ThenInclude(os => os.Subscription) // ✅ Bao gồm Subscription
+                .Include(o => o.OrderSubscriptions)
+                .ThenInclude(os => os.Subscription)
                 .FirstOrDefaultAsync(o => o.Id == orderId);
 
-            if (order == null) 
+            if (order == null)
                 return BaseResponse<OrderResponse>.ErrorResult("Không tìm thấy đơn hàng.");
 
-            // ✅ Tạo response & ánh xạ SubscriptionIDs + danh sách Subscriptions
             var response = _mapper.Map<OrderResponse>(order);
             response.SubscriptionIDs = order.OrderSubscriptions.Select(os => os.Subscription.Id).ToList();
-            response.Subscriptions = _mapper.Map<List<SubscriptionResponse>>(order.OrderSubscriptions.Select(os => os.Subscription).ToList());
+            response.Subscriptions =
+                _mapper.Map<List<SubscriptionResponse>>(order.OrderSubscriptions.Select(os => os.Subscription)
+                    .ToList());
 
             return BaseResponse<OrderResponse>.SuccessResult(response);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Lỗi khi lấy đơn hàng theo ID.");
             return BaseResponse<OrderResponse>.ErrorResult("Lỗi trong quá trình truy xuất đơn hàng.");
         }
     }
-
 
 
     public async Task<BaseResponse<List<OrderResponse>>> GetOrdersByUserIdAsync(Guid userId)
@@ -163,7 +139,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 .Where(o => o.UserID == userId)
                 .Include(o => o.Company)
                 .ThenInclude(c => c.Organization)
-                .Include(o => o.OrderSubscriptions) // ✅ Lấy danh sách Subscription
+                .Include(o => o.OrderSubscriptions)
                 .ThenInclude(os => os.Subscription)
                 .ToListAsync();
 
@@ -173,15 +149,15 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 UserID = order.UserID,
                 SubscriptionIDs =
                     order.OrderSubscriptions.Select(os => os.Subscription.Id)
-                        .ToList(), // ✅ Lấy danh sách Subscription ID
+                        .ToList(),
                 TotalPrice = order.TotalPrice,
-                OrderStatus = order.OrderStatus.ToString(), // ✅ Chuyển enum thành string
+                OrderStatus = order.OrderStatus.ToString(),
                 Code = order.Code,
                 CompanyId = order.CompanyId,
-                CompanyName = order.Company?.CompanyName ?? "Unknown Company", // ✅ Tránh lỗi null
-                OrganizationId = order.Company?.OrganizationID ?? Guid.Empty, // ✅ Tránh lỗi null
+                CompanyName = order.Company?.CompanyName ?? "Unknown Company",
+                OrganizationId = order.Company?.OrganizationID ?? Guid.Empty,
                 OrganizationName =
-                    order.Company?.Organization?.OrganizationName ?? "Unknown Organization" // ✅ Tránh lỗi null
+                    order.Company?.Organization?.OrganizationName ?? "Unknown Organization"
             }).ToList();
 
             return BaseResponse<List<OrderResponse>>.SuccessResult(response);
@@ -245,7 +221,6 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Lỗi khi lấy danh sách đơn hàng có phân trang.");
             return BaseListResponse<OrderResponse>.ErrorResult("Lỗi trong quá trình truy xuất danh sách đơn hàng.");
         }
     }

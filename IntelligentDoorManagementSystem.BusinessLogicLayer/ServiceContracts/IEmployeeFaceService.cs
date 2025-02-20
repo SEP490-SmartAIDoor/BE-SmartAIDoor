@@ -1,5 +1,6 @@
 ﻿using BusinessLogicLayer.Models.Requests.EmployeeFaceRequest;
 using BusinessLogicLayer.Models.Responses.EmployeeFaceResponse;
+using DataAccessLayer.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,5 +13,6 @@ namespace BusinessLogicLayer.ServiceContracts
     {
         Task<BaseResponse<List<EmployeeFaceResponse>>> UploadEmployeeFacesAsync(Guid employeeId, EmployeeFaceUploadRequest request);
         Task<BaseResponse<List<EmployeeFaceResponse>>> GetEmployeeFacesAsync(Guid employeeId);
+        Task<BaseResponse<EmployeeFaceResponse>> UpdateFaceStatusAsync(Guid faceId, FaceStatus newStatus);
     }
 }

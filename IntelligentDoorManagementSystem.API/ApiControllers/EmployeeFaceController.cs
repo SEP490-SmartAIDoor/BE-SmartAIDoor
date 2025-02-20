@@ -8,7 +8,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize(Roles = "CUSTOMER")]
     public class EmployeeFaceController : ControllerBase
     {
         private readonly IEmployeeFaceService _employeeFaceService;
@@ -19,6 +18,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpGet("{employeeId}")]
+        [Authorize(Roles = "CUSTOMER")]
         public async Task<IActionResult> GetEmployeeFaces(Guid employeeId)
         {
             try
@@ -36,6 +36,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpPost("{employeeId}/upload")]
+        [Authorize(Roles = "CUSTOMER")]
         public async Task<IActionResult> UploadEmployeeFaces(Guid employeeId, [FromForm] EmployeeFaceUploadRequest request)
         {
             try
@@ -50,6 +51,15 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                     new List<string> { ex.ToString() }
                 ));
             }
+        }
+
+        [HttpPut("{faceId}/status")]
+        public async Task<IActionResult> UpdateFaceStatus(Guid faceId, [FromBody] UpdateFaceStatusRequest request)
+        {
+            var response = await _employeeFaceService.UpdateFaceStatusAsync(faceId, request.Status);
+            if (!response.Success)
+                return BadRequest(response.Message);
+            return Ok(response);
         }
     }
 }

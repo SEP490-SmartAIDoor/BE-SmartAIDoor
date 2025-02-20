@@ -86,7 +86,9 @@ namespace BusinessLogicLayer.Services
                 foreach (var faceImage in request.FaceImages)
                 {
                     var fileExtension = Path.GetExtension(faceImage.FileName).ToLowerInvariant();
-                    var fileName = $"{Guid.NewGuid()}{fileExtension}";
+                    // Tạo Face ID và dùng nó làm tên file
+                    var faceId = Guid.NewGuid();
+                    var fileName = $"{faceId}{fileExtension}";
                     var blobPath = $"{employee.CompanyID}/enroll/{employeeId}/{fileName}";
 
                     _logger.LogInformation($"Creating blob at path: {blobPath}");
@@ -104,15 +106,17 @@ namespace BusinessLogicLayer.Services
 
                     await blobClient.UploadAsync(stream, blobUploadOptions);
 
+                    stream.Position = 0;
                     var imageHash = await CalculateImageHashAsync(stream);
 
                     var employeeFace = new EmployeeFace
                     {
-                        Id = Guid.NewGuid(),
+                        // Sử dụng faceId đã tạo
+                        Id = faceId,
                         EmployeeID = employeeId,
                         FaceImageURL = blobClient.Uri.ToString(),
                         ImageHash = imageHash,
-                        FaceData = "test data",
+                        FaceData = "testdata",
                         Quality = FaceQuality.Unknown,
                         Status = FaceStatus.PendingTraining,
                         IsTrainedInModel = false,
@@ -173,6 +177,21 @@ namespace BusinessLogicLayer.Services
                     $"Error retrieving employee faces: {ex.Message}",
                     new List<string> { ex.ToString() });
             }
+        }
+
+        public async Task<BaseResponse<EmployeeFaceResponse>> UpdateFaceStatusAsync(Guid faceId, FaceStatus newStatus)
+        {
+            var repository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
+            var face = await repository.GetById(faceId);
+            if (face == null || face.IsDeleted)
+                return BaseResponse<EmployeeFaceResponse>.ErrorResult("Employee face not found or has been deleted!");
+
+            face.Status = newStatus;
+            repository.Update(face);
+            await _unitOfWork.SaveChangesAsync();
+
+            var response = _mapper.Map<EmployeeFaceResponse>(face);
+            return BaseResponse<EmployeeFaceResponse>.SuccessResult(response, "Employee face status updated successfully");
         }
     }
 }

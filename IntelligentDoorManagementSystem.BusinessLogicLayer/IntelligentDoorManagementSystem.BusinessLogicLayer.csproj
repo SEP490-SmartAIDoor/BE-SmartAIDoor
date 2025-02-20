@@ -28,5 +28,8 @@
     <ItemGroup>
         <ProjectReference Include="..\IntelligentDoorManagementSystem.DataAccessLayer\IntelligentDoorManagementSystem.DataAccessLayer.csproj" />
     </ItemGroup>
+    <ItemGroup>
+      <Folder Include="Validators\Order\" />
+    </ItemGroup>
 
 </Project>

@@ -9,7 +9,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "ADMIN")]
+//[Authorize(Roles = "ADMIN")]
 public class GateController : BaseController<Gate, GateDetailResponse, CreateOrUpdateGateRequest>
 {
     private readonly IGateService _gateService;

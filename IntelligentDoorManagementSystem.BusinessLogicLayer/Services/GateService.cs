@@ -2,6 +2,7 @@ using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
 using System.Security.Claims;
 using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.GateRequest;
 using BusinessLogicLayer.ServiceContracts;
@@ -473,34 +474,46 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
     public async Task<BaseListResponse<GateDetailResponse>> GetGatesByRoom(Guid roomId, int pageNumber, int pageSize, string sortBy, string sortDirection, string searchTerm)
     {
         var gateRepository = _unitOfWork.GetRepositoryByEntity<Gate>();
-        var query = gateRepository.GetQueryable();
+        var currentUserId = GetCurrentUserId();
+        var query = gateRepository.GetQueryable()
+            .AsNoTracking();
         
         if (!string.IsNullOrWhiteSpace(searchTerm))
-            query = query.Where(g => g.GateName.Contains(searchTerm) || g.Status.ToString().Contains(searchTerm));
+        {
+            query = query.Where(g => g.GateName.Contains(searchTerm)
+                                     || g.Status.ToString().Contains(searchTerm));
+        }
         
-        query = query
-            .Include(g => g.GateAssignments)
+        query = query.Include(g => g.GateAssignments)
             .ThenInclude(ga => ga.Room)
             .ThenInclude(r => r.Location)
             .ThenInclude(l => l.Company)
             .ThenInclude(c => c.Organization);
         
-        query = query.Where(g => g.GateAssignments.Any(ga => ga.RoomID == roomId && ga.Room.Location.Company.Organization.UserID == GetCurrentUserId()) && g.IsDeleted == false);
-        query = query.OrderByDescending(g => g.CreatedDate);
+        query = query.Where(g => g.GateAssignments.Any(ga => ga.RoomID == roomId
+                                                             && ga.Room.Location.Company.Organization.UserID ==
+                                                             currentUserId)
+                                 && !g.IsDeleted);
         
-        var totalCount = await query.CountAsync();
         if (!string.IsNullOrWhiteSpace(sortBy))
         {
             sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
             query = query.OrderBy($"{sortBy} {sortDirection}");
         }
+        else
+        {
+            query = query.OrderByDescending(g => g.CreatedDate);
+        }
         
-        query = query.Skip((pageNumber - 1) * pageSize).Take(pageSize);
-        
-        var gates = await query.ToListAsync();
-        var mappedGate = _mapper.Map<IEnumerable<GateDetailResponse>>(gates);
+        var totalCount = await query.CountAsync();
+        query = query.Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize);
+        var gateResponses = await query
+            .ProjectTo<GateDetailResponse>(_mapper.ConfigurationProvider)
+            .ToListAsync();
+
         return BaseListResponse<GateDetailResponse>.SuccessResult(
-            mappedGate.ToList(),
+            gateResponses,
             totalCount,
             pageSize,
             pageNumber,
@@ -551,7 +564,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
 
         return user;
     }
-    
+
     private Guid GetCurrentUserId()
     {
         return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));

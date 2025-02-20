@@ -11,6 +11,5 @@ public class AccessLogMapperProfile : Profile
     {
         CreateMap<AccessLog, AccessLogResponse>()
             .ForMember(dest => dest.Employee, opt => opt.MapFrom(src => src.Employee));
-        CreateMap<Employee, EmployeeResponse>();
     }
 }

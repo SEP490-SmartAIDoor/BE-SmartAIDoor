@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using System.Linq.Dynamic.Core;
+using AutoMapper.QueryableExtensions;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Responses.AccessLogResponse;
 using BusinessLogicLayer.ServiceContracts;
@@ -22,51 +23,57 @@ public class AccessLogService : IAccessLogService
         _mapper = mapper;
         _httpContextAccessor = httpContextAccessor;
     }
-    public async Task<BaseListResponse<AccessLogResponse>> GetAccessLogsByGateId(Guid gateId, int pageNumber, int pageSize, string sortBy, string sortDirection,
+
+    public async Task<BaseListResponse<AccessLogResponse>> GetAccessLogsByGateId(
+        Guid gateId,
+        int pageNumber,
+        int pageSize,
+        string sortBy,
+        string sortDirection,
         string searchTerm)
     {
+        var currentUserId = GetCurrentUserId();
         var accessLogRepository = _unitOfWork.GetRepositoryByEntity<AccessLog>();
         var query = accessLogRepository.GetQueryable()
-            .Include(a => a.EmployeeFace)
-            .Include(a => a.Employee)
-            .Include(a => a.Gate)
-            .ThenInclude(g => g.GateAssignments)
-            .ThenInclude(ga => ga.Room)
-            .ThenInclude(r => r.Location)
-            .ThenInclude(l => l.Company)
-            .ThenInclude(c => c.Organization)
-            .Where(a => a.GateID == gateId && a.IsDeleted == false);
-        
-        query = query.Where(a =>
-            a.Gate.GateAssignments.Any(ga => ga.Room.Location.Company.Organization.UserID == GetCurrentUserId()));
-        
+            .AsNoTracking()
+            .Where(a => a.GateID == gateId && !a.IsDeleted)
+            .Where(a => a.Gate.GateAssignments.Any(ga =>
+                ga.Room.Location.Company.Organization.UserID == currentUserId));
+
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             query = query.Where(a =>
                 a.EmployeeFace.FaceImageURL.Contains(searchTerm) ||
                 (a.Employee != null && a.Employee.EmployeeName.Contains(searchTerm)));
         }
-        
-        var totalCount = await query.CountAsync();
+
         if (!string.IsNullOrWhiteSpace(sortBy))
         {
             sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
             query = query.OrderBy($"{sortBy} {sortDirection}");
         }
-        
-        query = query.Skip((pageNumber - 1) * pageSize).Take(pageSize);
-        var accessLogs = await query.ToListAsync();
-        var mappedAccessLog = _mapper.Map<IEnumerable<AccessLogResponse>>(accessLogs);
-        
+        else
+        {
+            query = query.OrderByDescending(a => a.CreatedDate);
+        }
+
+        var totalCount = await query.CountAsync();
+
+        var accessLogs = await query
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ProjectTo<AccessLogResponse>(_mapper.ConfigurationProvider)
+            .ToListAsync();
+
         return BaseListResponse<AccessLogResponse>.SuccessResult(
-            mappedAccessLog.ToList(),
+            accessLogs,
             totalCount,
             pageSize,
             pageNumber,
             "Get accesslogs successfully"
         );
     }
-    
+
     private Guid GetCurrentUserId()
     {
         return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));

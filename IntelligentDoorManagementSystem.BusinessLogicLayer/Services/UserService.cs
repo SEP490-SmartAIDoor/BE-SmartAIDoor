@@ -31,7 +31,8 @@ public class UserService : IUserService
         if (!string.IsNullOrWhiteSpace(searchTerm))
             query = query.Where(u => u.PersonName.Contains(searchTerm) || u.Email.Contains(searchTerm));
         query = query.Where(u => u.IsDeleted == false);
-        query = query.Where(u => u.UserRoles.Any(ur => ur.Role.RoleName == "CUSTOMER"));
+        query = query.Where(u => u.UserRoles.Count() == 1 && u.UserRoles.Any(ur => ur.Role.RoleName == "CUSTOMER"));
+        query = query.OrderByDescending(u => u.CreatedDate);
         var totalCount = await query.CountAsync();
         if (!string.IsNullOrWhiteSpace(sortBy))
         {
@@ -52,47 +53,49 @@ public class UserService : IUserService
         );
     }
 
-    public async Task<UserDetailResponse> GetByIdAsync(Guid id)
+    public async Task<BaseResponse<UserDetailResponse>> GetByIdAsync(Guid id)
     {
         var repository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
         var user = await repository.GetQueryable()
             .Include(u => u.UserRoles.Where(ur => !ur.IsDeleted))
             .ThenInclude(ur => ur.Role)
             .Include(u => u.Orders)
+            .ThenInclude(o => o.OrderSubscriptions)
+            .ThenInclude(os => os.Subscription)
             .Include(u => u.Organizations)
             .Include(u => u.SupportTickets)
             .FirstOrDefaultAsync(u => u.Id == id);
+
         if (user == null)
-            throw new Exception("User not found!");
+            return BaseResponse<UserDetailResponse>.ErrorResult("User not found!");
         if (user.IsDeleted)
-            throw new Exception("User has been deleted!");
+            return BaseResponse<UserDetailResponse>.ErrorResult("User has been deleted!");
+
         var response = _mapper.Map<UserDetailResponse>(user);
-        return response;
+        return BaseResponse<UserDetailResponse>.SuccessResult(response, "User retrieved successfully");
     }
 
-    public async Task<bool> UpdateAsync(Guid id, UpdateUserRequest request)
+    public async Task<BaseResponse<bool>> UpdateAsync(Guid id, UpdateUserRequest request)
     {
         var validationResult = await _updateValidator.ValidateAsync(request);
         if (!validationResult.IsValid)
         {
-            var errorMessages = string.Join(
-                ", ",
-                validationResult.Errors.Select(e => e.ErrorMessage)
-            );
-            throw new Exception($"Validation failed: {errorMessages}");
+            var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+            return BaseResponse<bool>.ErrorResult($"Validation failed: {errorMessages}");
         }
 
         var repository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
         var user = await repository.GetById(id);
         if (user == null)
-            throw new Exception("User not found!");
+            return BaseResponse<bool>.ErrorResult("User not found!");
+
         _mapper.Map(request, user);
-        repository.UpdateAsync(user);
+        await repository.UpdateAsync(user);
         await _unitOfWork.SaveChangesAsync();
-        return true;
+        return BaseResponse<bool>.SuccessResult(true, "User updated successfully");
     }
 
-    public async Task<bool> DeleteAsync(Guid id)
+    public async Task<BaseResponse<bool>> DeleteAsync(Guid id)
     {
         var userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
         var user = await userRepository.GetQueryable()
@@ -100,10 +103,12 @@ public class UserService : IUserService
             .ThenInclude(ur => ur.Role)
             .Include(u => u.Orders)
             .FirstOrDefaultAsync(u => u.Id == id);
+
         if (user == null)
-            throw new Exception("User not found!");
+            return BaseResponse<bool>.ErrorResult("User not found!");
         if (user.UserRoles != null && user.UserRoles.Any(ur => ur.Role.RoleName == "ADMIN"))
-            throw new Exception("Cannot delete an Admin user.");
+            return BaseResponse<bool>.ErrorResult("Cannot delete an Admin user.");
+
         var orderRepository = _unitOfWork.GetRepositoryByEntity<Order>();
         if (user.Orders != null)
         {
@@ -119,6 +124,6 @@ public class UserService : IUserService
         user.IsDeleted = true;
         await userRepository.UpdateAsync(user);
         await _unitOfWork.SaveChangesAsync();
-        return true;
+        return BaseResponse<bool>.SuccessResult(true, "User deleted successfully");
     }
 }

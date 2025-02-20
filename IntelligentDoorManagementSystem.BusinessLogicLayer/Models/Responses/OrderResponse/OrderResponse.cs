@@ -1,4 +1,4 @@
-﻿using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using System.Collections.Generic;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription;
 
@@ -10,6 +10,7 @@ public class OrderResponse
     public Guid UserID { get; set; }
     public double TotalPrice { get; set; }
     public string OrderStatus { get; set; }
+    public OrderStatus OrderStatus { get; set; }
     public string Code { get; set; }
 
     public Guid CompanyId { get; set; }

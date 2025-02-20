@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IDeviceService, DeviceService>();
         services.AddScoped<IGateService, GateService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IEmployeeScheduleService, EmployeeScheduleService>();
         services.AddScoped<IEmployeeService, EmployeeService>();
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<IAccessLogService, AccessLogService>();

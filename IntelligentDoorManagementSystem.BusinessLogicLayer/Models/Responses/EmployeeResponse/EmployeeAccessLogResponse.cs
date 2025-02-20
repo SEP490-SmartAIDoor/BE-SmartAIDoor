@@ -11,5 +11,4 @@ public class EmployeeAccessLogResponse
     public bool AccessGranted { get; set; }
     public AccessType AccessType { get; set; }
     public DateTime Timestamp { get; set; }
-
 }

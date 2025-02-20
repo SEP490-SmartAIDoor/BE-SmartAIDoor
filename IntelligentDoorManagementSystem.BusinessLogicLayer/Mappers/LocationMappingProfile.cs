@@ -37,8 +37,6 @@ namespace BusinessLogicLayer.Mappers
                     opt => opt.MapFrom(src => false))
                 .ForMember(dest => dest.Company,
                     opt => opt.Ignore())
-                .ForMember(dest => dest.TimeSlots,
-                    opt => opt.Ignore())
                 .ForMember(dest => dest.Rooms,
                     opt => opt.Ignore());
 

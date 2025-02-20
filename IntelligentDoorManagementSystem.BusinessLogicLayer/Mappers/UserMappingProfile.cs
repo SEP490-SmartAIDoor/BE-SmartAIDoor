@@ -22,11 +22,15 @@ public class UserMappingProfile : Profile
         CreateMap<Order, OrderResponse>()
             .ForMember(dest => dest.OrderType, opt => opt.MapFrom(src => src.OrderType.ToString()))
             .ForMember(dest => dest.OrderStatus, opt => opt.MapFrom(src => src.OrderStatus))
-            .ForMember(dest => dest.Code, otp => otp.MapFrom(src => src.Code))
-            .ForMember(dest => dest.Subscription,
-                opt => opt.MapFrom(src => src.OrderStatus == OrderStatus.COMPLETED 
-                    ? src.OrderSubscriptions.FirstOrDefault().Subscription 
+            .ForMember(dest => dest.Code, opt => opt.MapFrom(src => src.Code))
+            .ForMember(dest => dest.StartDate, opt => opt.MapFrom(src => src.StartDate))
+            .ForMember(dest => dest.EndDate, opt => opt.MapFrom(src => src.EndDate))
+            .ForMember(dest => dest.CompanyName, opt => opt.MapFrom(src => src.Company.CompanyName))
+            .ForMember(dest => dest.Subscription, opt => opt.MapFrom(src =>
+                src.OrderStatus == OrderStatus.COMPLETED && src.OrderSubscriptions.Any()
+                    ? src.OrderSubscriptions.FirstOrDefault().Subscription
                     : null))
+            .ForMember(dest => dest.Payment, opt => opt.MapFrom(src => src.Payment))
             .ForMember(dest => dest.OrderDetailID, opt => opt.Ignore())
             .ForMember(dest => dest.TotalEmployees, opt => opt.Ignore())
             .ForMember(dest => dest.TotalDevices, opt => opt.Ignore())

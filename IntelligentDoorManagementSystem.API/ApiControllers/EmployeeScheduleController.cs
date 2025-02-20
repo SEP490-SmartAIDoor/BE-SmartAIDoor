@@ -1,0 +1,125 @@
+using BusinessLogicLayer.Models.Requests;
+using BusinessLogicLayer.ServiceContracts;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeScheduleResponse;
+
+namespace IntelligentDoorManagementSystem.API.ApiControllers;
+
+[Route("api/[controller]")]
+[ApiController]
+[Authorize(Roles = "CUSTOMER")]
+public class EmployeeScheduleController : ControllerBase
+{
+    private readonly IEmployeeScheduleService _employeeScheduleService;
+    private ILogger<EmployeeScheduleController> _logger;
+
+    public EmployeeScheduleController(
+        IEmployeeScheduleService employeeScheduleService,
+        ILogger<EmployeeScheduleController> logger)
+    {
+        _logger = logger;
+        _employeeScheduleService = employeeScheduleService;
+    }
+
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetById(Guid id)
+    {
+        try
+        {
+            var result = await _employeeScheduleService.GetByIdAsync(id);
+            if (!result.Success)
+            {
+                if (result.Message.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                {
+                    return NotFound(result);
+                }
+
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting schedule: {id}", id);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                BaseResponse<EmployeeScheduleResponse>.ErrorResult("Internal server error"));
+        }
+    }
+
+    [HttpPost("batch")]
+    public async Task<IActionResult> CreateBatch([FromBody] List<CreateEmployeeScheduleRequest> request)
+    {
+        try
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            var result = await _employeeScheduleService.CreateBatchAsync(request);
+            if (!result.Success)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating batch schedules");
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Internal server error"));
+        }
+    }
+
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateEmployeeScheduleRequest request)
+    {
+        try
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            var result = await _employeeScheduleService.UpdateAsync(id, request);
+
+            if (!result.Success)
+            {
+                if (result.Message.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                {
+                    return NotFound(result);
+                }
+
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating schedules for scheduleId: {id}", id);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Internal server error"));
+        }
+    }
+
+    [HttpDelete("{id}")]
+    public async Task<ActionResult<BaseResponse<bool>>> Delete(Guid id)
+    {
+        try
+        {
+            var response = await _employeeScheduleService.DeleteAsync(id);
+            if (!response.Success)
+                return NotFound(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, BaseResponse<bool>.ErrorResult("Internal server error"));
+        }
+    }
+}

@@ -13,6 +13,6 @@ public class Gate : BaseEntity
 
     public virtual ICollection<AccessLog> AccessLogs { get; set; }
     public virtual ICollection<GateAssignment> GateAssignments { get; set; }
-    public virtual ICollection<DeviceAssigment> DeviceAssigments { get; set; }
+    public virtual ICollection<DeviceAssignment> DeviceAssignments { get; set; }
     public virtual ICollection<SupportTicket> SupportTickets { get; set; }
 }

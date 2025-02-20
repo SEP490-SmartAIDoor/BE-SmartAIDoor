@@ -1,6 +1,6 @@
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
-public class DeviceAssigment : BaseEntity
+public class DeviceAssignment : BaseEntity
 {
     public Guid DeviceID { get; set; }
     public Guid GateID { get; set; }

@@ -152,7 +152,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                     order.OrderSubscriptions.Select(os => os.Subscription.Id)
                         .ToList(),
                 TotalPrice = order.TotalPrice,
-                OrderStatus = order.OrderStatus.ToString(),
+                OrderStatus = order.OrderStatus,
                 Code = order.Code,
                 CompanyId = order.CompanyId,
                 CompanyName = order.Company?.CompanyName ?? "Unknown Company",

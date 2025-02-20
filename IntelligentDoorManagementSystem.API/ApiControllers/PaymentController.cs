@@ -76,17 +76,17 @@ public class PaymentController : ControllerBase
         {
             return BadRequest(new { Message = "Không thể tạo thanh toán VnPay." });
         }
-    
+
         return Ok(new { PaymentUrl = url });
     }
-    
+
     [HttpPost("retry/{orderId}")]
     public async Task<ActionResult<BaseResponse<string>>> RetryPayment(Guid orderId, [FromQuery] PaymentMethod paymentMethod)
     {
         var response = await _paymentService.RetryPaymentAsync(orderId, paymentMethod);
         if (!response.Success)
             return BadRequest(response);
-    
+
         return Ok(response);
     }
 

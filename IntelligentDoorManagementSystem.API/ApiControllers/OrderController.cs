@@ -81,7 +81,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 var response = await _orderService.GetOrderByIdAsync(orderId);
                 if (!response.Success)
                     return NotFound(response);
-                
+
                 return Ok(response);
             }
             catch (Exception ex)
@@ -134,7 +134,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 return StatusCode(500, BaseListResponse<OrderResponse>.ErrorResult("Lỗi hệ thống."));
             }
         }
-        
+
         [HttpGet("manager")]
         public async Task<IActionResult> GetOrders(
             [FromQuery] int pageNumber = 1,
@@ -156,7 +156,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 ));
             }
         }
-        
+
         [HttpGet("manager/{id}")]
         public async Task<IActionResult> GetOrderDetails(Guid id)
         {

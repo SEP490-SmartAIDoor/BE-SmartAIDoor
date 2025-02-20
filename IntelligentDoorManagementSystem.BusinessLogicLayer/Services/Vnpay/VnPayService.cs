@@ -81,7 +81,7 @@ public class VnPayService : IVnPayService
         }
 
         var amount = (int)Math.Round(order.TotalPrice, 0) * 100;
-        
+
         pay.AddRequestData("vnp_Version", _configuration["Vnpay:Version"]);
         pay.AddRequestData("vnp_Command", _configuration["Vnpay:Command"]);
         pay.AddRequestData("vnp_TmnCode", _configuration["Vnpay:TmnCode"]);
@@ -94,14 +94,14 @@ public class VnPayService : IVnPayService
         pay.AddRequestData("vnp_ReturnUrl", urlCallBack);
         pay.AddRequestData("vnp_OrderType", "other");
         pay.AddRequestData("vnp_TxnRef", payment.Code.Replace("-", ""));
-        
+
         var sortedQuery = pay.GetSortedQueryString();
         var hashSecret = _configuration["Vnpay:HashSecret"];
         var secureHash = VnPayLibrary.HmacSha512(hashSecret, sortedQuery);
         pay.AddRequestData("vnp_SecureHash", secureHash);
 
         var paymentUrl = pay.CreateRequestUrl(_configuration["Vnpay:BaseUrl"]);
-        
+
         return paymentUrl;
     }
 

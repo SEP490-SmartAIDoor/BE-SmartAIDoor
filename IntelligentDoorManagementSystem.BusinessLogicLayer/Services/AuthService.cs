@@ -229,7 +229,7 @@ public class AuthService : IAuthService
         var roleName = userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER";
 
         // Store refresh token to Redis Cache
-        var expiryDate = DateTime.UtcNow.AddDays(30);
+        var expiryDate = DateTime.UtcNow.AddDays(1);
         await SaveRefreshTokenToRedis(user.Id.ToString(), refreshToken, expiryDate);
 
         await _unitOfWork.SaveChangesAsync();

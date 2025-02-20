@@ -14,5 +14,5 @@ public class Device : BaseEntity
     public double Price { get; set; }
     public int TotalQuantity { get; set; }
 
-    public virtual ICollection<DeviceAssigment> DeviceAssigments { get; set; }
+    public virtual ICollection<DeviceAssignment> DeviceAssignments { get; set; }
 }

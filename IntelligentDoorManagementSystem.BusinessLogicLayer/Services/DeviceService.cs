@@ -73,8 +73,8 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             d.ManufactureDate,
                             d.LastMaintenanceDate,
                             d.TotalQuantity,
-                            d.DeviceAssigments.Sum(da => da.AssignedQuantity),
-                            d.DeviceAssigments.Select(da => new DeviceAssignmentResponse(
+                            d.DeviceAssignments.Sum(da => da.AssignedQuantity),
+                            d.DeviceAssignments.Select(da => new DeviceAssignmentResponse(
                                 da.Gate.Id,
                                 da.Gate.GateName,
                                 da.Gate.GateAssignments.SingleOrDefault().Room.RoomNumber,
@@ -121,8 +121,8 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             d.ManufactureDate,
                             d.LastMaintenanceDate,
                             d.TotalQuantity,
-                            d.DeviceAssigments.Sum(da => da.AssignedQuantity),
-                            d.DeviceAssigments.Select(da => new DeviceAssignmentResponse(
+                            d.DeviceAssignments.Sum(da => da.AssignedQuantity),
+                            d.DeviceAssignments.Select(da => new DeviceAssignmentResponse(
                                 da.Gate.Id,
                                 da.Gate.GateName,
                                 da.Gate.GateAssignments.SingleOrDefault().Room.RoomNumber,
@@ -247,8 +247,8 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             d.ManufactureDate,
                             d.LastMaintenanceDate,
                             d.TotalQuantity,
-                            d.DeviceAssigments.Sum(da => da.AssignedQuantity),
-                            d.DeviceAssigments.Select(da => new DeviceAssignmentResponse(
+                            d.DeviceAssignments.Sum(da => da.AssignedQuantity),
+                            d.DeviceAssignments.Select(da => new DeviceAssignmentResponse(
                                 da.Gate.Id,
                                 da.Gate.GateName,
                                 da.Gate.GateAssignments.SingleOrDefault().Room.RoomNumber,
@@ -357,7 +357,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             }
 
             var device = await _repository.GetQueryable()
-                .Include(d => d.DeviceAssigments)
+                .Include(d => d.DeviceAssignments)
                 .FirstOrDefaultAsync(d => d.Id == id);
 
             if (device == null)
@@ -371,7 +371,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     $"Device with serial number {request.SerialNumber} already exists");
             }
 
-            int totalAssigned = device.DeviceAssigments.Sum(da => da.AssignedQuantity);
+            int totalAssigned = device.DeviceAssignments.Sum(da => da.AssignedQuantity);
             if (request.Quantity < totalAssigned)
             {
                 return BaseResponse<DeviceDetailResponse>.ErrorResult(
@@ -424,7 +424,6 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Only ADMIN can assign devices");
             }
 
-
             if (batchRequest == null)
                 throw new ArgumentNullException(nameof(batchRequest));
 
@@ -442,14 +441,14 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             }
 
             var device = await _repository.GetQueryable()
-                .Include(d => d.DeviceAssigments)
+                .Include(d => d.DeviceAssignments)
                 .FirstOrDefaultAsync(d => d.Id == id && !d.IsDeleted);
 
             if (device == null)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Device not found");
 
             // Check if enough devices are available
-            int totalCurrentlyAssigned = device.DeviceAssigments.Sum(da => da.AssignedQuantity);
+            int totalCurrentlyAssigned = device.DeviceAssignments.Sum(da => da.AssignedQuantity);
             int totalNewRequested = batchRequest.Sum(r => r.Quantity);
             int availableQuantity = device.TotalQuantity - totalCurrentlyAssigned;
 
@@ -476,7 +475,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             Organization = ga.Room.Location.Company.Organization
                         })
                         .FirstOrDefault(),
-                    DeviceAssignments = g.DeviceAssigments
+                    DeviceAssignments = g.DeviceAssignments
                         .Where(da => !da.IsDeleted)
                 })
                 .ToListAsync();
@@ -484,7 +483,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             if (gates.Count != gateIds.Count)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("One or more gates not found");
 
-            var deviceAssignmentRepo = _unitOfWork.GetRepositoryByEntity<DeviceAssigment>();
+            var deviceAssignmentRepo = _unitOfWork.GetRepositoryByEntity<DeviceAssignment>();
             var now = GetLocalTime();
             var userId = await GetAdminRoleName();
 
@@ -514,7 +513,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     }
 
                     // Check for existing assignment to this gate
-                    var existingAssignment = device.DeviceAssigments
+                    var existingAssignment = device.DeviceAssignments
                         .FirstOrDefault(da => da.GateID == gate.Id);
 
                     if (existingAssignment != null)
@@ -525,7 +524,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     }
                     else
                     {
-                        var newAssignment = new DeviceAssigment
+                        var newAssignment = new DeviceAssignment
                         {
                             DeviceID = device.Id,
                             GateID = request.GateID,
@@ -536,12 +535,12 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             CreatedBy = userId
                         };
                         await deviceAssignmentRepo.AddAsync(newAssignment);
-                        device.DeviceAssigments.Add(newAssignment);
+                        device.DeviceAssignments.Add(newAssignment);
                     }
                 }
             }
 
-            int totalFinalAssigned = device.DeviceAssigments.Sum(da => da.AssignedQuantity);
+            int totalFinalAssigned = device.DeviceAssignments.Sum(da => da.AssignedQuantity);
             device.Status = totalFinalAssigned == device.TotalQuantity
                 ? DeviceStatus.INSTALLED
                 : DeviceStatus.AVAILABLE;
@@ -575,13 +574,13 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         try
         {
             var device = await _repository.GetQueryable()
-                .Include(d => d.DeviceAssigments)
+                .Include(d => d.DeviceAssignments)
                 .FirstOrDefaultAsync(d => d.Id == id);
 
             if (device == null)
                 return BaseResponse<bool>.ErrorResult("Device not found");
 
-            if (device.DeviceAssigments.Any())
+            if (device.DeviceAssignments.Any())
                 return BaseResponse<bool>.ErrorResult("Cannot delete device that has assigned units");
 
             if (device.Status == DeviceStatus.INSTALLED)

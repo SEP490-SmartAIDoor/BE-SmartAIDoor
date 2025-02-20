@@ -15,5 +15,4 @@ public class AccessLog : BaseEntity
     public virtual EmployeeFace EmployeeFace { get; set; }
     public virtual Gate Gate { get; set; }
     public virtual Employee Employee { get; set; }
-    public virtual TimeSlot TimeSlot { get; set; }
 }

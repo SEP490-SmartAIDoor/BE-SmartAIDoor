@@ -1,4 +1,5 @@
-﻿using BusinessLogicLayer.Models.Requests.OrderRequest;
+﻿using System.Runtime;
+using BusinessLogicLayer.Models.Requests.OrderRequest;
 using BusinessLogicLayer.Models.Requests.PaymentRequest;
 using BusinessLogicLayer.Models.Responses.OrderResponse;
 using BusinessLogicLayer.ServiceContracts;
@@ -94,6 +95,45 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             if (!response.Success)
                 return BadRequest(response);
             return Ok(response);
+        }
+
+        [HttpGet("manager")]
+        public async Task<IActionResult> GetOrders(
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string sortBy = "",
+            [FromQuery] string sortDirection = "asc",
+            [FromQuery] string searchTerm = "")
+        {
+            try
+            {
+                var response = await _orderService.GetOrders(pageNumber, pageSize, sortBy, sortDirection, searchTerm);
+                return Ok(response);
+            }
+            catch (Exception e)
+            {
+                return BadRequest(BaseListResponse<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.OrderResponse>.ErrorResult(
+                    $"Error retrieving order: {e.Message}",
+                    new List<string> { e.ToString() }
+                ));
+            }
+        }
+
+        [HttpGet("manager/{id}")]
+        public async Task<IActionResult> GetOrderDetails(Guid id)
+        {
+            try
+            {
+                var response = await _orderService.GetOrderDetails(id);
+                return Ok(response);
+            }
+            catch (Exception e)
+            {
+                return BadRequest(BaseResponse<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.OrderResponse>.ErrorResult(
+                    e.Message,
+                    new List<string> { e.ToString() }
+                ));
+            }
         }
     }
 }

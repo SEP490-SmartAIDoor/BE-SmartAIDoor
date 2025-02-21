@@ -1,4 +1,5 @@
 ﻿using DataAccessLayer.Entities;
+using DataAccessLayer.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.Configuration;
@@ -120,6 +121,8 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<TypeName>());
         modelBuilder.Entity<Device>().Property(dv => dv.Status)
             .HasConversion(new EnumToStringConverter<DeviceStatus>());
+        modelBuilder.Entity<Employee>().Property(dv => dv.LoginType)
+            .HasConversion(new EnumToStringConverter<LoginType>());
     }
 
     private void ConfigureRelationships(ModelBuilder modelBuilder)
@@ -183,6 +186,12 @@ public class ApplicationDbContext : DbContext
             .HasOne(e => e.Company)
             .WithMany(c => c.Employees)
             .HasForeignKey(e => e.CompanyID);
+
+        modelBuilder.Entity<Employee>()
+            .HasOne(e => e.Customer)
+            .WithMany(c => c.Employees)
+            .HasForeignKey(e => e.CustomerID)
+            .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<EmployeeFace>()
             .HasOne(ef => ef.Employee)

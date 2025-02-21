@@ -4,5 +4,6 @@ public enum SubscriptionType
 {
     TIER1,
     TIER2,
-    TIER3
+    TIER3,
+    MAIN
 }

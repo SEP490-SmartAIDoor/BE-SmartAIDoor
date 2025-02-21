@@ -15,9 +15,9 @@ public class Subscription : BaseEntity
     public string Description { get; set; }
 
     //  public int FaceCount { get; set; }  
-    public int? DeviceCount { get; set; }
-    public double? BasePrice { get; set; }
-    public int? DurationMonths { get; set; }
+    public int DeviceCount { get; set; }
+    public double BasePrice { get; set; }
+    public int DurationMonths { get; set; }
     public virtual CompanyType CompanyType { get; set; }
     public virtual Subscription ParentSubscription { get; set; }
     public virtual ICollection<OrderSubscription> OrderSubscriptions { get; set; }

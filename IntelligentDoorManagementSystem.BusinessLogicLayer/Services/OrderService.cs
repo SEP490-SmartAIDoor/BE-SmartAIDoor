@@ -37,6 +37,34 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
             var userPersonName = await GetUserPersonName(currentUserId);
 
+            var company = await _unitOfWork
+                .GetRepositoryByEntity<Company>()
+                .GetQueryable()
+                .Include(c => c.Organization)
+                .Include(c => c.Orders)
+                .ThenInclude(o => o.OrderSubscriptions)
+                .ThenInclude(os => os.Subscription)
+                .FirstOrDefaultAsync(c => c.Id == request.CompanyId);
+
+            if (company == null)
+                return BaseResponse<OrderResponse>.ErrorResult("Công ty không hợp lệ.");
+
+            var activeOrders = company.Orders
+                .Where(o => o.OrderStatus == OrderStatus.COMPLETED && o.EndDate > DateTime.UtcNow)
+                .ToList();
+
+            if (activeOrders.Any())
+            {
+                var latestOrder = activeOrders.OrderByDescending(o => o.EndDate).FirstOrDefault();
+                if (latestOrder != null && latestOrder.EndDate.HasValue)
+                {
+                    var remainingDays = (latestOrder.EndDate.Value - DateTime.UtcNow).TotalDays;
+                    if (remainingDays > 3)
+                        return BaseResponse<OrderResponse>.ErrorResult(
+                            "Công ty đã có gói đăng ký hoạt động và chỉ có thể đăng ký thêm khi còn 3 ngày hoặc ít hơn trước khi hết hạn.");
+                }
+            }
+
             var subscriptions = await _unitOfWork
                 .GetRepositoryByEntity<Subscription>()
                 .GetQueryable()
@@ -46,23 +74,18 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             if (!subscriptions.Any())
                 return BaseResponse<OrderResponse>.ErrorResult("Không tìm thấy gói đăng ký hợp lệ.");
 
-            var totalPrice = subscriptions.Sum(s => (s.DurationMonths ?? 1) == 12
-                ? (s.BasePrice ?? 0) * 12
-                : (s.BasePrice ?? 0));
+            var totalPrice = subscriptions.Sum(s => s.DurationMonths == 12
+                ? s.BasePrice * 12
+                : s.BasePrice);
+
+            var totalMinEmployees = subscriptions.Sum(s => s.MinEmployees);
+            var totalMaxEmployees = subscriptions.Sum(s => s.MaxEmployees);
+            var totalDevices = subscriptions.Sum(s => s.DeviceCount);
 
             var orderCode = await GenerateOrderCodeAsync("ORD");
 
-            var company = await _unitOfWork
-                .GetRepositoryByEntity<Company>()
-                .GetQueryable()
-                .Include(c => c.Organization)
-                .FirstOrDefaultAsync(c => c.Id == request.CompanyId);
-
-            if (company == null)
-                return BaseResponse<OrderResponse>.ErrorResult("Công ty không hợp lệ.");
-
             var startDate = DateTime.UtcNow;
-            var endDate = startDate.AddMonths(subscriptions.Max(s => s.DurationMonths) ?? 1);
+            var endDate = startDate.AddMonths(subscriptions.Max(s => s.DurationMonths));
 
             var order = new Order
             {
@@ -71,6 +94,9 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 CompanyId = request.CompanyId,
                 Code = orderCode,
                 TotalPrice = totalPrice,
+                TotalMinEmployees = totalMinEmployees,
+                TotalMaxEmployees = totalMaxEmployees,
+                TotalDevices = totalDevices,
                 OrderStatus = OrderStatus.PENDING,
                 CreatedBy = userPersonName,
                 LastUpdatedBy = userPersonName,
@@ -100,6 +126,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             return BaseResponse<OrderResponse>.ErrorResult("Lỗi trong quá trình tạo đơn hàng.");
         }
     }
+
 
     public async Task<BaseResponse<OrderResponse>> GetOrderByIdAsync(Guid orderId)
     {
@@ -165,7 +192,6 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Lỗi khi lấy danh sách đơn hàng của người dùng.");
             return BaseResponse<List<OrderResponse>>.ErrorResult(
                 "Lỗi trong quá trình truy xuất đơn hàng của người dùng.");
         }

@@ -547,6 +547,40 @@ namespace BusinessLogicLayer.Services
             }
         }
 
+        public async Task<BaseResponse<List<CompanyResponse>>> GetCompanyByOrganizationIdWithExpiryAsync(Guid organizationId)
+        {
+            try
+            {
+                var today = DateTime.UtcNow;
+                var thresholdDate = today.AddDays(3);
+
+                var companies = await _repository.GetQueryable()
+                    .Include(c => c.Organization)
+                    .Include(c => c.CompanyType)
+                    .Include(c => c.Location)
+                    .Include(c => c.Orders)
+                    .ThenInclude(o => o.OrderSubscriptions)
+                    .Where(c => c.OrganizationID == organizationId && !c.IsDeleted)
+                    .ToListAsync();
+
+                var filteredCompanies = companies
+                    .Where(c => 
+                            !c.Orders.Any() ||
+                            c.Orders.Any(o => o.EndDate <= thresholdDate)
+                    )
+                    .ToList();
+
+                var responses = _mapper.Map<List<CompanyResponse>>(filteredCompanies);
+                return BaseResponse<List<CompanyResponse>>.SuccessResult(responses);
+            }
+            catch (Exception ex)
+            {
+                return BaseResponse<List<CompanyResponse>>.ErrorResult("Lỗi khi lấy danh sách Company.");
+            }
+        }
+
+
+
         #region Helper Methods
 
         private ClaimsPrincipal GetAuthenticatedUser()

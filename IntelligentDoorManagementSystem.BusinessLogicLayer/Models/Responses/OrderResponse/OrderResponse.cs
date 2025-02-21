@@ -15,11 +15,11 @@ public class OrderResponse
     public string CompanyName { get; set; }
     public Guid OrganizationId { get; set; }
     public string OrganizationName { get; set; }
-
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
-
     public List<Guid> SubscriptionIDs { get; set; } = new List<Guid>();
-
     public List<SubscriptionResponse> Subscriptions { get; set; } = new List<SubscriptionResponse>();
+    public int TotalMinEmployees { get; set; }
+    public int TotalMaxEmployees { get; set; }
+    public int TotalDevices { get; set; }
 }

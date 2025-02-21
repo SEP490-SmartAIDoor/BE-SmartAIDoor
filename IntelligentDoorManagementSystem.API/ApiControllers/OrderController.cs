@@ -3,6 +3,7 @@ using BusinessLogicLayer.Models.Requests.OrderRequest;
 using BusinessLogicLayer.Models.Requests.PaymentRequest;
 using BusinessLogicLayer.Models.Responses.OrderResponse;
 using BusinessLogicLayer.ServiceContracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
@@ -22,6 +23,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             _logger = logger;
         }
 
+        [Authorize]
         [HttpPost]
         public override async Task<ActionResult<BaseResponse<OrderResponse>>> Create(
             [FromBody] OrderRequest request)
@@ -53,6 +55,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
+        [Authorize]
         [HttpGet]
         public override async Task<ActionResult<BaseResponse<List<OrderResponse>>>> GetAll(
             CancellationToken cancellationToken = default)
@@ -70,6 +73,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
+        [Authorize]
         [HttpGet("{orderId:guid}")]
         public async Task<ActionResult<BaseResponse<OrderResponse>>> GetOrderById(Guid orderId)
         {
@@ -90,6 +94,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
+        [Authorize]
         [HttpGet("user/{userId:guid}")]
         public async Task<ActionResult<BaseResponse<List<OrderResponse>>>> GetOrdersByUserId(Guid userId)
         {
@@ -110,6 +115,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
+        [Authorize]
         [HttpGet("paged")]
         public override async Task<ActionResult<BaseListResponse<OrderResponse>>> GetPaged(
             [FromQuery] int pageIndex = 1,
@@ -121,9 +127,12 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             try
             {
                 if (pageIndex < 1 || pageSize < 1)
-                    return BadRequest(BaseListResponse<OrderResponse>.ErrorResult("Thông tin phân trang không hợp lệ."));
+                    return BadRequest(
+                        BaseListResponse<OrderResponse>.ErrorResult("Thông tin phân trang không hợp lệ."));
 
-                var response = await _orderService.GetPagedOrdersAsync(pageIndex, pageSize, searchTerm, orderBy, cancellationToken);
+                var response =
+                    await _orderService.GetPagedOrdersAsync(pageIndex, pageSize, searchTerm, orderBy,
+                        cancellationToken);
                 if (!response.Success)
                     return NotFound(response);
 
@@ -150,10 +159,14 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
             catch (Exception e)
             {
-                return BadRequest(BaseListResponse<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.OrderResponse>.ErrorResult(
-                    $"Error retrieving order: {e.Message}",
-                    new List<string> { e.ToString() }
-                ));
+                return BadRequest(
+                    BaseListResponse<
+                            SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.
+                            OrderResponse>
+                        .ErrorResult(
+                            $"Error retrieving order: {e.Message}",
+                            new List<string> { e.ToString() }
+                        ));
             }
         }
 
@@ -167,10 +180,14 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
             catch (Exception e)
             {
-                return BadRequest(BaseResponse<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.OrderResponse>.ErrorResult(
-                    e.Message,
-                    new List<string> { e.ToString() }
-                ));
+                return BadRequest(
+                    BaseResponse<
+                            SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.
+                            OrderResponse>
+                        .ErrorResult(
+                            e.Message,
+                            new List<string> { e.ToString() }
+                        ));
             }
         }
     }

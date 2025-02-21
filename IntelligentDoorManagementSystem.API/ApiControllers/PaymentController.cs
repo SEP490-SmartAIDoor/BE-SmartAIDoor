@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.ServiceContracts.Momo;
 using BusinessLogicLayer.ServiceContracts.Vnpay;
+using Microsoft.AspNetCore.Authorization;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Vnpay;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
@@ -30,6 +31,7 @@ public class PaymentController : ControllerBase
     }
 
     [HttpPost("momo")]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<IActionResult> CreateMomoPayment([FromBody] MomoPaymentRequest model)
     {
         try
@@ -43,7 +45,6 @@ public class PaymentController : ControllerBase
             return BadRequest(new { Message = "Không thể tạo thanh toán MoMo.", Error = ex.Message });
         }
     }
-
 
 
     [HttpGet("callback")]
@@ -66,8 +67,8 @@ public class PaymentController : ControllerBase
         }
     }
 
-
     [HttpPost("vnpay")]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<IActionResult> CreateVnpayPayment([FromBody] VnpayPaymentRequest model)
     {
         var url = await _vnPayService.CreatePaymentUrl(model, HttpContext);
@@ -81,7 +82,8 @@ public class PaymentController : ControllerBase
     }
 
     [HttpPost("retry/{orderId}")]
-    public async Task<ActionResult<BaseResponse<string>>> RetryPayment(Guid orderId, [FromQuery] PaymentMethod paymentMethod)
+    public async Task<ActionResult<BaseResponse<string>>> RetryPayment(Guid orderId,
+        [FromQuery] PaymentMethod paymentMethod)
     {
         var response = await _paymentService.RetryPaymentAsync(orderId, paymentMethod);
         if (!response.Success)
@@ -89,5 +91,4 @@ public class PaymentController : ControllerBase
 
         return Ok(response);
     }
-
 }

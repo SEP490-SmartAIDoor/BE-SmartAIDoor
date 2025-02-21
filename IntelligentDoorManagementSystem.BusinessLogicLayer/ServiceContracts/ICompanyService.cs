@@ -11,5 +11,8 @@ namespace BusinessLogicLayer.ServiceContracts
         Task<BaseResponse<List<CompanyResponse>>> GetCompaniesByOrganizationIdAsync(
             Guid organizationId
         );
+
+        Task<BaseResponse<List<CompanyResponse>>> GetCompanyByOrganizationIdWithExpiryAsync(
+            Guid organizationId);
     }
 }

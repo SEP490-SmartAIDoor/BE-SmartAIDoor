@@ -50,4 +50,52 @@ public class EmailService : IEmailService
 
         await smtpClient.SendMailAsync(mailMessage);
     }
+
+    public async Task SendEmployeeLoginCodeAsync(string employeeEmail, string employeeName, string loginCode)
+    {
+        var htmlTemplatePath = Path.Combine(
+            Directory.GetCurrentDirectory(),
+            "Templates",
+            "CodeEmailTemplate.html"
+        );
+        var emailBody = await File.ReadAllTextAsync(htmlTemplatePath);
+
+        emailBody = emailBody
+            .Replace("{{EmployeeName}}", employeeName)
+            .Replace("{{EmployeeEmail}}", employeeEmail)
+            .Replace("{{LoginCode}}", loginCode)
+            .Replace("{{LoginUrl}}", "https://smartaidoor.com/login"); // Thay thế bằng URL thực tế
+
+        await SendEmailInternalAsync(
+            employeeEmail,
+            "Thông Tin Đăng Nhập - Smart AI Door",
+            emailBody
+        );
+    }
+
+    private async Task SendEmailInternalAsync(string to, string subject, string htmlBody)
+    {
+        var smtpClient = new SmtpClient
+        {
+            Host = _configuration["SMTP:Host"],
+            Port = int.Parse(_configuration["SMTP:Port"]),
+            Credentials = new System.Net.NetworkCredential(
+                _configuration["SMTP:Username"],
+                _configuration["SMTP:Password"]
+            ),
+            EnableSsl = true,
+        };
+
+        var mailMessage = new MailMessage
+        {
+            From = new MailAddress(_configuration["SMTP:Username"]),
+            Subject = subject,
+            Body = htmlBody,
+            IsBodyHtml = true,
+        };
+
+        mailMessage.To.Add(to);
+
+        await smtpClient.SendMailAsync(mailMessage);
+    }
 }

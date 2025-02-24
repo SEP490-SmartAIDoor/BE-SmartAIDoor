@@ -34,6 +34,7 @@ public class AuthService : IAuthService
     private readonly IMapper _mapper;
     private readonly IConnectionMultiplexer _redis;
     private readonly IValidator<RegisterRequest> _registerValidator;
+    private readonly IValidator<EmployeeLoginRequest> _employeeLoginRequest;
     private readonly IValidator<SetPasswordRequest> _setPasswordValidator;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<UpdateRoleRequest> _updateRoleValidator;
@@ -47,7 +48,8 @@ public class AuthService : IAuthService
         IValidator<SetPasswordRequest> setPasswordValidator,
         IConnectionMultiplexer redis,
         IEmailService emailService,
-        IValidator<RegisterRequest> registerValidator
+        IValidator<RegisterRequest> registerValidator,
+        IValidator<EmployeeLoginRequest> employeeLoginRequest
     )
     {
         _loginValidator = loginValidator;
@@ -59,6 +61,7 @@ public class AuthService : IAuthService
         _emailService = emailService;
         _registerValidator = registerValidator;
         _setPasswordValidator = setPasswordValidator;
+        _employeeLoginRequest = employeeLoginRequest;
         _googleSettings = _configuration.GetSection("GoogleAuthSettings:Google");
     }
 
@@ -241,7 +244,7 @@ public class AuthService : IAuthService
         var roleName = userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER";
 
         // Store refresh token to Redis Cache
-        var expiryDate = DateTime.UtcNow.AddDays(1);
+        var expiryDate = DateTime.UtcNow.AddDays(1); // Thời gian hết hạn refresh token
         await SaveRefreshTokenToRedis(user.Id.ToString(), refreshToken, expiryDate);
 
         await _unitOfWork.SaveChangesAsync();
@@ -261,13 +264,25 @@ public class AuthService : IAuthService
 
     public async Task<EmployeeLoginResponse> EmployeeLoginAsync(EmployeeLoginRequest request)
     {
-        if (request == null || request.LoginType != LoginType.Mobile)
+        if (request == null)
         {
             return new EmployeeLoginResponse
             {
                 IsSucceed = false,
-                Message = "Invalid request or login type. Employees must use mobile app."
+                Message = "Invalid request"
             };
+        }
+
+        var employeeLoginRequestValidationResult = await _employeeLoginRequest.ValidateAsync(
+            request
+        );
+        if (!employeeLoginRequestValidationResult.IsValid)
+        {
+            var errors = string.Join(
+                ", ",
+                employeeLoginRequestValidationResult.Errors.Select(temp => temp.ErrorMessage)
+            );
+            throw new ArgumentException(errors);
         }
 
         var employee = await _unitOfWork.GetRepositoryByEntity<Employee>()
@@ -296,14 +311,24 @@ public class AuthService : IAuthService
             };
         }
 
+        var additionalClaims = new List<Claim>
+        {
+            new Claim("empId", employee.Id.ToString())
+        };
+
         var userRoles = new List<UserRole>();
-        var tokenResponse = await GenerateJwtToken(employee.Customer, userRoles, LoginType.Mobile);
+        var tokenResponse = await GenerateJwtToken(
+            employee.Customer,
+            userRoles,
+            LoginType.Mobile,
+            additionalClaims
+        );
+
         var refreshToken = GenerateRefreshToken();
-        
         await SaveRefreshTokenToRedis(
-            employee.Id.ToString(),
+            employee.Customer.Id.ToString(),
             refreshToken,
-            DateTime.UtcNow.AddDays(30)
+            DateTime.UtcNow.AddDays(1)
         );
 
         return new EmployeeLoginResponse
@@ -312,11 +337,8 @@ public class AuthService : IAuthService
             Token = tokenResponse.Token,
             RefreshToken = refreshToken,
             Expiration = tokenResponse.Expiration,
-            EmployeeId = employee.Id,
-            CustomerId = employee.CustomerID,
             Email = employee.EmployeeEmail,
             EmployeeName = employee.EmployeeName,
-            CompanyName = employee.Company?.CompanyName,
             Message = "Login successfully"
         };
     }
@@ -739,7 +761,8 @@ public class AuthService : IAuthService
     private async Task<LoginResponse> GenerateJwtToken(
         ApplicationUser user,
         IEnumerable<UserRole> userRoles,
-        LoginType loginType
+        LoginType loginType,
+        IEnumerable<Claim> additionalClaims = null
     )
     {
         var settings = loginType == LoginType.Web
@@ -753,8 +776,21 @@ public class AuthService : IAuthService
             new("uid", user.Id.ToString()),
             new(ClaimTypes.Email, user.Email),
             new("r", userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER"),
-            new Claim("loginType", loginType.ToString())
+            new("t", loginType.ToString())
         };
+
+        if (additionalClaims != null)
+        {
+            var optimizedClaims = additionalClaims.Select(c => new Claim(
+                c.Type switch
+                {
+                    "empId" => "ei",
+                    _ => c.Type
+                },
+                c.Value
+            ));
+            claims.AddRange(optimizedClaims);
+        }
 
         var token = new JwtSecurityToken(
             settings["ValidIssuer"],
@@ -789,21 +825,33 @@ public class AuthService : IAuthService
 
     private ClaimsPrincipal GetPrincipalFromExpiredToken(string token)
     {
+        var handler = new JwtSecurityTokenHandler();
+        var jsonToken = handler.ReadToken(token) as JwtSecurityToken;
+        var loginTypeClaim = jsonToken?.Claims.FirstOrDefault(x => x.Type == "t")?.Value;
+        var loginType = loginTypeClaim != null &&
+                        Enum.TryParse<LoginType>(loginTypeClaim, out var type)
+            ? type
+            : LoginType.Web;
+
+        // Chọn settings phù hợp
+        var settings = loginType == LoginType.Web
+            ? _configuration.GetSection("JWT")
+            : _configuration.GetSection("Mobile");
+
         var tokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.ASCII.GetBytes(_configuration["JWT:SecretKey"])
+                Encoding.ASCII.GetBytes(settings["SecretKey"])
             ),
             ValidateIssuer = true,
             ValidateAudience = true,
-            ValidateLifetime = false, // We are not checking the expiration here, so set it to false
-            ValidIssuer = _configuration["JWT:ValidIssuer"],
-            ValidAudience = _configuration["JWT:ValidAudience"]
+            ValidateLifetime = false,
+            ValidIssuer = settings["ValidIssuer"],
+            ValidAudience = settings["ValidAudience"]
         };
 
         var tokenHandler = new JwtSecurityTokenHandler();
-
         SecurityToken securityToken;
         var principal = tokenHandler.ValidateToken(
             token,
@@ -812,7 +860,6 @@ public class AuthService : IAuthService
         );
         var jwtToken = securityToken as JwtSecurityToken;
 
-        // Check if the token is valid and uses the correct signing algorithm
         if (
             jwtToken == null
             || !jwtToken.Header.Alg.Equals(
@@ -822,7 +869,7 @@ public class AuthService : IAuthService
         )
             throw new SecurityTokenException("Invalid token");
 
-        return principal; // Return the ClaimsPrincipal extracted from the token
+        return principal;
     }
 
     private async Task SaveRefreshTokenToRedis(

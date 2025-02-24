@@ -481,7 +481,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             query = query.Where(g => g.GateName.Contains(searchTerm)
-                                     || g.Status.ToString().Contains(searchTerm));
+                                     || g.Model.Contains(searchTerm));
         }
         
         query = query.Include(g => g.GateAssignments)

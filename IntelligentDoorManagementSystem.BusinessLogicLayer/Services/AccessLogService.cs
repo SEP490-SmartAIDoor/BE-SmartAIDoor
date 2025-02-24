@@ -24,13 +24,7 @@ public class AccessLogService : IAccessLogService
         _httpContextAccessor = httpContextAccessor;
     }
 
-    public async Task<BaseListResponse<AccessLogResponse>> GetAccessLogsByGateId(
-        Guid gateId,
-        int pageNumber,
-        int pageSize,
-        string sortBy,
-        string sortDirection,
-        string searchTerm)
+    public async Task<BaseListResponse<AccessLogResponse>> GetAccessLogsByGateId(Guid gateId, int pageNumber, int pageSize, string sortBy, string sortDirection, string searchTerm)
     {
         var currentUserId = GetCurrentUserId();
         var accessLogRepository = _unitOfWork.GetRepositoryByEntity<AccessLog>();
@@ -73,6 +67,30 @@ public class AccessLogService : IAccessLogService
             "Get accesslogs successfully"
         );
     }
+    
+    public async Task<BaseResponse<AccessLogResponse>> GetAccessLogDetail(Guid accessLogId)
+    {
+        var accessLogRepository = _unitOfWork.GetRepositoryByEntity<AccessLog>();
+
+        var query = accessLogRepository.GetQueryable()
+            .AsNoTracking()
+            .Where(a => a.Id == accessLogId && !a.IsDeleted);
+
+        var accessLogDetail = await query
+            .ProjectTo<AccessLogResponse>(_mapper.ConfigurationProvider)
+            .FirstOrDefaultAsync();
+
+        if (accessLogDetail == null)
+        {
+            return BaseResponse<AccessLogResponse>.ErrorResult("Access log not found.");
+        }
+
+        return BaseResponse<AccessLogResponse>.SuccessResult(
+            accessLogDetail,
+            "Get access log detail successfully"
+        );
+    }
+
 
     private Guid GetCurrentUserId()
     {

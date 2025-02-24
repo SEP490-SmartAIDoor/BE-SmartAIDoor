@@ -40,4 +40,25 @@ public class AccessLogController : ControllerBase
             ));
         }
     }
+    
+    [HttpGet("{accessLogId}")]
+    public async Task<IActionResult> GetAccessLogDetail(Guid accessLogId)
+    {
+        try
+        {
+            var response = await _accessLogService.GetAccessLogDetail(accessLogId);
+            if (!response.Success)
+            {
+                return NotFound(response);
+            }
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(BaseResponse<AccessLogResponse>.ErrorResult(
+                $"Error retrieving access log detail: {ex.Message}",
+                new List<string> { ex.ToString() }
+            ));
+        }
+    }
 }

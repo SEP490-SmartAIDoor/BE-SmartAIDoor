@@ -96,7 +96,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 return BadRequest(response);
             return Ok(response);
         }
-        
+
         [HttpGet("manager")]
         public async Task<IActionResult> GetOrders(
             [FromQuery] int pageNumber = 1,
@@ -118,7 +118,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 ));
             }
         }
-        
+
         [HttpGet("manager/{id}")]
         public async Task<IActionResult> GetOrderDetails(Guid id)
         {

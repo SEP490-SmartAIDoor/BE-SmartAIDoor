@@ -430,7 +430,7 @@ public class AuthService : IAuthService
             Expiration = newAccessTokenResponse.Expiration
         };
     }
-    
+
     public async Task<ExternalAuthResponse> HandleExternalLogin(ExternalAuthRequest externalAuth)
     {
         try
@@ -592,7 +592,7 @@ public class AuthService : IAuthService
             };
         }
     }
-    
+
     public async Task SetPasswordAsync(SetPasswordRequest request)
     {
         var validationResult = await _setPasswordValidator.ValidateAsync(request);

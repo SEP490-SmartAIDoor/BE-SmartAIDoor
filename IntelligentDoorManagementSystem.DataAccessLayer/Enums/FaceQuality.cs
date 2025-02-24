@@ -11,6 +11,7 @@ namespace DataAccessLayer.Enums
         Excellent,
         Good,
         Fair,
-        Poor
+        Poor,
+        Unknown
     }
 }

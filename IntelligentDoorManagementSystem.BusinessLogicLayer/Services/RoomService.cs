@@ -43,7 +43,7 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
         
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
-            query = query.Where(r => r.RoomType.ToString().Contains(searchTerm) ||
+            query = query.Where(r => r.Description.Contains(searchTerm) ||
                                      r.RoomNumber.Contains(searchTerm));
         }
         

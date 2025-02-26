@@ -547,7 +547,8 @@ namespace BusinessLogicLayer.Services
             }
         }
 
-        public async Task<BaseResponse<List<CompanyResponse>>> GetCompanyByOrganizationIdWithExpiryAsync(Guid organizationId)
+        public async Task<BaseResponse<List<CompanyResponse>>> GetCompanyByOrganizationIdWithExpiryAsync(
+            Guid organizationId)
         {
             try
             {
@@ -564,9 +565,21 @@ namespace BusinessLogicLayer.Services
                     .ToListAsync();
 
                 var filteredCompanies = companies
-                    .Where(c => 
-                            !c.Orders.Any() ||
-                            c.Orders.Any(o => o.EndDate <= thresholdDate)
+                    .Where(c =>
+                        !c.Orders.Any() ||
+                        (c.Orders.All(o =>
+                            o.OrderStatus == OrderStatus.PENDING ||
+                            o.OrderStatus == OrderStatus.CANCELLED)) ||
+                        (c.Orders.Any(o => o.OrderStatus == OrderStatus.COMPLETED &&
+                                           o.EndDate.HasValue &&
+                                           o.EndDate.Value.AddDays(-3) <= today &&
+                                           o.EndDate >= today) &&
+                         c.Orders.All(o =>
+                             o.OrderStatus !=
+                             OrderStatus.COMPLETED ||
+                             (o.EndDate.HasValue &&
+                              o.EndDate.Value.AddDays(-3) <= today &&
+                              o.EndDate >= today)))
                     )
                     .ToList();
 
@@ -575,10 +588,9 @@ namespace BusinessLogicLayer.Services
             }
             catch (Exception ex)
             {
-                return BaseResponse<List<CompanyResponse>>.ErrorResult("Lỗi khi lấy danh sách Company.");
+                return BaseResponse<List<CompanyResponse>>.ErrorResult($"Lỗi khi lấy danh sách Company: {ex.Message}");
             }
         }
-
 
 
         #region Helper Methods

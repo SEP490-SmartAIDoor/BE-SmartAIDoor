@@ -67,7 +67,7 @@ public class SubscriptionService
                 {
                     Id = Guid.NewGuid(),
                     CompanyTypeID = request.CompanyTypeID,
-                    SubscriptionName = request.SubscriptionName + " (1 Month)",
+                    SubscriptionName = request.SubscriptionName,
                     PackageType = request.PackageType,
                     MinEmployees = request.MinEmployees,
                     MaxEmployees = request.MaxEmployees,
@@ -86,7 +86,7 @@ public class SubscriptionService
                 {
                     Id = Guid.NewGuid(),
                     CompanyTypeID = request.CompanyTypeID,
-                    SubscriptionName = request.SubscriptionName + " (12 Months)",
+                    SubscriptionName = request.SubscriptionName,
                     PackageType = request.PackageType,
                     MinEmployees = request.MinEmployees,
                     MaxEmployees = request.MaxEmployees,
@@ -108,7 +108,7 @@ public class SubscriptionService
                     Id = Guid.NewGuid(),
                     ParentSubscriptionId = request.ParentSubscriptionId,
                     CompanyTypeID = request.CompanyTypeID,
-                    SubscriptionName = request.SubscriptionName + " (1 Month)",
+                    SubscriptionName = request.SubscriptionName,
                     PackageType = request.PackageType,
                     MinEmployees = request.MinEmployees,
                     MaxEmployees = request.MaxEmployees,
@@ -116,27 +116,6 @@ public class SubscriptionService
                     Description = request.Description,
                     DeviceCount = request.DeviceCount,
                     BasePrice = request.BasePrice,
-                    DurationMonths = 1,
-                    CreatedDate = GetLocalTime(),
-                    IsDeleted = false,
-                    CreatedBy = userPersonName,
-                    LastUpdatedBy = userPersonName
-                };
-
-                mainSubscriptionYearly = new Subscription
-                {
-                    Id = Guid.NewGuid(),
-                    ParentSubscriptionId = request.ParentSubscriptionId,
-                    CompanyTypeID = request.CompanyTypeID,
-                    SubscriptionName = request.SubscriptionName + " (12 Months)",
-                    PackageType = request.PackageType,
-                    MinEmployees = request.MinEmployees,
-                    MaxEmployees = request.MaxEmployees,
-                    SubscriptionType = request.SubscriptionType,
-                    Description = request.Description,
-                    DeviceCount = request.DeviceCount,
-                    BasePrice = request.BasePrice * 12,
-                    DurationMonths = 12,
                     CreatedDate = GetLocalTime(),
                     IsDeleted = false,
                     CreatedBy = userPersonName,
@@ -145,7 +124,7 @@ public class SubscriptionService
             }
 
             await _unitOfWork.GetRepository<ISubscriptionRepository>()
-                .AddRangeAsync(new List<Subscription> { mainSubscriptionMonthly, mainSubscriptionYearly });
+                .AddRangeAsync(new List<Subscription> { mainSubscriptionMonthly});
 
             await _unitOfWork.SaveChangesAsync();
 

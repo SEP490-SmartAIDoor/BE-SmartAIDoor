@@ -256,7 +256,5 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 );
             }
         }
-
-
     }
 }

@@ -236,7 +236,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
         [HttpGet("expiry")]
         [Authorize]
-        public async Task<ActionResult<BaseResponse<List<CompanyResponse>>>> GetCompaniesWithExpiringOrders(
+        public async Task<ActionResult<BaseResponse<List<CompanyExpiryResponse>>>> GetCompaniesWithExpiringOrders(
             [FromQuery] Guid organizationId)
         {
             try
@@ -252,7 +252,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 _logger.LogError(ex, "Lỗi khi lấy danh sách công ty có Order sắp hết hạn hoặc chưa có Subscription.");
                 return StatusCode(
                     500,
-                    BaseResponse<List<CompanyResponse>>.ErrorResult("Lỗi máy chủ khi lấy danh sách công ty.")
+                    BaseResponse<List<CompanyExpiryResponse>>.ErrorResult("Lỗi máy chủ khi lấy danh sách công ty.")
                 );
             }
         }

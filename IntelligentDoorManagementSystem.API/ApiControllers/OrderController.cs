@@ -190,5 +190,26 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                         ));
             }
         }
+
+        // [HttpGet("{companyId:guid}")]
+        // public async Task<ActionResult<BaseResponse<List<OrderResponse>>>> GetActiveOrdersByCompanyId(Guid companyId)
+        // {
+        //     try
+        //     {
+        //         if (companyId == Guid.Empty)
+        //             return BadRequest(BaseResponse<List<OrderResponse>>.ErrorResult("Mã công ty không hợp lệ."));
+        //
+        //         var response = await _orderService.GetActiveOrdersByCompanyIdAsync(companyId);
+        //         if (!response.Success)
+        //             return NotFound(response);
+        //
+        //         return Ok(response);
+        //     }
+        //     catch (Exception ex)
+        //     {
+        //         _logger.LogError(ex, "Lỗi khi lấy danh sách đơn hàng hợp lệ theo CompanyId.");
+        //         return StatusCode(500, BaseResponse<List<OrderResponse>>.ErrorResult("Lỗi hệ thống."));
+        //     }
+        // }
     }
 }

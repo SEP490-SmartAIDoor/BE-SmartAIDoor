@@ -152,6 +152,9 @@ namespace BusinessLogicLayer.Services
                             .Include(c => c.Organization)
                             .Include(c => c.CompanyType)
                             .Include(c => c.Location)
+                            .Include(c => c.Orders.Where(o => o.EndDate > DateTime.UtcNow && o.OrderStatus == OrderStatus.COMPLETED))
+                            .ThenInclude(o => o.OrderSubscriptions)
+                            .ThenInclude(os => os.Subscription)
                             .Where(c => !c.IsDeleted);
 
                         if (!IsUserAdmin())
@@ -174,16 +177,13 @@ namespace BusinessLogicLayer.Services
                             );
                         }
 
-                        // Apply additional filters
                         if (filter != null)
                         {
                             query = query.Where(filter);
                         }
 
-                        // Get total count before applying paging
                         var totalCount = await query.CountAsync(cancellationToken);
 
-                        // Apply sorting
                         if (!string.IsNullOrWhiteSpace(orderBy))
                         {
                             var orderParams = orderBy.Split(' ');
@@ -195,11 +195,9 @@ namespace BusinessLogicLayer.Services
                         }
                         else
                         {
-                            // Default sorting by creation date, newest first
                             query = query.OrderByDescending(c => c.CreatedDate);
                         }
 
-                        // Apply paging
                         var companies = await query
                             .Skip((pageIndex - 1) * pageSize)
                             .Take(pageSize)
@@ -222,7 +220,7 @@ namespace BusinessLogicLayer.Services
                 return BaseListResponse<CompanyResponse>.ErrorResult("Error retrieving paged company list");
             }
         }
-
+        
         public override async Task<BaseResponse<CompanyResponse>> CreateAsync(
             CreateOrUpdateCompanyRequest request
         )
@@ -547,7 +545,7 @@ namespace BusinessLogicLayer.Services
             }
         }
 
-        public async Task<BaseResponse<List<CompanyResponse>>> GetCompanyByOrganizationIdWithExpiryAsync(
+        public async Task<BaseResponse<List<CompanyExpiryResponse>>> GetCompanyByOrganizationIdWithExpiryAsync(
             Guid organizationId)
         {
             try
@@ -583,12 +581,12 @@ namespace BusinessLogicLayer.Services
                     )
                     .ToList();
 
-                var responses = _mapper.Map<List<CompanyResponse>>(filteredCompanies);
-                return BaseResponse<List<CompanyResponse>>.SuccessResult(responses);
+                var responses = _mapper.Map<List<CompanyExpiryResponse>>(filteredCompanies);
+                return BaseResponse<List<CompanyExpiryResponse>>.SuccessResult(responses);
             }
             catch (Exception ex)
             {
-                return BaseResponse<List<CompanyResponse>>.ErrorResult($"Lỗi khi lấy danh sách Company: {ex.Message}");
+                return BaseResponse<List<CompanyExpiryResponse>>.ErrorResult($"Lỗi khi lấy danh sách Company: {ex.Message}");
             }
         }
 

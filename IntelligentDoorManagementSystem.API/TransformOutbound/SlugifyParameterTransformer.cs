@@ -7,6 +7,7 @@ public class SlugifyParameterTransformer : IOutboundParameterTransformer
         "auth",
         "data",
         "model",
+        "predict"
     };
 
     public string TransformOutbound(object value)

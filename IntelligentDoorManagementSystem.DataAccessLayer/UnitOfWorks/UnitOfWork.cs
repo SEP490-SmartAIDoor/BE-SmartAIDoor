@@ -30,4 +30,5 @@ public class UnitOfWork : BaseUnitOfWork<ApplicationDbContext>, IUnitOfWork
     public IGateAssignmentRepository GateAssignmentRepository => GetRepository<IGateAssignmentRepository>();
     public IEmployeeScheduleRepository EmployeeScheduleRepository => GetRepository<IEmployeeScheduleRepository>();
     public IEmployeeRepository EmployeeRepository => GetRepository<IEmployeeRepository>();
+    public IInvoiceRepository InvoiceRepository => GetRepository<IInvoiceRepository>();
 }

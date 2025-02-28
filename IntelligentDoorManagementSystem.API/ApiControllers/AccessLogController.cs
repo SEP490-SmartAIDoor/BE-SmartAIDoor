@@ -10,7 +10,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
-//[Authorize(Roles = "CUSTOMER")]
 public class AccessLogController : ControllerBase
 {
     private readonly IAccessLogService _accessLogService;

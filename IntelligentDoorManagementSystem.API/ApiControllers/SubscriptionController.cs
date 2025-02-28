@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers
 {
@@ -176,8 +177,30 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error in bulk deleting subscriptions");
                 return StatusCode(500, BaseResponse<bool>.ErrorResult("Internal server error"));
+            }
+        }
+
+        [HttpGet("package")]
+        [Authorize(Roles = "CUSTOMER")]
+        public async Task<ActionResult<BaseResponse<List<SubscriptionResponse>>>> GetSubscriptionsByPackageType(
+            [FromQuery] PackageType packageType)
+        {
+            try
+            {
+                var response = await _service.GetSubscriptionByPackageTypeAsync(packageType);
+                if (!response.Success)
+                    return BadRequest(response);
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(
+                    500,
+                    BaseResponse<List<SubscriptionResponse>>.ErrorResult(
+                        "Lỗi máy chủ khi lấy danh sách gói Subscription.")
+                );
             }
         }
     }

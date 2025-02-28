@@ -52,7 +52,7 @@ public class EmployeeService : IEmployeeService
             "Get employees successfully"
         );
     }
-    
+
     public async Task<BaseResponse<EmployeeDetailResponse>> GetByIdAsync(Guid id)
     {
         var repository = _unitOfWork.GetRepositoryByEntity<Employee>();

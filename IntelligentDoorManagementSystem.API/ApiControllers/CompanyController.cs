@@ -234,5 +234,27 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 return StatusCode(500, BaseListResponse<CompanyResponse>.ErrorResult("Internal server error"));
             }
         }
+        [HttpGet("expiry")]
+        [Authorize]
+        public async Task<ActionResult<BaseResponse<List<CompanyExpiryResponse>>>> GetCompaniesWithExpiringOrders(
+            [FromQuery] Guid organizationId)
+        {
+            try
+            {
+                var response = await _service.GetCompanyByOrganizationIdWithExpiryAsync(organizationId);
+                if (!response.Success)
+                    return BadRequest(response);
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Lỗi khi lấy danh sách công ty có Order sắp hết hạn hoặc chưa có Subscription.");
+                return StatusCode(
+                    500,
+                    BaseResponse<List<CompanyExpiryResponse>>.ErrorResult("Lỗi máy chủ khi lấy danh sách công ty.")
+                );
+            }
+        }
     }
 }

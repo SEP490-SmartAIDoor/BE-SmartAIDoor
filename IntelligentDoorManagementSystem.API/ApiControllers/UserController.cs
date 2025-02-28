@@ -11,12 +11,12 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
     public class UserController : ControllerBase
     {
         private readonly IUserService _userService;
-    
+
         public UserController(IUserService userService)
         {
             _userService = userService;
         }
-    
+
         [HttpGet]
         [Authorize(Roles = "ADMIN, MANAGER")]
         public async Task<IActionResult> GetUsers(
@@ -31,16 +31,16 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 var response = await _userService.GetAllAsync(pageNumber, pageSize, sortBy, sortDirection, searchTerm);
                 return Ok(response);
             }
-            catch(Exception ex)
+            catch (Exception ex)
             {
                 return BadRequest(BaseListResponse<UserResponse>.ErrorResult(
                     $"Error retrieving users: {ex.Message}", new List<string> { ex.ToString() }
                 ));
             }
         }
-    
+
         [HttpGet("{id}")]
-        [Authorize(Roles = "ADMIN, MANAGER")]
+        [Authorize(Roles = "ADMIN, MANAGER, CUSTOMER")]
         public async Task<IActionResult> GetById(Guid id)
         {
             try
@@ -57,7 +57,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 ));
             }
         }
-    
+
         [HttpPut("{id}")]
         [Authorize(Roles = "ADMIN, MANAGER")]
         public async Task<IActionResult> Update(Guid id, [FromBody] UpdateUserRequest updateModel)
@@ -69,13 +69,13 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                     ModelState.Values.SelectMany(v => v.Errors.Select(e => e.ErrorMessage)).ToList()
                 ));
             }
-    
+
             try
             {
                 var response = await _userService.UpdateAsync(id, updateModel);
                 if (!response.Success)
                     return NotFound(response);
-    
+
                 return Ok(response);
             }
             catch (Exception ex)
@@ -85,7 +85,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 ));
             }
         }
-    
+
         [HttpDelete("{id}")]
         [Authorize(Roles = "ADMIN")]
         public async Task<IActionResult> Delete(Guid id)
@@ -95,7 +95,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 var response = await _userService.DeleteAsync(id);
                 if (!response.Success)
                     return NotFound(response);
-    
+
                 return Ok(response);
             }
             catch (Exception ex)

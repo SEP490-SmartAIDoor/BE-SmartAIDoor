@@ -136,7 +136,7 @@ public class AccessLogService : IAccessLogService
         );
     }
 
-    public async Task<BaseResponse<AccessLogResponse>> CreateEmployeeAsync(AccessLogRequest request)
+    public async Task<BaseResponse<AccessLogResponse>> CreateAccessLogAsync(AccessLogRequest request)
     {
         var accessLogRepository = _unitOfWork.GetRepositoryByEntity<AccessLog>();
         var accessLog = _mapper.Map<AccessLog>(request);

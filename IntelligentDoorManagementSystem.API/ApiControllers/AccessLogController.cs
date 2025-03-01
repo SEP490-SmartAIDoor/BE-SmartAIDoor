@@ -21,14 +21,14 @@ public class AccessLogController : ControllerBase
         _hubContext = hubContext;
     }
     
-    [HttpGet("gate")]
+    [HttpGet("gate/{gateId}")]
     public async Task<IActionResult> GetAccessLogs(
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 10,
         [FromQuery] string sortBy = "",
         [FromQuery] string sortDirection = "asc",
         [FromQuery] string searchTerm = "",
-        [FromQuery] Guid gateId = default)
+        [FromRoute] Guid gateId = default)
     {
         try
         {
@@ -67,11 +67,11 @@ public class AccessLogController : ControllerBase
     }
     
     [HttpPost]
-    public async Task<IActionResult> CreateEmployee([FromBody] AccessLogRequest request)
+    public async Task<IActionResult> CreateAccessLog([FromBody] AccessLogRequest request)
     {
         try
         {
-            var response = await _accessLogService.CreateEmployeeAsync(request);
+            var response = await _accessLogService.CreateAccessLogAsync(request);
             if(response.Success)
             {
                 await _hubContext.Clients.All.SendAsync("ReceiveAccessLog", response.Data);
@@ -87,14 +87,14 @@ public class AccessLogController : ControllerBase
         }
     }
     
-    [HttpGet("company")]
+    [HttpGet("company/{companyId}")]
     public async Task<IActionResult> GetAccessLogsByCompany(
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 10,
         [FromQuery] string sortBy = "",
         [FromQuery] string sortDirection = "asc",
         [FromQuery] string searchTerm = "",
-        [FromQuery] Guid companyId = default)
+        [FromRoute] Guid companyId = default)
     {
         try
         {

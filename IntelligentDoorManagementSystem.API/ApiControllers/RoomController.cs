@@ -10,7 +10,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
-//[Authorize(Roles = "CUSTOMER")]
+[Authorize(Roles = "CUSTOMER")]
 public class RoomController : BaseController<Room, RoomResponse, RoomRequest>
 {
     private readonly IRoomService _roomService;

@@ -9,11 +9,13 @@ public static class InvoicePdfGenerator
 {
     public static byte[] GenerateInvoicePdf(InvoiceResponse invoice, IWebHostEnvironment env)
     {
+        // Bật debug mode để dễ dàng phát hiện lỗi
+        QuestPDF.Settings.EnableDebugging = true;
+
         // Cấu hình License QuestPDF
         QuestPDF.Settings.License = LicenseType.Community;
-        // QuestPDF.Settings.EnableDebugging = true; // Bật nếu cần debug layout
 
-        // Đường dẫn logo (nếu có sẵn)
+        // Đường dẫn logo
         var relativePath = "Templates/Images/Logo_ADSFO.png";
         var fullPath = Path.Combine(env.ContentRootPath, relativePath);
 
@@ -24,10 +26,6 @@ public static class InvoicePdfGenerator
             imageBytes = File.ReadAllBytes(fullPath);
         }
 
-        // Thông tin công ty (tiếng Việt)
-        const string companyName = "Hệ Thống Cửa Tích Hợp AI Cho Văn Phòng";
-        const string companyAbbr = "ADSFO";
-
         // ===== Tạo tài liệu PDF =====
         var document = Document.Create(container =>
         {
@@ -35,91 +33,63 @@ public static class InvoicePdfGenerator
             {
                 page.Size(PageSizes.A4);
                 page.Margin(30);
+                page.DefaultTextStyle(x => x.FontSize(11));
 
-                // ===== Header: Logo + Thông tin công ty + Tiêu đề "HÓA ĐƠN" =====
-                page.Header().Row(row =>
+                // ===== Header =====
+                page.Header().PaddingBottom(5).Row(row =>
                 {
+                    // Logo - sử dụng cách tiếp cận đơn giản hơn
                     if (imageBytes != null)
                     {
-                        row.ConstantColumn(100).Element(logoCol =>
-                        {
-                            logoCol.AlignMiddle();
-                            logoCol.Image(imageBytes, ImageScaling.FitWidth);
-                        });
+                        row.ConstantColumn(80).Image(imageBytes, ImageScaling.FitArea);
                     }
                     else
                     {
-                        row.ConstantColumn(100).Element(logoCol =>
-                        {
-                            logoCol.AlignMiddle();
-                            logoCol.Background(Colors.Grey.Lighten2)
-                                .Height(50)
-                                .AlignCenter()
-                                .AlignMiddle()
-                                .Text("Logo ADSFO")
-                                .FontSize(10)
-                                .FontColor(Colors.Grey.Darken2);
-                        });
+                        row.ConstantColumn(80).Height(40).Background(Colors.Grey.Lighten2)
+                            .Text("Logo ADSFO").FontSize(10).FontColor(Colors.Grey.Darken2);
                     }
 
-                    row.RelativeColumn().Element(companyCol =>
+                    // Thông tin công ty - đặt ColumnSpan để tránh xung đột kích thước
+                    row.RelativeColumn(2).Padding(5).Column(col =>
                     {
-                        companyCol.PaddingLeft(10).Column(col =>
-                        {
-                            col.Item().Text("Hệ Thống Cửa Tích Hợp AI Cho Văn Phòng")
-                                .FontSize(14).Bold();
-                            col.Item().Text("ADSFO")
-                                .FontSize(10).FontColor(Colors.Grey.Darken1);
-                        });
+                        col.Spacing(4);
+                        col.Item().Text("Hệ Thống Cửa Tích Hợp AI Cho Văn Phòng")
+                            .FontSize(13).Bold();
+                        col.Item().Text("ADSFO")
+                            .FontSize(10).FontColor(Colors.Grey.Darken1);
                     });
 
-                    row.RelativeColumn().Element(titleCol =>
-                    {
-                        titleCol.AlignRight().AlignBottom()
-                            .Text("HÓA ĐƠN")
-                            .FontSize(20).Bold()
-                            .FontColor(Colors.Blue.Medium);
-                    });
+                    // Tiêu đề "HÓA ĐƠN"
+                    row.RelativeColumn().AlignRight().AlignBottom()
+                        .Text("HÓA ĐƠN").FontSize(18).Bold().FontColor(Colors.Blue.Medium);
                 });
 
                 // ===== Nội dung chính =====
-                page.Content().Column(col =>
+                page.Content().PaddingVertical(10).Column(col =>
                 {
-                    col.Spacing(15);
+                    col.Spacing(10);
 
                     // Thông tin Hóa đơn & Đơn hàng
                     col.Item().Row(row =>
                     {
                         // Bên trái: Thông tin hóa đơn
-                        row.RelativeColumn().Element(left =>
+                        row.RelativeColumn().Column(c =>
                         {
-                            left.Column(c =>
-                            {
-                                c.Item().Text($"Mã hóa đơn: {invoice.InvoiceCode}")
-                                    .FontSize(12);
-                                c.Item().Text($"Ngày lập: {invoice.InvoiceDate:dd/MM/yyyy}")
-                                    .FontSize(12);
-                                c.Item().Text($"Phương thức thanh toán: {invoice.PaymentMethod}")
-                                    .FontSize(12);
-                                c.Item().Text($"Trạng thái thanh toán: {invoice.PaymentStatus}")
-                                    .FontSize(12);
-                            });
+                            c.Spacing(5);
+                            c.Item().Text($"Mã hóa đơn: {invoice.InvoiceCode}");
+                            c.Item().Text($"Ngày lập: {invoice.InvoiceDate:dd/MM/yyyy}");
+                            c.Item().Text($"Phương thức thanh toán: {invoice.PaymentMethod}");
+                            c.Item().Text($"Trạng thái thanh toán: {invoice.PaymentStatus}");
                         });
 
                         // Bên phải: Thông tin đơn hàng
-                        row.RelativeColumn().Element(right =>
+                        row.RelativeColumn().Column(c =>
                         {
-                            right.Column(c =>
-                            {
-                                c.Item().Text($"Mã đơn hàng: {invoice.OrderCode}")
-                                    .FontSize(12);
-                                c.Item().Text($"Trạng thái đơn hàng: {invoice.OrderStatus}")
-                                    .FontSize(12);
-                                c.Item().Text($"Tổng nhân viên: {invoice.TotalMaxEmployees}")
-                                    .FontSize(12);
-                                c.Item().Text($"Tổng thiết bị: {invoice.TotalDevices}")
-                                    .FontSize(12);
-                            });
+                            c.Spacing(5);
+                            c.Item().Text($"Mã đơn hàng: {invoice.OrderCode}");
+                            c.Item().Text($"Trạng thái đơn hàng: {invoice.OrderStatus}");
+                            c.Item().Text($"Tổng nhân viên: {invoice.TotalMaxEmployees}");
+                            c.Item().Text($"Tổng thiết bị: {invoice.TotalDevices}");
                         });
                     });
 
@@ -127,76 +97,94 @@ public static class InvoicePdfGenerator
 
                     // Danh sách gói Subscription
                     col.Item().Text("Danh sách gói Subscription")
-                          .FontSize(14)
-                          .Bold()
-                          .Underline();
+                        .FontSize(13)
+                        .Bold()
+                        .Underline();
 
-                    col.Item().Table(table =>
+// Table với khoảng cách được điều chỉnh
+                    col.Item().MinimalBox().Table(table =>
                     {
+                        // Định nghĩa cột với khoảng cách tốt hơn
                         table.ColumnsDefinition(columns =>
                         {
-                            columns.ConstantColumn(30); // Số thứ tự
-                            columns.RelativeColumn();    // Tên gói
-                            columns.RelativeColumn();    // Loại gói
-                            columns.RelativeColumn();    // Nhân viên tối đa
-                            columns.RelativeColumn();    // Số thiết bị
-                            columns.RelativeColumn();    // Thời gian
+                            columns.ConstantColumn(25); // Số thứ tự
+                            columns.RelativeColumn(3); // Tên gói
+                            columns.RelativeColumn(2); // Loại gói
+                            columns.RelativeColumn(2); // Nhân viên tối đa - tăng kích thước
+                            columns.ConstantColumn(10); // Khoảng trống giữa hai cột
+                            columns.RelativeColumn(2); // Số thiết bị
+                            columns.RelativeColumn(2); // Thời gian
                         });
 
-                        // Header của bảng
+                        // Header của bảng - Padding để tạo khoảng cách
                         table.Header(header =>
                         {
-                            header.Cell().Text("#").Bold();
-                            header.Cell().Text("Tên gói").Bold();
-                            header.Cell().Text("Loại gói").Bold();
-                            header.Cell().Text("Nhân viên tối đa").Bold();
-                            header.Cell().Text("Số thiết bị").Bold();
-                            header.Cell().Text("Thời gian").Bold();
+                            header.Cell().Padding(2).Text("#").FontSize(10).Bold();
+                            header.Cell().Padding(2).Text("Tên gói").FontSize(10).Bold();
+                            header.Cell().Padding(2).Text("Loại gói").FontSize(10).Bold();
+                            header.Cell().Padding(2).Text("Nhân viên tối đa").FontSize(10).Bold();
+                            header.Cell().Padding(2).Background(Colors.White); // Cột trống tạo khoảng cách
+                            header.Cell().Padding(2).Text("Số thiết bị").FontSize(10).Bold();
+                            header.Cell().Padding(2).Text("Thời gian").FontSize(10).Bold();
+
+                            // Style cho header
+                            header.Cell().BorderBottom(1).BorderColor(Colors.Black);
+                            header.Cell().BorderBottom(1).BorderColor(Colors.Black);
+                            header.Cell().BorderBottom(1).BorderColor(Colors.Black);
+                            header.Cell().BorderBottom(1).BorderColor(Colors.Black);
+                            header.Cell().BorderBottom(1).BorderColor(Colors.Black); // Cột khoảng cách
+                            header.Cell().BorderBottom(1).BorderColor(Colors.Black);
+                            header.Cell().BorderBottom(1).BorderColor(Colors.Black);
                         });
 
-                        // Duyệt qua các Subscription
+                        // Duyệt qua các Subscription với padding
                         int index = 1;
                         foreach (var sub in invoice.Subscriptions)
                         {
-                            table.Cell().Text(index++.ToString());
-                            table.Cell().Text(sub.SubscriptionName);
-                            table.Cell().Text(sub.PackageType);
-                            table.Cell().Text(sub.MaxEmployees.ToString());
-                            table.Cell().Text(sub.DeviceCount.ToString());
-                            table.Cell().Text($"{sub.DurationMonths} tháng");
+                            table.Cell().Padding(2).Text(index++.ToString()).FontSize(9);
+                            table.Cell().Padding(2).Text(sub.SubscriptionName).FontSize(9);
+                            table.Cell().Padding(2).Text(sub.PackageType).FontSize(9);
+                            table.Cell().Padding(2).AlignLeft().Text(sub.MaxEmployees.ToString()).FontSize(9);
+                            table.Cell().Padding(2).Background(Colors.White); // Cột trống tạo khoảng cách
+                            table.Cell().Padding(2).AlignLeft().Text(sub.DeviceCount.ToString()).FontSize(9);
+                            table.Cell().Padding(2).Text($"{sub.DurationMonths} tháng").FontSize(9);
                         }
                     });
 
                     col.Item().LineHorizontal(1).LineColor(Colors.Grey.Lighten2);
 
                     // Tính tổng tiền
-                    col.Item().Row(row =>
+                    col.Item().PaddingTop(5).Grid(grid =>
                     {
-                        row.RelativeColumn().Text("Tổng tiền:")
-                            .FontSize(12)
-                            .AlignRight()
-                            .Bold();
+                        grid.Columns(12);
+
+                        grid.Item(8).AlignRight().Text("Tổng tiền:").Bold();
+
                         double totalPrice = invoice.TotalPrice;
-                        row.ConstantColumn(100)
-                            .Text($"{totalPrice:C}")
-                            .FontSize(12)
-                            .AlignRight()
-                            .Bold();
+
+                        // Định dạng tiền theo VND
+                        // Sử dụng string.Format với N0 để hiển thị số không có phần thập phân
+                        // và thêm "đ" hoặc "VND" ở cuối
+                        string formattedPrice = string.Format("{0:N0} đ", totalPrice);
+                        // Hoặc có thể dùng: string formattedPrice = string.Format("{0:N0} VND", totalPrice);
+
+                        grid.Item(4).AlignLeft().Text(formattedPrice).Bold();
                     });
 
-                    // Mô tả
-                    col.Item().Text($"Mô tả: {invoice.Description}")
-                          .FontSize(12)
-                          .FontColor(Colors.Grey.Darken1);
+                    // Mô tả - đảm bảo không bị tràn
+                    if (!string.IsNullOrEmpty(invoice.Description))
+                    {
+                        col.Item().PaddingTop(5).Text(text =>
+                        {
+                            text.Span("Mô tả: ").FontSize(11).Bold();
+                            text.Span(invoice.Description).FontSize(11).FontColor(Colors.Grey.Darken1);
+                        });
+                    }
                 });
 
                 // ===== Footer =====
-                page.Footer().Element(footer =>
-                {
-                    footer.AlignCenter();
-                    footer.Text("Cảm ơn bạn đã sử dụng dịch vụ của chúng tôi!")
-                          .FontSize(10);
-                });
+                page.Footer().AlignCenter().PaddingTop(10)
+                    .Text("Cảm ơn bạn đã sử dụng dịch vụ của chúng tôi!").FontSize(10);
             });
         });
 

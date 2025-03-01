@@ -146,27 +146,25 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
                 orderStatus = OrderStatus.COMPLETED;
                 message = "Giao dịch thành công!";
             }
-            // Tạo hóa đơn nếu chưa có
             var invoiceRepo = _unitOfWork.GetRepositoryByEntity<Invoice>();
             var existingInvoice = await invoiceRepo.GetQueryable()
                 .FirstOrDefaultAsync(i => i.OrderID == order.Id);
             if(existingInvoice == null)
             {
-                // Giả sử bạn có hàm GenerateInvoiceCode() để tạo mã hóa đơn
                 var invoice = new Invoice
                 {
                     Id = Guid.NewGuid(),
                     OrderID = order.Id,
-                    InvoiceCode = GenerateInvoiceCode(), // Bạn cần tự triển khai hàm này
+                    InvoiceCode = GenerateInvoiceCode(),
                     InvoiceDate = DateTime.Now,
                     PaymentMethod = paymentMethod.ToString(),
                     PaymentStatus = paymentStatus,
                     OrderStatus = orderStatus,
                     OrderCode = order.Code,
                     TotalPrice = order.TotalPrice,
-                    TotalMaxEmployees = order.TotalMaxEmployees, // Giả sử Order có trường này
-                    TotalDevices = order.TotalDevices,           // Giả sử Order có trường này
-                    Description = $"Hóa đơn cho đơn hàng {order.Id}",
+                    TotalMaxEmployees = order.TotalMaxEmployees,
+                    TotalDevices = order.TotalDevices,
+                    Description = $"Hóa đơn cho đơn hàng {order.Code}",
                     Order = order
                 };
 

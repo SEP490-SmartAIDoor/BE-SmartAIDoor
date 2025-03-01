@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
@@ -18,12 +19,13 @@ public class SubscriptionService
     : BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>,
         ISubscriptionService
 {
-    private readonly IUnitOfWork _unitOfWork;
     private readonly IHttpContextAccessor _httpContextAccessor;
 
     private readonly ILogger<
         BaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>
     > _logger;
+
+    private readonly IUnitOfWork _unitOfWork;
 
     public SubscriptionService(
         IUnitOfWork unitOfWork,
@@ -41,21 +43,6 @@ public class SubscriptionService
         _httpContextAccessor = httpContextAccessor;
     }
 
-    private async Task<string> GetUserPersonName(string userId)
-    {
-        var user = await _unitOfWork
-            .GetRepositoryByEntity<ApplicationUser>()
-            .GetQueryable()
-            .FirstOrDefaultAsync(u => u.Id.ToString() == userId);
-
-        if (user == null)
-        {
-            throw new UnauthorizedAccessException("User not found.");
-        }
-
-        return user.PersonName;
-    }
-
     public override async Task<BaseResponse<SubscriptionResponse>> CreateAsync(
         CreateOrUpdateSubscriptionRequest request)
     {
@@ -68,87 +55,125 @@ public class SubscriptionService
                 .GetRepository<ICompanyTypeRepository>()
                 .GetById(request.CompanyTypeID);
             if (companyType == null)
-            {
                 return BaseResponse<SubscriptionResponse>.ErrorResult(
-                    $"CompanyType with ID {request.CompanyTypeID} not found."
+                    $"Không tìm thấy id {request.CompanyTypeID} của loại công ty."
                 );
-            }
 
-            var subscription = _mapper.Map<Subscription>(request);
-            subscription.CompanyType = companyType;
-            subscription.CompanyTypeID = companyType.Id;
-            subscription.Code = GenerateCode(typeof(Subscription).Name.ToUpper());
-            subscription.CreatedDate = GetLocalTime();
-            subscription.IsDeleted = false;
-            subscription.CreatedBy = userPersonName;
-            subscription.LastUpdatedBy = userPersonName;
+            Subscription mainSubscriptionMonthly, mainSubscriptionYearly;
 
-            if (request.SubscriptionType.HasValue)
+            if (request.SubscriptionType == null)
             {
-                var parentSubscription = await _unitOfWork
-                    .GetRepository<ISubscriptionRepository>()
-                    .GetQueryable()
-                    .FirstOrDefaultAsync(s => s.PackageType == request.PackageType
-                                              && s.SubscriptionType == null
-                                              && !s.IsDeleted);
-
-                if (parentSubscription == null)
+                mainSubscriptionMonthly = new Subscription
                 {
-                    var newParentSubscription = new Subscription
-                    {
-                        Id = Guid.NewGuid(),
-                        CompanyTypeID = request.CompanyTypeID,
-                        SubscriptionName = $"Parent for {request.SubscriptionName}",
-                        PackageType = request.PackageType,
-                        SubscriptionType = null,
-                        Description = "Auto-generated parent subscription",
-                        DeviceCount = request.DeviceCount,
-                        BasePrice = request.BasePrice,
-                        MinEmployees = request.MinEmployees,
-                        MaxEmployees = request.MaxEmployees,
-                        DurationMonths = request.DurationMonths,
-                        CreatedDate = GetLocalTime(),
-                        IsDeleted = false,
-                        CreatedBy = userPersonName,
-                        LastUpdatedBy = userPersonName
-                    };
+                    Id = Guid.NewGuid(),
+                    CompanyTypeID = request.CompanyTypeID,
+                    SubscriptionName = request.SubscriptionName,
+                    PackageType = request.PackageType,
+                    MinEmployees = request.MinEmployees,
+                    MaxEmployees = request.MaxEmployees,
+                    SubscriptionType = null,
+                    Description = request.Description,
+                    DeviceCount = request.DeviceCount,
+                    BasePrice = request.BasePrice,
+                    DurationMonths = 1,
+                    CreatedDate = GetLocalTime(),
+                    IsDeleted = false,
+                    CreatedBy = userPersonName,
+                    LastUpdatedBy = userPersonName
+                };
 
-                    await _unitOfWork.GetRepository<ISubscriptionRepository>().AddAsync(newParentSubscription);
-                    await _unitOfWork.SaveChangesAsync();
-
-                    parentSubscription = newParentSubscription;
-                }
-
-                subscription.SubscriptionType = request.SubscriptionType.Value;
-                subscription.ParentSubscriptionId = parentSubscription.Id;
+                mainSubscriptionYearly = new Subscription
+                {
+                    Id = Guid.NewGuid(),
+                    CompanyTypeID = request.CompanyTypeID,
+                    SubscriptionName = request.SubscriptionName,
+                    PackageType = request.PackageType,
+                    MinEmployees = request.MinEmployees,
+                    MaxEmployees = request.MaxEmployees,
+                    SubscriptionType = null,
+                    Description = request.Description,
+                    DeviceCount = request.DeviceCount,
+                    BasePrice = request.BasePrice * 12,
+                    DurationMonths = 12,
+                    CreatedDate = GetLocalTime(),
+                    IsDeleted = false,
+                    CreatedBy = userPersonName,
+                    LastUpdatedBy = userPersonName
+                };
             }
             else
             {
-                subscription.SubscriptionType = null;
-                subscription.ParentSubscriptionId = null;
+                mainSubscriptionMonthly = new Subscription
+                {
+                    Id = Guid.NewGuid(),
+                    ParentSubscriptionId = request.ParentSubscriptionId,
+                    CompanyTypeID = request.CompanyTypeID,
+                    SubscriptionName = request.SubscriptionName,
+                    PackageType = request.PackageType,
+                    MinEmployees = request.MinEmployees,
+                    MaxEmployees = request.MaxEmployees,
+                    SubscriptionType = request.SubscriptionType,
+                    Description = request.Description,
+                    DeviceCount = request.DeviceCount,
+                    BasePrice = request.BasePrice,
+                    CreatedDate = GetLocalTime(),
+                    IsDeleted = false,
+                    CreatedBy = userPersonName,
+                    LastUpdatedBy = userPersonName
+                };
             }
 
-            await _unitOfWork.GetRepository<ISubscriptionRepository>().AddAsync(subscription);
+            await _unitOfWork.GetRepository<ISubscriptionRepository>()
+                .AddRangeAsync(new List<Subscription> { mainSubscriptionMonthly});
+
             await _unitOfWork.SaveChangesAsync();
 
-            var response = _mapper.Map<SubscriptionResponse>(subscription);
-            return BaseResponse<SubscriptionResponse>.SuccessResult(response, "Subscription created successfully");
+            var response = _mapper.Map<SubscriptionResponse>(mainSubscriptionMonthly);
+
+            return BaseResponse<SubscriptionResponse>.SuccessResult(
+                response,
+                "Gói Subscription đã tạo thành công! (Bao gồm 1 tháng và 12 tháng)"
+            );
         }
         catch (UnauthorizedAccessException ex)
         {
-            _logger.LogError(ex, "Authorization error creating subscription");
-            return BaseResponse<SubscriptionResponse>.ErrorResult(ex.Message);
+            return BaseResponse<SubscriptionResponse>.ErrorResult(
+                "Lỗi xác thực: " + ex.Message
+            );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error creating subscription");
             return BaseResponse<SubscriptionResponse>.ErrorResult(
-                "An error occurred while creating the subscription",
+                "Đã xuất hiện lỗi khi tạo gói!",
                 new List<string> { ex.Message }
             );
         }
     }
 
+    public async Task<BaseResponse<List<SubscriptionResponse>>> GetSubscriptionByPackageTypeAsync(
+        PackageType packageType)
+    {
+        try
+        {
+            var subscriptions = await _unitOfWork
+                .GetRepository<ISubscriptionRepository>()
+                .GetQueryable()
+                .Where(s => s.PackageType == packageType && !s.IsDeleted)
+                .Include(s => s.CompanyType)
+                .ToListAsync();
+
+            if (!subscriptions.Any())
+                return BaseResponse<List<SubscriptionResponse>>.ErrorResult(
+                    $"Không tìm thấy gói nào với PackageType: {packageType}");
+
+            var responses = _mapper.Map<List<SubscriptionResponse>>(subscriptions);
+            return BaseResponse<List<SubscriptionResponse>>.SuccessResult(responses);
+        }
+        catch (Exception ex)
+        {
+            return BaseResponse<List<SubscriptionResponse>>.ErrorResult("Lỗi khi lấy danh sách Subscription.");
+        }
+    }
 
     public override async Task<BaseResponse<List<SubscriptionResponse>>> CreateRangeAsync(
         List<CreateOrUpdateSubscriptionRequest> requests
@@ -166,11 +191,9 @@ public class SubscriptionService
                     .GetRepository<ICompanyTypeRepository>()
                     .GetById(request.CompanyTypeID);
                 if (companyType == null)
-                {
                     return BaseResponse<List<SubscriptionResponse>>.ErrorResult(
                         $"CompanyType with ID {request.CompanyTypeID} not found."
                     );
-                }
 
                 var subscription = _mapper.Map<Subscription>(request);
                 subscription.CompanyType = companyType;
@@ -225,21 +248,17 @@ public class SubscriptionService
                 .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
 
             if (existingSubscription == null)
-            {
                 return BaseResponse<SubscriptionResponse>.ErrorResult(
                     $"Subscription with ID {id} not found."
                 );
-            }
 
             var companyType = await _unitOfWork
                 .GetRepository<ICompanyTypeRepository>()
                 .GetById(request.CompanyTypeID);
             if (companyType == null)
-            {
                 return BaseResponse<SubscriptionResponse>.ErrorResult(
                     $"CompanyType with ID {request.CompanyTypeID} not found."
                 );
-            }
 
             existingSubscription.LastUpdatedBy = userPersonName;
             MappingToSubscription(request, existingSubscription, companyType);
@@ -265,26 +284,6 @@ public class SubscriptionService
                 new List<string> { ex.Message }
             );
         }
-    }
-
-    private void MappingToSubscription(
-        CreateOrUpdateSubscriptionRequest request,
-        Subscription? existingSubscription,
-        CompanyType companyType
-    )
-    {
-        existingSubscription.SubscriptionName = request.SubscriptionName;
-        existingSubscription.Description = request.Description;
-        existingSubscription.BasePrice = request.BasePrice;
-        existingSubscription.DurationMonths = request.DurationMonths;
-        existingSubscription.CompanyTypeID = request.CompanyTypeID;
-        existingSubscription.DeviceCount = request.DeviceCount;
-        existingSubscription.MinEmployees = request.MinEmployees;
-        existingSubscription.MaxEmployees = request.MaxEmployees;
-        //  existingSubscription.FaceCount = request.FaceCount;
-        existingSubscription.PackageType = request.PackageType;
-        existingSubscription.CompanyType = companyType;
-        existingSubscription.LastUpdatedDate = GetLocalTime();
     }
 
     public override async Task<BaseResponse<List<SubscriptionResponse>>> GetAllAsync(
@@ -323,11 +322,9 @@ public class SubscriptionService
                 .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
 
             if (subscription == null)
-            {
                 return BaseResponse<SubscriptionResponse>.ErrorResult(
                     $"Subscription with ID {id} not found"
                 );
-            }
 
             var response = _mapper.Map<SubscriptionResponse>(subscription);
             return BaseResponse<SubscriptionResponse>.SuccessResult(response);
@@ -337,5 +334,36 @@ public class SubscriptionService
             _logger.LogError(ex, "Error retrieving subscription");
             return BaseResponse<SubscriptionResponse>.ErrorResult("Error retrieving subscription");
         }
+    }
+
+    private async Task<string> GetUserPersonName(string userId)
+    {
+        var user = await _unitOfWork
+            .GetRepositoryByEntity<ApplicationUser>()
+            .GetQueryable()
+            .FirstOrDefaultAsync(u => u.Id.ToString() == userId);
+
+        if (user == null) throw new UnauthorizedAccessException("User not found.");
+
+        return user.PersonName;
+    }
+
+    private void MappingToSubscription(
+        CreateOrUpdateSubscriptionRequest request,
+        Subscription? existingSubscription,
+        CompanyType companyType
+    )
+    {
+        existingSubscription.SubscriptionName = request.SubscriptionName;
+        existingSubscription.Description = request.Description;
+        existingSubscription.BasePrice = request.BasePrice;
+        existingSubscription.CompanyTypeID = request.CompanyTypeID;
+        existingSubscription.DeviceCount = request.DeviceCount;
+        existingSubscription.MinEmployees = request.MinEmployees;
+        existingSubscription.MaxEmployees = request.MaxEmployees;
+        //  existingSubscription.FaceCount = request.FaceCount;
+        existingSubscription.PackageType = request.PackageType;
+        existingSubscription.CompanyType = companyType;
+        existingSubscription.LastUpdatedDate = GetLocalTime();
     }
 }

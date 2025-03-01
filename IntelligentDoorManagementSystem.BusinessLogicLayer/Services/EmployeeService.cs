@@ -40,7 +40,6 @@ public class EmployeeService : IEmployeeService
             sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
             query = query.OrderBy($"{sortBy} {sortDirection}");
         }
-
         query = query.Skip((pageNumber - 1) * pageSize)
             .Take(pageSize);
         var employees = await query.ToListAsync();

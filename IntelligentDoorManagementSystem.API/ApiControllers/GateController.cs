@@ -9,7 +9,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "ADMIN")]
 public class GateController : BaseController<Gate, GateDetailResponse, CreateOrUpdateGateRequest>
 {
     private readonly IGateService _gateService;
@@ -23,6 +22,7 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
     }
 
     [HttpPost]
+    [Authorize(Roles = "ADMIN")]
     public override async Task<ActionResult<BaseResponse<GateDetailResponse>>> Create(
         [FromBody] CreateOrUpdateGateRequest request)
     {
@@ -42,6 +42,7 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
     }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = "ADMIN")]
     public override async Task<ActionResult<BaseResponse<GateDetailResponse>>> Update(
         Guid id,
         [FromBody] CreateOrUpdateGateRequest request)
@@ -62,6 +63,7 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
     }
 
     [HttpPost("{id}/batch")]
+    [Authorize(Roles = "ADMIN")]
     public async Task<ActionResult<BaseResponse<GateDetailResponse>>> AssignDeviceBatchToGate(
         Guid id,
         [FromBody] List<AssignGateBatchRequest> batchRequest)
@@ -78,6 +80,31 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
         {
             _logger.LogError(ex, "Error assigning gate with ID {Id} to gate", id);
             return StatusCode(500, BaseResponse<GateDetailResponse>.ErrorResult("Internal server error"));
+        }
+    }
+    
+    [HttpGet("room/{roomId}")]
+    [Authorize(Roles = "CUSTOMER")]
+    public async Task<IActionResult> GetGates(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] string sortBy = "",
+        [FromQuery] string sortDirection = "asc",
+        [FromQuery] string searchTerm = "",
+        [FromRoute] Guid roomId = default)
+    {
+        try
+        {
+            var response = await _gateService.GetGatesByRoom(roomId, pageNumber, pageSize, sortBy,
+                sortDirection, searchTerm);
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(BaseListResponse<GateDetailResponse>.ErrorResult(
+                $"Error retrieving gates: {ex.Message}",
+                new List<string> { ex.ToString() }
+            ));
         }
     }
 }

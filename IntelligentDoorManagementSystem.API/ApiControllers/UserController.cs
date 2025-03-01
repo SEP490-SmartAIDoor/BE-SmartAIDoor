@@ -40,7 +40,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpGet("{id}")]
-        [Authorize(Roles = "ADMIN, MANAGER")]
+        [Authorize(Roles = "ADMIN, MANAGER, CUSTOMER")]
         public async Task<IActionResult> GetById(Guid id)
         {
             try

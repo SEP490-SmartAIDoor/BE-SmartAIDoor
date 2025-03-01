@@ -1,4 +1,5 @@
 using DataAccessLayer.Entities;
+using DataAccessLayer.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.Configuration;
@@ -63,6 +64,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<DeviceAssignment> DeviceAssignments { get; set; }
     public DbSet<GateAssignment> GateAssignments { get; set; }
     public DbSet<CompanyModel> CompanyModels { get; set; }
+    public DbSet<Notification> Notifications { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -128,6 +130,9 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<PaymentTransactionStatus>());
         modelBuilder.Entity<Device>().Property(dv => dv.Status)
             .HasConversion(new EnumToStringConverter<DeviceStatus>());
+        modelBuilder.Entity<Notification>()
+            .Property(n => n.NotificationType)
+            .HasConversion(new EnumToStringConverter<NotificationType>());
     }
 
     private void ConfigureRelationships(ModelBuilder modelBuilder)
@@ -312,5 +317,10 @@ public class ApplicationDbContext : DbContext
             .WithMany(c => c.CompanyModels)
             .HasForeignKey(cm => cm.CompanyID)
             .OnDelete(DeleteBehavior.Cascade);
+        
+        modelBuilder.Entity<Notification>()
+            .HasOne(n => n.User)
+            .WithMany(u => u.Notifications)
+            .HasForeignKey(n => n.UserId);
     }
 }

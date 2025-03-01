@@ -1,0 +1,364 @@
+﻿using BusinessLogicLayer.ServiceContracts;
+using DataAccessLayer.Enums;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
+
+namespace BusinessLogicLayer.Services;
+
+public class NotificationService : INotificationService
+{
+    private readonly IEmailService _emailService;
+    private readonly ILogger<NotificationService> _logger;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public NotificationService(IUnitOfWork unitOfWork, IEmailService emailService, ILogger<NotificationService> logger)
+    {
+        _unitOfWork = unitOfWork;
+        _emailService = emailService;
+        _logger = logger;
+    }
+
+    public async Task CheckSubscriptionExpirationsAsync()
+    {
+        try
+        {
+            _logger.LogInformation("Starting subscription expiration check at {Time}", DateTime.UtcNow);
+
+            var orderRepo = _unitOfWork.GetRepositoryByEntity<Order>();
+            var now = DateTime.UtcNow;
+
+            // Fetch orders in batches to avoid memory issues with large datasets
+            const int batchSize = 100;
+            var skip = 0;
+            var hasMore = true;
+
+            while (hasMore)
+            {
+                var activeOrders = await orderRepo.GetQueryable()
+                    .Include(o => o.ApplicationUser)
+                    .Include(o => o.OrderSubscriptions)
+                    .ThenInclude(os => os.Subscription)
+                    .Where(o => o.OrderStatus == OrderStatus.COMPLETED && o.EndDate.HasValue)
+                    .OrderBy(o => o.Id) // Ensure consistent ordering for pagination
+                    .Skip(skip)
+                    .Take(batchSize)
+                    .ToListAsync();
+
+                if (activeOrders.Count == 0)
+                {
+                    hasMore = false;
+                    continue;
+                }
+
+                foreach (var order in activeOrders) await ProcessOrderExpirationAsync(order, now);
+
+                // Move to next batch
+                skip += batchSize;
+            }
+
+            await _unitOfWork.SaveChangesAsync();
+            _logger.LogInformation("Completed subscription expiration check at {Time}", DateTime.UtcNow);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error occurred while checking subscription expirations");
+            // Consider re-throwing or handling the exception based on your error handling strategy
+        }
+    }
+
+    private async Task ProcessOrderExpirationAsync(Order order, DateTime now)
+    {
+        try
+        {
+            var orderRepo = _unitOfWork.GetRepositoryByEntity<Order>();
+            if (!order.EndDate.HasValue)
+                return;
+
+            var daysRemaining = (order.EndDate.Value - now).TotalDays;
+            var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
+
+            // Check if it's exactly 7 or 3 days before expiration (using a more reliable day-based check)
+            if (Math.Floor(daysRemaining) == 7 || Math.Floor(daysRemaining) == 3)
+            {
+                // Check if we've already sent a notification for this timeframe in the last 24 hours
+                var notificationAlreadySent = await notificationRepo.GetQueryable()
+                    .AnyAsync(n => n.UserId == order.UserID &&
+                                   n.NotificationType == NotificationType.SubscriptionExpiringSoon &&
+                                   n.Message.Contains($"{Math.Floor(daysRemaining):F0}") &&
+                                   n.CreatedAt > now.AddHours(-24));
+
+                if (!notificationAlreadySent)
+                {
+                    // Format the subscription names for the notification
+                    var subscriptionNames = string.Join(", ",
+                        order.OrderSubscriptions.Select(os => os.Subscription.SubscriptionName));
+
+                    // Create notification
+                    await CreateNotificationAsync(
+                        order.ApplicationUser,
+                        NotificationType.SubscriptionExpiringSoon,
+                        $"Subscription sẽ hết hạn trong {Math.Floor(daysRemaining):F0} ngày",
+                        $"Gói dịch vụ {subscriptionNames} của bạn sẽ hết hạn vào {order.EndDate.Value:dd/MM/yyyy}. Vui lòng gia hạn để tránh gián đoạn dịch vụ."
+                    );
+
+                    // Send email notification
+                    var emailSubject =
+                        $"Thông báo: Subscription của bạn sẽ hết hạn trong {Math.Floor(daysRemaining):F0} ngày";
+                    var emailContent = GenerateExpirationEmailContent(
+                        order.ApplicationUser.PersonName,
+                        subscriptionNames,
+                        (int)Math.Floor(daysRemaining),
+                        order.EndDate.Value
+                    );
+
+                    await _emailService.SendEmailAsync(
+                        order.ApplicationUser.Email,
+                        emailSubject,
+                        emailContent,
+                        0
+                    );
+
+                    _logger.LogInformation("Sent {Days}-day expiration notice for Order {OrderId} to User {UserId}",
+                        Math.Floor(daysRemaining), order.Id, order.UserID);
+                }
+            }
+
+            // Check if subscription has expired (0 or negative days remaining)
+            if (daysRemaining <= 0)
+            {
+                // Check if we've already sent an expiration notification in the last 24 hours
+                var expirationNotificationSent = await notificationRepo.GetQueryable()
+                    .AnyAsync(n => n.UserId == order.UserID &&
+                                   n.NotificationType == NotificationType.SubscriptionExpired &&
+                                   n.CreatedAt > now.AddHours(-24));
+
+                if (!expirationNotificationSent)
+                {
+                    // Format the subscription names for the notification
+                    var subscriptionNames = string.Join(", ",
+                        order.OrderSubscriptions.Select(os => os.Subscription.SubscriptionName));
+
+                    // Create notification for expiration
+                    await CreateNotificationAsync(
+                        order.ApplicationUser,
+                        NotificationType.SubscriptionExpired,
+                        "Subscription đã hết hạn",
+                        $"Gói dịch vụ {subscriptionNames} của bạn đã hết hạn. Các thiết bị và cửa sẽ bị vô hiệu hóa. Vui lòng gia hạn để tiếp tục sử dụng dịch vụ."
+                    );
+
+                    // Send expiration email
+                    var emailSubject = "THÔNG BÁO QUAN TRỌNG: Subscription của bạn đã hết hạn";
+                    var emailContent = GenerateExpiredEmailContent(
+                        order.ApplicationUser.PersonName,
+                        subscriptionNames,
+                        order.EndDate.Value
+                    );
+
+                    await _emailService.SendEmailAsync(
+                        order.ApplicationUser.Email,
+                        emailSubject,
+                        emailContent,
+                        0
+                    );
+
+                    _logger.LogInformation("Subscription expired for Order {OrderId}, User {UserId}",
+                        order.Id, order.UserID);
+
+                    // Update order status
+                    order.OrderStatus = OrderStatus.CANCELLED;
+                    await orderRepo.UpdateAsync(order);
+
+                    // Disable gates and devices
+                    await DisableDevicesAndGatesAsync(order);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error processing expiration for Order {OrderId}", order.Id);
+            // We catch the exception here to prevent one failure from stopping the entire batch
+        }
+    }
+
+    private async Task CreateNotificationAsync(ApplicationUser user, NotificationType notificationType, string title,
+        string message)
+    {
+        var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
+
+        var notification = new Notification
+        {
+            UserId = user.Id,
+            NotificationType = notificationType,
+            Title = title,
+            Message = message,
+            CreatedAt = DateTime.UtcNow,
+            IsRead = false,
+            EndDate = notificationType == NotificationType.SubscriptionExpiringSoon
+                ? DateTime.UtcNow.AddDays(8) // Expire in 8 days for warnings
+                : DateTime.UtcNow.AddDays(30) // Expire in 30 days for expiration notices
+        };
+
+        await notificationRepo.AddAsync(notification);
+    }
+
+    private async Task DisableDevicesAndGatesAsync(Order order)
+    {
+        try
+        {
+            await _unitOfWork.ExecuteInTransactionAsync(async () =>
+            {
+                var companyRepo = _unitOfWork.GetRepositoryByEntity<Company>();
+                var roomRepo = _unitOfWork.GetRepositoryByEntity<Room>();
+                var gateRepo = _unitOfWork.GetRepositoryByEntity<Gate>();
+                var deviceRepo = _unitOfWork.GetRepositoryByEntity<Device>();
+
+                var company = await companyRepo.GetQueryable()
+                    .Include(c => c.Location)
+                    .FirstOrDefaultAsync(c => c.Id == order.CompanyId);
+
+                if (company == null)
+                {
+                    _logger.LogWarning("Company not found for Order {OrderId}", order.Id);
+                    return;
+                }
+
+                var location = company.Location;
+                if (location == null)
+                {
+                    _logger.LogWarning("Location not found for Company {CompanyId}", company.Id);
+                    return;
+                }
+
+                var rooms = await roomRepo.GetQueryable()
+                    .Include(r => r.Gates)
+                    .Where(r => r.LocationID == location.Id)
+                    .ToListAsync();
+
+                var gates = rooms.SelectMany(r => r.Gates).ToList();
+
+                // Set gates to inactive but don't mark as deleted
+                foreach (var gate in gates)
+                {
+                    gate.Status = GateStatus.INACTIVE;
+                    // Don't set IsDeleted to true because we want to reactivate them later if needed
+                    await gateRepo.UpdateAsync(gate);
+                    _logger.LogInformation("Deactivated Gate {GateId}", gate.Id);
+                }
+
+                var gateIds = gates.Select(g => g.Id).Distinct().ToList();
+
+                var devices = await deviceRepo.GetQueryable()
+                    .Where(d => d.DeviceAssignments.Any(da => gateIds.Contains(da.GateID)))
+                    .ToListAsync();
+
+                // Set devices to inactive but don't mark as deleted
+                foreach (var device in devices)
+                {
+                    device.Status = DeviceStatus.INACTIVE; // Assuming there's a Status property
+                    // Don't set IsDeleted to true
+                    await deviceRepo.UpdateAsync(device);
+                    _logger.LogInformation("Deactivated Device {DeviceId}", device.Id);
+                }
+
+                _logger.LogInformation("Successfully disabled devices and gates for Company {CompanyId}", company.Id);
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error disabling devices and gates for Order {OrderId}", order.Id);
+            throw; // Re-throw to let the caller handle it
+        }
+    }
+
+    private string GenerateExpirationEmailContent(string userName, string subscriptionNames, int daysRemaining,
+        DateTime expirationDate)
+    {
+        return $@"
+        <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .header {{ background-color: #f8f9fa; padding: 20px; text-align: center; }}
+                .content {{ padding: 20px; }}
+                .footer {{ background-color: #f8f9fa; padding: 10px; text-align: center; font-size: 12px; }}
+                .warning {{ color: #e67e22; font-weight: bold; }}
+                .button {{ background-color: #4CAF50; color: white; padding: 10px 15px; text-decoration: none; border-radius: 4px; }}
+            </style>
+        </head>
+        <body>
+            <div class='container'>
+                <div class='header'>
+                    <h2>Thông Báo Dịch Vụ SmartGuard AI</h2>
+                </div>
+                <div class='content'>
+                    <p>Xin chào {userName},</p>
+                    <p>Chúng tôi xin thông báo rằng gói dịch vụ <strong>{subscriptionNames}</strong> của bạn sẽ hết hạn trong <span class='warning'>{daysRemaining} ngày</span> (vào ngày {expirationDate:dd/MM/yyyy}).</p>
+                    <p>Để đảm bảo dịch vụ được liên tục và không bị gián đoạn, vui lòng gia hạn gói dịch vụ của bạn trước ngày hết hạn.</p>
+                    <p>Khi gói dịch vụ hết hạn:</p>
+                    <ul>
+                        <li>Tất cả các thiết bị sẽ ngừng hoạt động</li>
+                        <li>Tất cả các cửa sẽ bị vô hiệu hóa</li>
+                        <li>Hệ thống an ninh của bạn sẽ không còn được duy trì</li>
+                    </ul>
+                    <p style='text-align: center; margin-top: 30px;'>
+                        <a href='https://smartguardai.com/renew' class='button'>Gia Hạn Ngay</a>
+                    </p>
+                </div>
+                <div class='footer'>
+                    <p>Đây là email tự động, vui lòng không trả lời. Nếu bạn cần hỗ trợ, vui lòng liên hệ với bộ phận chăm sóc khách hàng.</p>
+                    <p>&copy; 2025 SmartGuard AI Office Access. All rights reserved.</p>
+                </div>
+            </div>
+        </body>
+        </html>";
+    }
+
+    private string GenerateExpiredEmailContent(string userName, string subscriptionNames, DateTime expirationDate)
+    {
+        return $@"
+        <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .header {{ background-color: #f8f9fa; padding: 20px; text-align: center; }}
+                .content {{ padding: 20px; }}
+                .footer {{ background-color: #f8f9fa; padding: 10px; text-align: center; font-size: 12px; }}
+                .alert {{ color: #e74c3c; font-weight: bold; }}
+                .button {{ background-color: #4CAF50; color: white; padding: 10px 15px; text-decoration: none; border-radius: 4px; }}
+            </style>
+        </head>
+        <body>
+            <div class='container'>
+                <div class='header'>
+                    <h2>THÔNG BÁO QUAN TRỌNG: Dịch Vụ Đã Hết Hạn</h2>
+                </div>
+                <div class='content'>
+                    <p>Xin chào {userName},</p>
+                    <p><span class='alert'>Gói dịch vụ <strong>{subscriptionNames}</strong> của bạn đã hết hạn vào ngày {expirationDate:dd/MM/yyyy}.</span></p>
+                    <p>Hệ thống đã tự động vô hiệu hóa các thiết bị và cửa ra vào trong hệ thống của bạn.</p>
+                    <p>Để khôi phục dịch vụ và kích hoạt lại hệ thống:</p>
+                    <ol>
+                        <li>Đăng nhập vào tài khoản của bạn</li>
+                        <li>Chọn gói gia hạn phù hợp</li>
+                        <li>Hoàn tất thanh toán</li>
+                    </ol>
+                    <p>Sau khi gia hạn thành công, hệ thống sẽ tự động kích hoạt lại các thiết bị và cửa ra vào.</p>
+                    <p style='text-align: center; margin-top: 30px;'>
+                        <a href='https://smartguardai.com/renew' class='button'>Gia Hạn Ngay</a>
+                    </p>
+                </div>
+                <div class='footer'>
+                    <p>Đây là email tự động, vui lòng không trả lời. Nếu bạn cần hỗ trợ, vui lòng liên hệ với bộ phận chăm sóc khách hàng.</p>
+                    <p>&copy; 2025 SmartGuard AI Office Access. All rights reserved.</p>
+                </div>
+            </div>
+        </body>
+        </html>";
+    }
+}

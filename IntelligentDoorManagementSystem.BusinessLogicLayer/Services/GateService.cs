@@ -1,6 +1,9 @@
+using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
 using System.Security.Claims;
 using AutoMapper;
+using AutoMapper.QueryableExtensions;
+using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.GateRequest;
 using BusinessLogicLayer.ServiceContracts;
 using FluentValidation;
@@ -468,6 +471,56 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         }
     }
 
+    public async Task<BaseListResponse<GateDetailResponse>> GetGatesByRoom(Guid roomId, int pageNumber, int pageSize, string sortBy, string sortDirection, string searchTerm)
+    {
+        var gateRepository = _unitOfWork.GetRepositoryByEntity<Gate>();
+        var currentUserId = GetCurrentUserId();
+        var query = gateRepository.GetQueryable()
+            .AsNoTracking();
+        
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            query = query.Where(g => g.GateName.Contains(searchTerm)
+                                     || g.Model.Contains(searchTerm));
+        }
+        
+        query = query.Include(g => g.GateAssignments)
+            .ThenInclude(ga => ga.Room)
+            .ThenInclude(r => r.Location)
+            .ThenInclude(l => l.Company)
+            .ThenInclude(c => c.Organization);
+        
+        query = query.Where(g => g.GateAssignments.Any(ga => ga.RoomID == roomId
+                                                             && ga.Room.Location.Company.Organization.UserID ==
+                                                             currentUserId)
+                                 && !g.IsDeleted);
+        
+        if (!string.IsNullOrWhiteSpace(sortBy))
+        {
+            sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
+            query = query.OrderBy($"{sortBy} {sortDirection}");
+        }
+        else
+        {
+            query = query.OrderByDescending(g => g.CreatedDate);
+        }
+        
+        var totalCount = await query.CountAsync();
+        query = query.Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize);
+        var gateResponses = await query
+            .ProjectTo<GateDetailResponse>(_mapper.ConfigurationProvider)
+            .ToListAsync();
+
+        return BaseListResponse<GateDetailResponse>.SuccessResult(
+            gateResponses,
+            totalCount,
+            pageSize,
+            pageNumber,
+            "Get gates successfully"
+        );
+    }
+
     public override async Task<BaseResponse<bool>> DeleteAsync(Guid id)
     {
         try
@@ -510,6 +563,11 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         }
 
         return user;
+    }
+
+    private Guid GetCurrentUserId()
+    {
+        return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
     }
 
     private bool IsUserAdmin()

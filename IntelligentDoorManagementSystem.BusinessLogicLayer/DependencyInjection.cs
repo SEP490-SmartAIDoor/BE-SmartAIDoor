@@ -14,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Momo;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.AuthenticationValidator;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.EmployeeValidator;
 
@@ -59,7 +60,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateLocationValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateEmployeeRequestValidator>();
-
+        services.AddValidatorsFromAssemblyContaining<RoomRequestValidator>();
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
 

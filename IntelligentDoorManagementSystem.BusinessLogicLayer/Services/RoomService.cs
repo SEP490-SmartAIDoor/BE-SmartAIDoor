@@ -5,12 +5,14 @@ using AutoMapper.QueryableExtensions;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests;
 using BusinessLogicLayer.ServiceContracts;
+using FluentValidation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.RoomResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
@@ -22,15 +24,17 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
     private readonly IMapper _mapper;
     private readonly ILogger<BaseService<Room, RoomResponse, RoomRequest>> _logger;
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly IValidator<RoomRequest> _validator;
 
     public RoomService(IUnitOfWork unitOfWork, IMapper mapper, IHttpContextAccessor httpContextAccessor,
-        ILogger<BaseService<Room, RoomResponse, RoomRequest>> logger, IDistributedCache cache) : base(unitOfWork,
+        ILogger<BaseService<Room, RoomResponse, RoomRequest>> logger, IDistributedCache cache, IValidator<RoomRequest> validator) : base(unitOfWork,
         mapper, logger, cache)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
         _logger = logger;
         _httpContextAccessor = httpContextAccessor;
+        _validator = validator;
     }
 
     public async Task<BaseListResponse<RoomResponse>> GetListRoom(int pageNumber, int pageSize, string sortBy,
@@ -106,10 +110,17 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
         }
     }
 
-    public virtual async Task<BaseResponse<RoomResponse>> CreateAsync(RoomRequest request)
+    public override async Task<BaseResponse<RoomResponse>> CreateAsync(RoomRequest request)
     {
         try
         {
+            var validationResult = await _validator.ValidateAsync(request);
+            if (!validationResult.IsValid)
+            {
+                var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+                return BaseResponse<RoomResponse>.ErrorResult($"Validation failed: {errorMessages}");
+            }
+            
             var entity = _mapper.Map<Room>(request);
             entity.Code = GenerateCode(typeof(Room).Name.ToUpper());
             entity.CreatedDate = GetLocalTime();
@@ -135,6 +146,13 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
     {
         try
         {
+            var validationResult = await _validator.ValidateAsync(request);
+            if (!validationResult.IsValid)
+            {
+                var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+                return BaseResponse<RoomResponse>.ErrorResult($"Validation failed: {errorMessages}");
+            }
+            
             var existingEntity = await _repository.GetById(id);
             if (existingEntity == null)
                 return BaseResponse<RoomResponse>.ErrorResult("Room not found");

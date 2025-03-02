@@ -10,7 +10,6 @@ WORKDIR /src
 COPY ["IntelligentDoorManagementSystem.API/IntelligentDoorManagementSystem.API.csproj", "IntelligentDoorManagementSystem.API/"]
 COPY ["IntelligentDoorManagementSystem.BusinessLogicLayer/IntelligentDoorManagementSystem.BusinessLogicLayer.csproj", "IntelligentDoorManagementSystem.BusinessLogicLayer/"]
 COPY ["IntelligentDoorManagementSystem.DataAccessLayer/IntelligentDoorManagementSystem.DataAccessLayer.csproj", "IntelligentDoorManagementSystem.DataAccessLayer/"]
-COPY ["IntelligentDoorManagementSystem.MLService/IntelligentDoorManagementSystem.MLService.csproj", "IntelligentDoorManagementSystem.MLService/"]
 RUN dotnet restore "./IntelligentDoorManagementSystem.API/IntelligentDoorManagementSystem.API.csproj"
 COPY . .
 WORKDIR "/src/IntelligentDoorManagementSystem.API"

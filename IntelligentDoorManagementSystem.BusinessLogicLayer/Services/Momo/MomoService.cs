@@ -6,6 +6,7 @@ using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Momo;
 using BusinessLogicLayer.ServiceContracts.Momo;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -42,33 +43,60 @@ public class MomoService : IMomoService
         _httpContextAccessor = httpContextAccessor;
     }
 
-    public async Task<MomoCreatePaymentResponse> CreatePaymentAsync(OrderInfo model)
+    public async Task<string> CreatePaymentAsync(MomoPaymentRequest model)
     {
         try
         {
             var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
             var userPersonName = await GetUserPersonName(currentUserId);
+
             var order = await _unitOfWork.GetRepositoryByEntity<Order>()
                 .GetQueryable()
                 .FirstOrDefaultAsync(o => o.Id == model.OrderId);
-            if (order == null) return null;
+
+            if (order == null)
+                throw new Exception("Không tìm thấy đơn hàng.");
+
             var orderInfo = $"{userPersonName} - Order: {order.Code}";
             var amount = order.TotalPrice;
-            var paymentCode = GeneratePaymentCode("PAY");
-            var newPayment = new Payment
+
+            var payment = await _unitOfWork.GetRepositoryByEntity<Payment>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(p => p.OrderId == order.Id &&
+                                          (p.Status == PaymentStatus.FAILED || p.Status == PaymentStatus.PENDING));
+
+            if (payment != null)
             {
-                Id = Guid.NewGuid(),
-                Code = paymentCode,
-                Amount = amount,
-                UserId = Guid.Parse(currentUserId),
-                OrderId = model.OrderId,
-                PersonName = userPersonName,
-                Status = PaymentStatus.PENDING,
-                Method = PaymentMethod.MOMO,
-                CreatedDate = DateTime.UtcNow
-            };
-            await _unitOfWork.GetRepositoryByEntity<Payment>().AddAsync(newPayment);
-            await _unitOfWork.SaveChangesAsync();
+                if (payment.Status == PaymentStatus.FAILED)
+                {
+                    payment.Status = PaymentStatus.PENDING;
+                    payment.LastUpdatedDate = DateTime.UtcNow;
+
+                    _unitOfWork.GetRepositoryByEntity<Payment>().Update(payment);
+                    await _unitOfWork.SaveChangesAsync();
+                }
+            }
+            else
+            {
+                var paymentCode = GeneratePaymentCode("PAY");
+
+                payment = new Payment
+                {
+                    Id = Guid.NewGuid(),
+                    Code = paymentCode,
+                    Amount = amount,
+                    UserId = Guid.Parse(currentUserId),
+                    OrderId = order.Id,
+                    PersonName = userPersonName,
+                    Status = PaymentStatus.PENDING,
+                    Method = PaymentMethod.MOMO,
+                    CreatedDate = DateTime.UtcNow
+                };
+
+                await _unitOfWork.GetRepositoryByEntity<Payment>().AddAsync(payment);
+                await _unitOfWork.SaveChangesAsync();
+            }
+
             var rawData =
                 $"accessKey={_options.Value.AccessKey}" +
                 $"&amount={amount}" +
@@ -78,9 +106,11 @@ public class MomoService : IMomoService
                 $"&orderInfo={orderInfo}" +
                 $"&partnerCode={_options.Value.PartnerCode}" +
                 $"&redirectUrl={_options.Value.ReturnUrl}" +
-                $"&requestId={model.OrderId}" +
+                $"&requestId={payment.Code.Replace("-", "")}" +
                 $"&requestType={_options.Value.RequestType}";
+
             var signature = ComputeHmacSha256(rawData, _options.Value.SecretKey);
+
             var requestData = new
             {
                 accessKey = _options.Value.AccessKey,
@@ -92,26 +122,30 @@ public class MomoService : IMomoService
                 orderId = model.OrderId,
                 amount = amount.ToString(),
                 orderInfo,
-                requestId = model.OrderId,
+                requestId = payment.Code.Replace("-", ""),
                 extraData = "",
                 signature
             };
+
             var jsonRequest = JsonSerializer.Serialize(requestData);
             var content = new StringContent(jsonRequest, Encoding.UTF8, "application/json");
             var response = await _httpClient.PostAsync(_options.Value.MomoApiUrl, content);
             var responseContent = await response.Content.ReadAsStringAsync();
+
             if (!response.IsSuccessStatusCode)
-                throw new Exception($"Momo API returned an error: {response.StatusCode}");
+                throw new Exception($"MoMo API trả về lỗi: {response.StatusCode}, Nội dung: {responseContent}");
+
             var momoResponse = JsonSerializer.Deserialize<MomoCreatePaymentResponse>(responseContent,
-                new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                });
-            return momoResponse;
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+            if (momoResponse == null || string.IsNullOrEmpty(momoResponse.PayUrl))
+                throw new Exception("Không thể tạo liên kết thanh toán MoMo.");
+
+            return momoResponse.PayUrl;
         }
         catch (Exception ex)
         {
-            return null;
+            throw new Exception("Lỗi khi tạo thanh toán MoMo.");
         }
     }
 

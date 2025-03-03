@@ -11,4 +11,9 @@ public class TransactionResponse
     public string OrderInfo { get; set; }
     public Guid PaymentId { get; set; }
     public PaymentTransactionStatus Status { get; set; }
+    public PaymentMethod PaymentMethod { get; set; }
+    public Guid? CompanyId { get; set; }
+    public string CompanyName { get; set; }
+    public Guid? OrganizationId { get; set; }
+    public string OrganizationName { get; set; }
 }

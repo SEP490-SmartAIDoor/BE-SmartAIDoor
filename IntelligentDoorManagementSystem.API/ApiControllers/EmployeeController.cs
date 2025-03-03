@@ -18,14 +18,14 @@ public class EmployeeController : ControllerBase
         _employeeService = employeeService;
     }
 
-    [HttpGet]
+    [HttpGet("company/{companyId}")]
     public async Task<IActionResult> GetEmployees(
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 10,
         [FromQuery] string sortBy = "",
         [FromQuery] string sortDirection = "asc",
         [FromQuery] string searchTerm = "",
-        [FromQuery] Guid companyId = default)
+        [FromRoute] Guid companyId = default)
     {
         try
         {

@@ -1,4 +1,4 @@
-﻿using DataAccessLayer.Entities;
+using DataAccessLayer.Entities;
 using DataAccessLayer.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -119,6 +119,14 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<TicketType>());
         modelBuilder.Entity<CompanyType>().Property(ct => ct.TypeName)
             .HasConversion(new EnumToStringConverter<TypeName>());
+        modelBuilder
+            .Entity<Payment>()
+            .Property(p => p.Status)
+            .HasConversion(new EnumToStringConverter<PaymentStatus>());
+        modelBuilder
+            .Entity<Transaction>()
+            .Property(t => t.Status)
+            .HasConversion(new EnumToStringConverter<PaymentTransactionStatus>());
         modelBuilder.Entity<Device>().Property(dv => dv.Status)
             .HasConversion(new EnumToStringConverter<DeviceStatus>());
         modelBuilder.Entity<Employee>().Property(dv => dv.LoginType)

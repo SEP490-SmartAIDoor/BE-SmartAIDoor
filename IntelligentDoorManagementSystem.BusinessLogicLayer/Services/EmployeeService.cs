@@ -1,10 +1,13 @@
 ﻿using System.Linq.Dynamic.Core;
+using System.Text;
 using AutoMapper;
 using BusinessLogicLayer.Models.Requests;
 using BusinessLogicLayer.ServiceContracts;
 using FluentValidation;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeResponse;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
@@ -15,12 +18,21 @@ public class EmployeeService : IEmployeeService
     private readonly IMapper _mapper;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<EmployeeCreateOrUpdateRequest> _validator;
+    private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly IEmailService _emailService;
 
-    public EmployeeService(IUnitOfWork unitOfWork, IMapper mapper, IValidator<EmployeeCreateOrUpdateRequest> validator)
+    public EmployeeService(
+        IUnitOfWork unitOfWork,
+        IMapper mapper,
+        IValidator<EmployeeCreateOrUpdateRequest> validator,
+        IHttpContextAccessor httpContextAccessor,
+        IEmailService emailService)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
         _validator = validator;
+        _httpContextAccessor = httpContextAccessor;
+        _emailService = emailService;
     }
 
     public async Task<BaseListResponse<EmployeeResponse>> GetEmployeesByCompanyIdAsync(int pageNumber, int pageSize,
@@ -82,8 +94,24 @@ public class EmployeeService : IEmployeeService
         var employee = _mapper.Map<Employee>(request);
         employee.Id = Guid.NewGuid();
         employee.IsDeleted = false;
+        employee.CustomerID = GetCurrentUserId();
+        employee.EmployeeLoginCode = GenerateEmployeeLoginCode();
         employee.CreatedDate = DateTime.UtcNow;
         await employeeRepository.AddAsync(employee);
+
+        try
+        {
+            await _emailService.SendEmployeeLoginCodeAsync(
+                employee.EmployeeEmail,
+                employee.EmployeeName,
+                employee.EmployeeLoginCode
+            );
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Failed to send login email: {ex.Message}");
+        }
+
         await _unitOfWork.SaveChangesAsync();
         var response = _mapper.Map<EmployeeDetailResponse>(employee);
         return BaseResponse<EmployeeDetailResponse>.SuccessResult(response, "Employee created successfully");
@@ -104,7 +132,7 @@ public class EmployeeService : IEmployeeService
         if (employee == null || employee.IsDeleted)
             return BaseResponse<EmployeeDetailResponse>.ErrorResult("Employee not found or has been deleted!");
         _mapper.Map(request, employee);
-        employeeRepository.Update(employee);
+        employeeRepository.UpdateAsync(employee);
         await _unitOfWork.SaveChangesAsync();
         var response = _mapper.Map<EmployeeDetailResponse>(employee);
         return BaseResponse<EmployeeDetailResponse>.SuccessResult(response, "Employee updated successfully");
@@ -124,5 +152,32 @@ public class EmployeeService : IEmployeeService
         employeeRepository.Delete(employee);
         await _unitOfWork.SaveChangesAsync();
         return BaseResponse<bool>.SuccessResult(true, "Employee deleted successfully");
+    }
+
+    private string GenerateEmployeeLoginCode()
+    {
+        const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        var random = new Random();
+        var code = new StringBuilder("E");
+
+        for (int i = 0; i < 9; i++)
+        {
+            code.Append(chars[random.Next(chars.Length)]);
+        }
+
+        return code.ToString();
+    }
+
+    private Guid GetCurrentUserId()
+    {
+        var uidClaim = _httpContextAccessor.HttpContext?.User.Claims
+            .FirstOrDefault(c => c.Type == "uid");
+
+        if (uidClaim == null || !Guid.TryParse(uidClaim.Value, out var userId))
+        {
+            throw new UnauthorizedAccessException("User not authenticated");
+        }
+
+        return userId;
     }
 }

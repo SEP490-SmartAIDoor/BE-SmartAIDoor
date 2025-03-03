@@ -14,6 +14,7 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.RoomRe
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
 namespace BusinessLogicLayer.Services;
@@ -27,7 +28,8 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
     private readonly IValidator<RoomRequest> _validator;
 
     public RoomService(IUnitOfWork unitOfWork, IMapper mapper, IHttpContextAccessor httpContextAccessor,
-        ILogger<BaseService<Room, RoomResponse, RoomRequest>> logger, IDistributedCache cache, IValidator<RoomRequest> validator) : base(unitOfWork,
+        ILogger<BaseService<Room, RoomResponse, RoomRequest>> logger, IDistributedCache cache,
+        IValidator<RoomRequest> validator) : base(unitOfWork,
         mapper, logger, cache)
     {
         _unitOfWork = unitOfWork;
@@ -182,18 +184,40 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
     {
         try
         {
-            var result = await _repository.DeleteAsync(id);
-            if (!result)
+            var room = await _repository.GetQueryable()
+                .Include(r => r.GateAssignments)
+                .ThenInclude(ga => ga.Gate)
+                .FirstOrDefaultAsync(r => r.Id == id);
+
+            if (room == null)
                 return BaseResponse<bool>.ErrorResult("Room not found");
 
-            // Invalidate cache after successful delete
+            var activeGateAssignments = room.GateAssignments
+                .Where(ga =>
+                    !ga.IsDeleted &&
+                    ga.Gate != null &&
+                    ga.Gate.Status == GateStatus.ACTIVE)
+                .ToList();
+
+            if (activeGateAssignments.Any())
+            {
+                return BaseResponse<bool>.ErrorResult(
+                    "Cannot delete room with active gates. Please remove or deactivate gates first.");
+            }
+
+            var result = await _repository.DeleteAsync(id);
+
+            if (!result)
+                return BaseResponse<bool>.ErrorResult("Error deleting room");
+
             await InvalidateCache(GetAllItemsCacheKey(), GetItemCacheKey(id));
 
             return BaseResponse<bool>.SuccessResult(true, "Room deleted successfully");
         }
         catch (Exception ex)
         {
-            return BaseResponse<bool>.ErrorResult($"Error deleting {ex}");
+            _logger.LogError(ex, "Error in DeleteAsync for Room with ID {Id}", id);
+            return BaseResponse<bool>.ErrorResult($"Error deleting room: {ex.Message}");
         }
     }
 

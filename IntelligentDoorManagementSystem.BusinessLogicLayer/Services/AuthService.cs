@@ -75,7 +75,7 @@ public class AuthService : IAuthService
 
         if (
             roleNames.Contains("ADMIN")
-            && roleNames.Contains("TECHNICALSTAFF")
+            && roleNames.Contains("EMPLOYEE")
             && roleNames.Contains("MANAGER")
             && roleNames.Contains("CUSTOMER")
         )
@@ -89,7 +89,7 @@ public class AuthService : IAuthService
         var roles = new List<Role>
         {
             new() { Id = Guid.NewGuid(), RoleName = "ADMIN" },
-            new() { Id = Guid.NewGuid(), RoleName = "TECHNICALSTAFF" },
+            new() { Id = Guid.NewGuid(), RoleName = "EMPLOYEE" },
             new() { Id = Guid.NewGuid(), RoleName = "MANAGER" },
             new() { Id = Guid.NewGuid(), RoleName = "CUSTOMER" }
         };
@@ -311,12 +311,38 @@ public class AuthService : IAuthService
             };
         }
 
+        // Always use "EMPLOYEE" role for employee login
+        const string employeeRoleName = "EMPLOYEE";
+
         var additionalClaims = new List<Claim>
         {
-            new Claim("empId", employee.Id.ToString())
+            new Claim("empId", employee.Id.ToString()),
+            new Claim(ClaimTypes.Role, employeeRoleName)
         };
 
-        var userRoles = new List<UserRole>();
+        var employeeRole = await _unitOfWork.GetRepositoryByEntity<Role>()
+            .GetQueryable()
+            .FirstOrDefaultAsync(r => r.RoleName == employeeRoleName);
+
+        if (employeeRole == null)
+        {
+            return new EmployeeLoginResponse
+            {
+                IsSucceed = false,
+                Message = "EMPLOYEE role not found"
+            };
+        }
+
+        var userRoles = new List<UserRole>
+        {
+            new UserRole
+            {
+                UserID = employee.Customer.Id,
+                RoleID = employeeRole.Id,
+                Role = employeeRole
+            }
+        };
+
         var tokenResponse = await GenerateJwtToken(
             employee.Customer,
             userRoles,
@@ -336,10 +362,12 @@ public class AuthService : IAuthService
             IsSucceed = true,
             Token = tokenResponse.Token,
             RefreshToken = refreshToken,
+            EmployeeID = employee.Id,
             Expiration = tokenResponse.Expiration,
             Email = employee.EmployeeEmail,
             EmployeeName = employee.EmployeeName,
-            Message = "Login successfully",
+            Role = employeeRoleName,
+            Message = "Login successfully"
         };
     }
 
@@ -391,14 +419,14 @@ public class AuthService : IAuthService
                 }
                 else if (
                     currentUserRole.Role.RoleName == "MANAGER"
-                    || currentUserRole.Role.RoleName == "TECHNICALSTAFF"
+                    || currentUserRole.Role.RoleName == "EMPLOYEE"
                 )
                 {
                     if (newRole.RoleName == "ADMIN")
                         return new UpdateRoleResponse
                         {
                             IsSucceed = false,
-                            Message = "Cannot upgrade MANAGER or TECHNICALSTAFF to ADMIN"
+                            Message = "Cannot upgrade MANAGER or EMPLOYEE to ADMIN"
                         };
                 }
 
@@ -770,12 +798,46 @@ public class AuthService : IAuthService
             : _configuration.GetSection("Mobile");
 
         var key = Encoding.UTF8.GetBytes(settings["SecretKey"]);
+        bool isEmployeeLogin = loginType == LoginType.Mobile &&
+                               additionalClaims?.Any(c => c.Type == ClaimTypes.Role && c.Value == "EMPLOYEE") == true;
 
-        var claims = new List<Claim>
+        if (isEmployeeLogin)
+        {
+            var empIdClaim = additionalClaims.FirstOrDefault(c => c.Type == "empId");
+            var empId = empIdClaim?.Value ?? "";
+
+            var claims = new List<Claim>
+            {
+                new("i", user.Id.ToString()),
+                new("e", empId),
+                new("r", "EMPLOYEE")
+            };
+
+            var token = new JwtSecurityToken(
+                settings["ValidIssuer"],
+                settings["ValidAudience"],
+                claims,
+                expires: DateTime.UtcNow.AddMinutes(double.Parse(settings["ExpiryMinutes"])),
+                signingCredentials: new SigningCredentials(
+                    new SymmetricSecurityKey(key),
+                    SecurityAlgorithms.HmacSha256
+                )
+            );
+
+            return new LoginResponse
+            {
+                Token = new JwtSecurityTokenHandler().WriteToken(token),
+                Expiration = token.ValidTo
+            };
+        }
+
+        string roleName = userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER";
+
+        var regularClaims = new List<Claim>
         {
             new("uid", user.Id.ToString()),
             new(ClaimTypes.Email, user.Email),
-            new("r", userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER"),
+            new("r", roleName),
             new("t", loginType.ToString())
         };
 
@@ -785,17 +847,18 @@ public class AuthService : IAuthService
                 c.Type switch
                 {
                     "empId" => "ei",
+                    ClaimTypes.Role => "r",
                     _ => c.Type
                 },
                 c.Value
             ));
-            claims.AddRange(optimizedClaims);
+            regularClaims.AddRange(optimizedClaims);
         }
 
-        var token = new JwtSecurityToken(
+        var regularToken = new JwtSecurityToken(
             settings["ValidIssuer"],
             settings["ValidAudience"],
-            claims,
+            regularClaims,
             expires: DateTime.UtcNow.AddMinutes(double.Parse(settings["ExpiryMinutes"])),
             signingCredentials: new SigningCredentials(
                 new SymmetricSecurityKey(key),
@@ -805,8 +868,8 @@ public class AuthService : IAuthService
 
         return new LoginResponse
         {
-            Token = new JwtSecurityTokenHandler().WriteToken(token),
-            Expiration = token.ValidTo
+            Token = new JwtSecurityTokenHandler().WriteToken(regularToken),
+            Expiration = regularToken.ValidTo
         };
     }
 

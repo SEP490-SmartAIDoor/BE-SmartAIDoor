@@ -1,3 +1,4 @@
+using BusinessLogicLayer.Models.Responses.AuthenticationResponse;
 using Google.Apis.Auth;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthRequest;
@@ -14,6 +15,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces
         Task SetPasswordAsync(SetPasswordRequest request);
         Task<RegisterResponse> RegisterAsync(RegisterRequest model);
         Task<LoginResponse> LoginAsync(LoginRequest model);
+        Task<EmployeeLoginResponse> EmployeeLoginAsync(EmployeeLoginRequest request);
         Task<UpdateRoleResponse> UpdateUserRole(UpdateRoleRequest request);
         Task<LoginResponse> RefreshTokenAsync(RefreshTokenRequest refresh);
         Task<bool> VerifyOtpAsync(string email, string otp);

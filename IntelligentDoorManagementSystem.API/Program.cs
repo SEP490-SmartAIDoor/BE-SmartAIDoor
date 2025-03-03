@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using FluentValidation.AspNetCore;
 using IntelligentDoorManagementSystem.API.Middlewares;
 using IntelligentDoorManagementSystem.API.OperationFilters;
+using IntelligentDoorManagementSystem.API.SignalR;
 using IntelligentDoorManagementSystem.API.TransformOutbound;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
@@ -36,6 +37,12 @@ builder.Services.AddStackExchangeRedisCache(options =>
 // Add DAL and BLL services
 builder.Services.AddDataAccessLayer(builder.Configuration);
 builder.Services.AddBusinessLogicLayer(builder.Configuration);
+builder.Services.AddSignalR()
+    .AddJsonProtocol(options =>
+    {
+        options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
+
 
 builder.Services.AddControllers(options =>
     {
@@ -173,6 +180,9 @@ app.UseRouting();
 
 // Cors
 app.UseCors("corspolicy");
+
+// SignalR
+app.MapHub<AccessLogHub>("/accessLogHub");
 
 // Configure the HTTP request pipeline.
 app.UseSwagger();

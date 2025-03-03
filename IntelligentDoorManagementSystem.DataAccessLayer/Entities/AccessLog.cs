@@ -7,7 +7,6 @@ public class AccessLog : BaseEntity
     public Guid GateID { get; set; }
     public Guid EmployeeFaceID { get; set; }
     public Guid? EmployeeID { get; set; }
-    public Guid? TimeSlotID { get; set; }
     public bool AccessGranted { get; set; }
     public AccessType AccessType { get; set; }
     public DateTime Timestamp { get; set; }

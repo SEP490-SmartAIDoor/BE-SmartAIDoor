@@ -11,6 +11,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
+using System.Security.Claims;
 using System.Security.Cryptography;
 
 namespace BusinessLogicLayer.Services
@@ -24,12 +25,14 @@ namespace BusinessLogicLayer.Services
         private readonly ILogger<EmployeeFaceService> _logger;
         private readonly string[] _allowedExtensions = { ".jpg", ".jpeg", ".png" };
         private const int MaxFileSizeInBytes = 1 * 1024 * 1024; // 1MB
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         public EmployeeFaceService(
             IUnitOfWork unitOfWork,
             IMapper mapper,
             IConfiguration configuration,
-            ILogger<EmployeeFaceService> logger)
+            ILogger<EmployeeFaceService> logger,
+            IHttpContextAccessor httpContextAccessor)
         {
             _unitOfWork = unitOfWork;
             _mapper = mapper;
@@ -37,6 +40,7 @@ namespace BusinessLogicLayer.Services
             var connectionString = configuration["AzureStorage:ConnectionString"];
             _containerName = configuration["AzureStorage:TrainingImagesContainer"];
             _blobServiceClient = new BlobServiceClient(connectionString);
+            _httpContextAccessor = httpContextAccessor;
         }
 
         private bool IsValidImage(IFormFile file)
@@ -116,9 +120,8 @@ namespace BusinessLogicLayer.Services
                         EmployeeID = employeeId,
                         FaceImageURL = blobClient.Uri.ToString(),
                         ImageHash = imageHash,
-                        FaceData = "testdata",
                         Quality = FaceQuality.Unknown,
-                        Status = FaceStatus.PendingTraining,
+                        Status = FaceStatus.WaitingApproval,
                         IsTrainedInModel = false,
                         ValidFrom = DateTime.UtcNow,
                         ValidTo = DateTime.UtcNow.AddDays(30),
@@ -192,6 +195,164 @@ namespace BusinessLogicLayer.Services
 
             var response = _mapper.Map<EmployeeFaceResponse>(face);
             return BaseResponse<EmployeeFaceResponse>.SuccessResult(response, "Employee face status updated successfully");
+        }
+
+        public async Task<BaseListResponse<EmployeeFaceResponse>> GetAllEmployeeFacesPagingAsync(
+    int pageNumber,
+    int pageSize,
+    string sortColumn,
+    bool sortDescending,
+    FaceStatus? status = null,
+    DateTime? validFrom = null,
+    DateTime? validTo = null,
+    Guid? employeeID = null)
+        {
+            try
+            {
+                var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
+
+                // Bắt đầu với truy vấn cơ bản
+                var query = employeeFaceRepository.GetQueryable()
+                    .Include(ef => ef.Employee)
+                    .ThenInclude(e => e.Company)
+                    .ThenInclude(c => c.Organization)
+                    .Where(ef => !ef.IsDeleted);
+
+                // Lấy người dùng hiện tại
+                var currentUserId = GetCurrentUserId();
+
+                // Nếu không phải admin, chỉ lấy các face của employee thuộc công ty mà người dùng sở hữu
+                if (!IsUserAdmin())
+                {
+                    query = query.Where(ef => ef.Employee.Company.Organization.UserID == currentUserId);
+                }
+
+                // Lọc theo employeeID nếu có
+                if (employeeID.HasValue)
+                {
+                    query = query.Where(ef => ef.EmployeeID == employeeID.Value);
+                }
+
+                // Lọc theo status nếu có
+                if (status.HasValue)
+                {
+                    query = query.Where(ef => ef.Status == status.Value);
+                }
+
+                // Lọc theo ValidFrom nếu có
+                if (validFrom.HasValue)
+                {
+                    query = query.Where(ef => ef.ValidFrom >= validFrom.Value);
+                }
+
+                // Lọc theo ValidTo nếu có
+                if (validTo.HasValue)
+                {
+                    query = query.Where(ef => ef.ValidTo <= validTo.Value);
+                }
+
+                // Đếm tổng số bản ghi
+                var totalCount = await query.CountAsync();
+
+                // Áp dụng sắp xếp
+                query = ApplySorting(query, sortColumn, sortDescending);
+
+                // Áp dụng phân trang
+                var faces = await query
+                    .Skip((pageNumber - 1) * pageSize)
+                    .Take(pageSize)
+                    .ToListAsync();
+
+                // Map sang DTO
+                var faceResponses = _mapper.Map<List<EmployeeFaceResponse>>(faces);
+
+                // Trả về kết quả
+                return BaseListResponse<EmployeeFaceResponse>.SuccessResult(
+                    faceResponses,
+                    totalCount,
+                    pageSize,
+                    pageNumber,
+                    "Employee faces retrieved successfully"
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving employee faces with paging");
+                return BaseListResponse<EmployeeFaceResponse>.ErrorResult(
+                    $"Error retrieving employee faces: {ex.Message}",
+                    new List<string> { ex.ToString() });
+            }
+        }
+
+        // Hàm helper để kiểm tra xem người dùng hiện tại có phải là admin hay không
+        private bool IsUserAdmin()
+        {
+            try
+            {
+                var user = _httpContextAccessor.HttpContext?.User;
+                if (user == null || !user.Identity.IsAuthenticated)
+                {
+                    _logger.LogWarning("User is null or not authenticated");
+                    return false;
+                }
+
+                return user.IsInRole("ADMIN");
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        // Hàm helper để lấy ID của người dùng hiện tại
+        private Guid GetCurrentUserId()
+        {
+            var userId = _httpContextAccessor.HttpContext?.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userId))
+            {
+                _logger.LogWarning("User ID not found in claims");
+                throw new UnauthorizedAccessException("User ID not found");
+            }
+
+            return Guid.Parse(userId);
+        }
+
+        private IQueryable<EmployeeFace> ApplySorting(
+            IQueryable<EmployeeFace> query,
+            string sortColumn,
+            bool sortDescending)
+        {
+            switch (sortColumn.ToLower())
+            {
+                case "createddate":
+                    return sortDescending
+                        ? query.OrderByDescending(ef => ef.CreatedDate)
+                        : query.OrderBy(ef => ef.CreatedDate);
+                case "validfrom":
+                    return sortDescending
+                        ? query.OrderByDescending(ef => ef.ValidFrom)
+                        : query.OrderBy(ef => ef.ValidFrom);
+                case "validto":
+                    return sortDescending
+                        ? query.OrderByDescending(ef => ef.ValidTo)
+                        : query.OrderBy(ef => ef.ValidTo);
+                case "status":
+                    return sortDescending
+                        ? query.OrderByDescending(ef => ef.Status)
+                        : query.OrderBy(ef => ef.Status);
+                case "quality":
+                    return sortDescending
+                        ? query.OrderByDescending(ef => ef.Quality)
+                        : query.OrderBy(ef => ef.Quality);
+                case "istrainedinmodel":
+                    return sortDescending
+                        ? query.OrderByDescending(ef => ef.IsTrainedInModel)
+                        : query.OrderBy(ef => ef.IsTrainedInModel);
+                default:
+                    return sortDescending
+                        ? query.OrderByDescending(ef => ef.CreatedDate)
+                        : query.OrderBy(ef => ef.CreatedDate);
+            }
         }
     }
 }

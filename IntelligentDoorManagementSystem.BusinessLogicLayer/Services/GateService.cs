@@ -477,24 +477,24 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         var currentUserId = GetCurrentUserId();
         var query = gateRepository.GetQueryable()
             .AsNoTracking();
-        
+
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             query = query.Where(g => g.GateName.Contains(searchTerm)
                                      || g.Model.Contains(searchTerm));
         }
-        
+
         query = query.Include(g => g.GateAssignments)
             .ThenInclude(ga => ga.Room)
             .ThenInclude(r => r.Location)
             .ThenInclude(l => l.Company)
             .ThenInclude(c => c.Organization);
-        
+
         query = query.Where(g => g.GateAssignments.Any(ga => ga.RoomID == roomId
                                                              && ga.Room.Location.Company.Organization.UserID ==
                                                              currentUserId)
                                  && !g.IsDeleted);
-        
+
         if (!string.IsNullOrWhiteSpace(sortBy))
         {
             sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
@@ -504,7 +504,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         {
             query = query.OrderByDescending(g => g.CreatedDate);
         }
-        
+
         var totalCount = await query.CountAsync();
         query = query.Skip((pageNumber - 1) * pageSize)
             .Take(pageSize);

@@ -44,21 +44,21 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
         var currentUserId = GetCurrentUserId();
         var query = roomRepository.GetQueryable()
             .AsNoTracking();
-        
+
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             query = query.Where(r => r.Description.Contains(searchTerm) ||
                                      r.RoomNumber.Contains(searchTerm));
         }
-        
+
         query = query.Include(r => r.Location)
             .ThenInclude(l => l.Company)
             .ThenInclude(c => c.Organization);
-        
+
         query = query.Where(r => r.Location.CompanyID == companyId &&
                                  r.Location.Company.Organization.UserID == currentUserId &&
                                  !r.IsDeleted);
-        
+
         if (!string.IsNullOrWhiteSpace(sortBy))
         {
             sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
@@ -68,11 +68,11 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
         {
             query = query.OrderByDescending(r => r.CreatedDate);
         }
-        
+
         var totalCount = await query.CountAsync();
         query = query.Skip((pageNumber - 1) * pageSize)
             .Take(pageSize);
-        
+
         var roomResponses = await query
             .ProjectTo<RoomResponse>(_mapper.ConfigurationProvider)
             .ToListAsync();
@@ -120,7 +120,7 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
                 var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
                 return BaseResponse<RoomResponse>.ErrorResult($"Validation failed: {errorMessages}");
             }
-            
+
             var entity = _mapper.Map<Room>(request);
             entity.Code = GenerateCode(typeof(Room).Name.ToUpper());
             entity.CreatedDate = GetLocalTime();
@@ -152,7 +152,7 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
                 var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
                 return BaseResponse<RoomResponse>.ErrorResult($"Validation failed: {errorMessages}");
             }
-            
+
             var existingEntity = await _repository.GetById(id);
             if (existingEntity == null)
                 return BaseResponse<RoomResponse>.ErrorResult("Room not found");

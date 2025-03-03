@@ -1,6 +1,7 @@
 ﻿using BusinessLogicLayer.Models.Requests.EmployeeFaceRequest;
 using BusinessLogicLayer.Models.Responses.EmployeeFaceResponse;
 using BusinessLogicLayer.ServiceContracts;
+using DataAccessLayer.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -29,6 +30,41 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             catch (Exception ex)
             {
                 return BadRequest(BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
+                    ex.Message,
+                    new List<string> { ex.ToString() }
+                ));
+            }
+        }
+
+        [HttpGet]
+        [Authorize(Roles = "CUSTOMER")]
+        public async Task<IActionResult> GetAllEmployeeFacesPaging(
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string sortColumn = "CreatedDate",
+            [FromQuery] bool sortDescending = true,
+            [FromQuery] FaceStatus? status = null,
+            [FromQuery] DateTime? validFrom = null,
+            [FromQuery] DateTime? validTo = null,
+            [FromQuery] Guid? employeeID = null)
+        {
+            try
+            {
+                var response = await _employeeFaceService.GetAllEmployeeFacesPagingAsync(
+                    pageNumber,
+                    pageSize,
+                    sortColumn,
+                    sortDescending,
+                    status,
+                    validFrom,
+                    validTo,
+                    employeeID);
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(BaseListResponse<EmployeeFaceResponse>.ErrorResult(
                     ex.Message,
                     new List<string> { ex.ToString() }
                 ));

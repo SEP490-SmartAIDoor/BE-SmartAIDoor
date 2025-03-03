@@ -339,7 +339,7 @@ public class AuthService : IAuthService
             Expiration = tokenResponse.Expiration,
             Email = employee.EmployeeEmail,
             EmployeeName = employee.EmployeeName,
-            Message = "Login successfully"
+            Message = "Login successfully",
         };
     }
 

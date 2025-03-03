@@ -52,6 +52,7 @@ public class EmployeeService : IEmployeeService
             sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
             query = query.OrderBy($"{sortBy} {sortDirection}");
         }
+
         query = query.Skip((pageNumber - 1) * pageSize)
             .Take(pageSize);
         var employees = await query.ToListAsync();
@@ -91,6 +92,30 @@ public class EmployeeService : IEmployeeService
         }
 
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+        var existingEmployee = await employeeRepository.GetQueryable()
+            .FirstOrDefaultAsync(e => e.EmployeeEmail == request.EmployeeEmail && !e.IsDeleted);
+
+        if (existingEmployee != null)
+        {
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult(
+                $"An employee with email '{request.EmployeeEmail}' already exists.");
+        }
+
+        var userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
+
+        var existingUser = await userRepository.GetQueryable()
+            .Include(u => u.UserRoles)
+            .ThenInclude(ur => ur.Role)
+            .FirstOrDefaultAsync(u =>
+                u.Email == request.EmployeeEmail &&
+                u.UserRoles.Any(ur => ur.Role.RoleName.ToUpper() == "CUSTOMER"));
+
+        if (existingUser != null)
+        {
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult(
+                $"An account with email '{request.EmployeeEmail}' already exists for a customer.");
+        }
+
         var employee = _mapper.Map<Employee>(request);
         employee.Id = Guid.NewGuid();
         employee.IsDeleted = false;
@@ -99,6 +124,9 @@ public class EmployeeService : IEmployeeService
         employee.CreatedDate = DateTime.UtcNow;
         await employeeRepository.AddAsync(employee);
 
+        bool emailSent = false;
+        string emailErrorMessage = string.Empty;
+
         try
         {
             await _emailService.SendEmployeeLoginCodeAsync(
@@ -106,15 +134,34 @@ public class EmployeeService : IEmployeeService
                 employee.EmployeeName,
                 employee.EmployeeLoginCode
             );
+            emailSent = true;
         }
         catch (Exception ex)
         {
+            emailErrorMessage = ex.Message;
             Console.WriteLine($"Failed to send login email: {ex.Message}");
         }
 
-        await _unitOfWork.SaveChangesAsync();
+        var savedSuccessfully = await _unitOfWork.SaveChangesAsync();
+
+        if (!savedSuccessfully)
+        {
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Failed to save employee to database.");
+        }
+
         var response = _mapper.Map<EmployeeDetailResponse>(employee);
-        return BaseResponse<EmployeeDetailResponse>.SuccessResult(response, "Employee created successfully");
+
+        string successMessage;
+        if (emailSent)
+        {
+            successMessage = "Employee created successfully and login information sent to their email.";
+        }
+        else
+        {
+            successMessage = $"Employee created successfully but failed to send email: {emailErrorMessage}";
+        }
+
+        return BaseResponse<EmployeeDetailResponse>.SuccessResult(response, successMessage);
     }
 
     public async Task<BaseResponse<EmployeeDetailResponse>> UpdateEmployeeAsync(Guid id,
@@ -131,7 +178,20 @@ public class EmployeeService : IEmployeeService
         var employee = await employeeRepository.GetById(id);
         if (employee == null || employee.IsDeleted)
             return BaseResponse<EmployeeDetailResponse>.ErrorResult("Employee not found or has been deleted!");
+        if (employee.EmployeeEmail != request.EmployeeEmail)
+        {
+            var existingEmployeeWithEmail = await employeeRepository.GetQueryable()
+                .FirstOrDefaultAsync(e => e.EmployeeEmail == request.EmployeeEmail && !e.IsDeleted && e.Id != id);
+
+            if (existingEmployeeWithEmail != null)
+            {
+                return BaseResponse<EmployeeDetailResponse>.ErrorResult(
+                    $"An employee with email '{request.EmployeeEmail}' already exists.");
+            }
+        }
+
         _mapper.Map(request, employee);
+        employee.LastUpdatedDate = DateTime.UtcNow;
         employeeRepository.UpdateAsync(employee);
         await _unitOfWork.SaveChangesAsync();
         var response = _mapper.Map<EmployeeDetailResponse>(employee);

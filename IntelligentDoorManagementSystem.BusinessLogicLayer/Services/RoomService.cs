@@ -14,6 +14,7 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.RoomRe
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
 namespace BusinessLogicLayer.Services;
@@ -27,7 +28,8 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
     private readonly IValidator<RoomRequest> _validator;
 
     public RoomService(IUnitOfWork unitOfWork, IMapper mapper, IHttpContextAccessor httpContextAccessor,
-        ILogger<BaseService<Room, RoomResponse, RoomRequest>> logger, IDistributedCache cache, IValidator<RoomRequest> validator) : base(unitOfWork,
+        ILogger<BaseService<Room, RoomResponse, RoomRequest>> logger, IDistributedCache cache,
+        IValidator<RoomRequest> validator) : base(unitOfWork,
         mapper, logger, cache)
     {
         _unitOfWork = unitOfWork;
@@ -44,21 +46,21 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
         var currentUserId = GetCurrentUserId();
         var query = roomRepository.GetQueryable()
             .AsNoTracking();
-        
+
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             query = query.Where(r => r.Description.Contains(searchTerm) ||
                                      r.RoomNumber.Contains(searchTerm));
         }
-        
+
         query = query.Include(r => r.Location)
             .ThenInclude(l => l.Company)
             .ThenInclude(c => c.Organization);
-        
+
         query = query.Where(r => r.Location.CompanyID == companyId &&
                                  r.Location.Company.Organization.UserID == currentUserId &&
                                  !r.IsDeleted);
-        
+
         if (!string.IsNullOrWhiteSpace(sortBy))
         {
             sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
@@ -68,11 +70,11 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
         {
             query = query.OrderByDescending(r => r.CreatedDate);
         }
-        
+
         var totalCount = await query.CountAsync();
         query = query.Skip((pageNumber - 1) * pageSize)
             .Take(pageSize);
-        
+
         var roomResponses = await query
             .ProjectTo<RoomResponse>(_mapper.ConfigurationProvider)
             .ToListAsync();
@@ -120,7 +122,7 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
                 var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
                 return BaseResponse<RoomResponse>.ErrorResult($"Validation failed: {errorMessages}");
             }
-            
+
             var entity = _mapper.Map<Room>(request);
             entity.Code = GenerateCode(typeof(Room).Name.ToUpper());
             entity.CreatedDate = GetLocalTime();
@@ -152,7 +154,7 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
                 var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
                 return BaseResponse<RoomResponse>.ErrorResult($"Validation failed: {errorMessages}");
             }
-            
+
             var existingEntity = await _repository.GetById(id);
             if (existingEntity == null)
                 return BaseResponse<RoomResponse>.ErrorResult("Room not found");
@@ -182,18 +184,40 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
     {
         try
         {
-            var result = await _repository.DeleteAsync(id);
-            if (!result)
+            var room = await _repository.GetQueryable()
+                .Include(r => r.GateAssignments)
+                .ThenInclude(ga => ga.Gate)
+                .FirstOrDefaultAsync(r => r.Id == id);
+
+            if (room == null)
                 return BaseResponse<bool>.ErrorResult("Room not found");
 
-            // Invalidate cache after successful delete
+            var activeGateAssignments = room.GateAssignments
+                .Where(ga =>
+                    !ga.IsDeleted &&
+                    ga.Gate != null &&
+                    ga.Gate.Status == GateStatus.ACTIVE)
+                .ToList();
+
+            if (activeGateAssignments.Any())
+            {
+                return BaseResponse<bool>.ErrorResult(
+                    "Cannot delete room with active gates. Please remove or deactivate gates first.");
+            }
+
+            var result = await _repository.DeleteAsync(id);
+
+            if (!result)
+                return BaseResponse<bool>.ErrorResult("Error deleting room");
+
             await InvalidateCache(GetAllItemsCacheKey(), GetItemCacheKey(id));
 
             return BaseResponse<bool>.SuccessResult(true, "Room deleted successfully");
         }
         catch (Exception ex)
         {
-            return BaseResponse<bool>.ErrorResult($"Error deleting {ex}");
+            _logger.LogError(ex, "Error in DeleteAsync for Room with ID {Id}", id);
+            return BaseResponse<bool>.ErrorResult($"Error deleting room: {ex.Message}");
         }
     }
 

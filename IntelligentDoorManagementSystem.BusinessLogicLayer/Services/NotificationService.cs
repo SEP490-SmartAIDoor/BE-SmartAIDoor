@@ -1,7 +1,11 @@
-﻿using BusinessLogicLayer.ServiceContracts;
+﻿using AutoMapper;
+using BusinessLogicLayer.Helpers;
+using BusinessLogicLayer.ServiceContracts;
 using DataAccessLayer.Enums;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.NotificationResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
@@ -14,12 +18,16 @@ public class NotificationService : INotificationService
     private readonly IEmailService _emailService;
     private readonly ILogger<NotificationService> _logger;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IMapper _mapper;
+    private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public NotificationService(IUnitOfWork unitOfWork, IEmailService emailService, ILogger<NotificationService> logger)
+    public NotificationService(IUnitOfWork unitOfWork, IEmailService emailService, ILogger<NotificationService> logger, IMapper mapper, IHttpContextAccessor httpContextAccessor)
     {
         _unitOfWork = unitOfWork;
         _emailService = emailService;
         _logger = logger;
+        _mapper = mapper;
+        _httpContextAccessor = httpContextAccessor;
     }
 
     public async Task CheckSubscriptionExpirationsAsync()
@@ -30,8 +38,7 @@ public class NotificationService : INotificationService
 
             var orderRepo = _unitOfWork.GetRepositoryByEntity<Order>();
             var now = DateTime.UtcNow;
-
-            // Fetch orders in batches to avoid memory issues with large datasets
+            
             const int batchSize = 100;
             var skip = 0;
             var hasMore = true;
@@ -43,7 +50,7 @@ public class NotificationService : INotificationService
                     .Include(o => o.OrderSubscriptions)
                     .ThenInclude(os => os.Subscription)
                     .Where(o => o.OrderStatus == OrderStatus.COMPLETED && o.EndDate.HasValue)
-                    .OrderBy(o => o.Id) // Ensure consistent ordering for pagination
+                    .OrderBy(o => o.Id)
                     .Skip(skip)
                     .Take(batchSize)
                     .ToListAsync();
@@ -55,8 +62,7 @@ public class NotificationService : INotificationService
                 }
 
                 foreach (var order in activeOrders) await ProcessOrderExpirationAsync(order, now);
-
-                // Move to next batch
+                
                 skip += batchSize;
             }
 
@@ -66,9 +72,99 @@ public class NotificationService : INotificationService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error occurred while checking subscription expirations");
-            // Consider re-throwing or handling the exception based on your error handling strategy
         }
     }
+
+    public async Task MarkNotificationAsDismissedAsync(Guid notificationId)
+    {
+        try
+        {
+            var userId = GetCurrentUserId();
+            var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
+            var notification = await notificationRepo.GetQueryable()
+                .FirstOrDefaultAsync(n => n.Id == notificationId);
+            
+            if (notification == null)
+            {
+                _logger.LogWarning("Notification {NotificationId} not found.", notificationId);
+                return;
+            }
+            
+            if (notification.UserId != userId)
+            {
+                _logger.LogWarning(
+                    "User {UserId} attempted to dismiss a notification {NotificationId} that does not belong to them.",
+                    userId, notificationId
+                );
+                return;
+            }
+            
+            notification.IsDismissed = true;
+            await notificationRepo.UpdateAsync(notification);
+            await _unitOfWork.SaveChangesAsync();
+
+            _logger.LogInformation("Notification {NotificationId} was dismissed by User {UserId}.", notificationId, userId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error dismissing notification {NotificationId}", notificationId);
+            throw;
+        }
+    }
+
+    public async Task<BaseListResponse<NotificationResponse>> GetAllNotificationsAsync( int pageIndex = 1, int pageSize = 10, string searchTerm = null)
+    {
+        var userId = GetCurrentUserId();
+        var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
+
+        var query = notificationRepo.GetQueryable()
+            .Where(n => n.UserId == userId && !n.IsDeleted);
+
+        if (!string.IsNullOrEmpty(searchTerm))
+        {
+            query = query.Where(n => n.Title.Contains(searchTerm) || n.Message.Contains(searchTerm));
+        }
+
+        var totalCount = await query.CountAsync();
+
+        var data = await query
+            .OrderByDescending(n => n.CreatedAt)
+            .Skip((pageIndex - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        var items = _mapper.Map<List<NotificationResponse>>(data);
+
+        return BaseListResponse<NotificationResponse>.SuccessResult(
+            data: items,
+            totalCount: totalCount,
+            pageSize: pageSize,
+            currentPage: pageIndex,
+            message: "Lấy danh sách notification thành công"
+        );
+    }
+
+    public async Task<BaseListResponse<NotificationResponse>> GetPopUpNotificationsAsync()
+    {
+        var userId = GetCurrentUserId();
+        var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
+
+        var data = await notificationRepo.GetQueryable()
+            .Where(n => n.UserId == userId && !n.IsDeleted && !n.IsDismissed)
+            .OrderByDescending(n => n.CreatedAt)
+            .ToListAsync();
+
+        var items = _mapper.Map<List<NotificationResponse>>(data);
+
+        return BaseListResponse<NotificationResponse>.SuccessResult(
+            data: items,
+            totalCount: items.Count,
+            pageSize: items.Count,
+            currentPage: 1,
+            message: "Lấy danh sách notification pop-up thành công"
+        );
+    }
+
 
     private async Task ProcessOrderExpirationAsync(Order order, DateTime now)
     {
@@ -82,13 +178,17 @@ public class NotificationService : INotificationService
             var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
 
             // Check if it's exactly 7 or 3 days before expiration (using a more reliable day-based check)
-            if (Math.Floor(daysRemaining) == 7 || Math.Floor(daysRemaining) == 3)
+            var daysLeft = (order.EndDate.Value.Date - now.Date).TotalDays;
+            if (daysLeft > 0 && (
+                    (daysLeft >= 6.5 && daysLeft <= 7.5) || 
+                    (daysLeft >= 2.5 && daysLeft <= 3.5)))
             {
+                int roundedDays = (int)Math.Round(daysLeft);
                 // Check if we've already sent a notification for this timeframe in the last 24 hours
                 var notificationAlreadySent = await notificationRepo.GetQueryable()
                     .AnyAsync(n => n.UserId == order.UserID &&
                                    n.NotificationType == NotificationType.SubscriptionExpiringSoon &&
-                                   n.Message.Contains($"{Math.Floor(daysRemaining):F0}") &&
+                                   n.Message.Contains($"{roundedDays}") &&
                                    n.CreatedAt > now.AddHours(-24));
 
                 if (!notificationAlreadySent)
@@ -167,12 +267,10 @@ public class NotificationService : INotificationService
 
                     _logger.LogInformation("Subscription expired for Order {OrderId}, User {UserId}",
                         order.Id, order.UserID);
-
-                    // Update order status
+                    
                     order.OrderStatus = OrderStatus.CANCELLED;
                     await orderRepo.UpdateAsync(order);
-
-                    // Disable gates and devices
+                    
                     await DisableDevicesAndGatesAsync(order);
                 }
             }
@@ -180,7 +278,6 @@ public class NotificationService : INotificationService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error processing expiration for Order {OrderId}", order.Id);
-            // We catch the exception here to prevent one failure from stopping the entire batch
         }
     }
 
@@ -198,8 +295,8 @@ public class NotificationService : INotificationService
             CreatedAt = DateTime.UtcNow,
             IsRead = false,
             EndDate = notificationType == NotificationType.SubscriptionExpiringSoon
-                ? DateTime.UtcNow.AddDays(8) // Expire in 8 days for warnings
-                : DateTime.UtcNow.AddDays(30) // Expire in 30 days for expiration notices
+                ? DateTime.UtcNow.AddDays(8)
+                : DateTime.UtcNow.AddDays(30)
         };
 
         await notificationRepo.AddAsync(notification);
@@ -244,7 +341,6 @@ public class NotificationService : INotificationService
                 foreach (var gate in gates)
                 {
                     gate.Status = GateStatus.INACTIVE;
-                    // Don't set IsDeleted to true because we want to reactivate them later if needed
                     await gateRepo.UpdateAsync(gate);
                     _logger.LogInformation("Deactivated Gate {GateId}", gate.Id);
                 }
@@ -254,12 +350,10 @@ public class NotificationService : INotificationService
                 var devices = await deviceRepo.GetQueryable()
                     .Where(d => d.DeviceAssignments.Any(da => gateIds.Contains(da.GateID)))
                     .ToListAsync();
-
-                // Set devices to inactive but don't mark as deleted
+                
                 foreach (var device in devices)
                 {
-                    device.Status = DeviceStatus.INACTIVE; // Assuming there's a Status property
-                    // Don't set IsDeleted to true
+                    device.Status = DeviceStatus.INACTIVE;
                     await deviceRepo.UpdateAsync(device);
                     _logger.LogInformation("Deactivated Device {DeviceId}", device.Id);
                 }
@@ -270,8 +364,13 @@ public class NotificationService : INotificationService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error disabling devices and gates for Order {OrderId}", order.Id);
-            throw; // Re-throw to let the caller handle it
+            throw;
         }
+    }
+    
+    private Guid GetCurrentUserId()
+    {
+        return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
     }
 
     private string GenerateExpirationEmailContent(string userName, string subscriptionNames, int daysRemaining,

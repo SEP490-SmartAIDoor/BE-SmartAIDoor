@@ -11,5 +11,6 @@ public class Notification : BaseEntity
     public string Message { get; set; }           
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public bool IsRead { get; set; } = false;
+    public bool IsDismissed { get; set; } = false;
     public virtual ApplicationUser User { get; set; }
 }

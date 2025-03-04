@@ -36,10 +36,7 @@ builder.Services.AddStackExchangeRedisCache(options =>
 builder.Services.AddDataAccessLayer(builder.Configuration);
 builder.Services.AddBusinessLogicLayer(builder.Configuration);
 builder.Services.AddSignalR()
-    .AddJsonProtocol(options =>
-    {
-        options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
-    });
+    .AddJsonProtocol(options => { options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()); });
 
 
 builder.Services.AddControllers(options =>

@@ -62,7 +62,7 @@ public class EmployeeService : IEmployeeService
             totalCount,
             pageSize,
             pageNumber,
-            "Get employees successfully"
+            "Lấy danh sách nhân viên thành công"
         );
     }
 
@@ -75,11 +75,11 @@ public class EmployeeService : IEmployeeService
             .Include(e => e.EmployeeSchedules.Where(es => es.IsDeleted == false))
             .FirstOrDefaultAsync(e => e.Id == id);
         if (employee == null)
-            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Employee not found!");
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Không tìm thấy nhân viên!");
         if (employee.IsDeleted)
-            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Employee has been deleted!");
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Nhân viên đã bị xóa!");
         var response = _mapper.Map<EmployeeDetailResponse>(employee);
-        return BaseResponse<EmployeeDetailResponse>.SuccessResult(response, "Employee retrieved successfully");
+        return BaseResponse<EmployeeDetailResponse>.SuccessResult(response, "Lấy thông tin nhân viên thành công");
     }
 
     public async Task<BaseResponse<EmployeeDetailResponse>> CreateEmployeeAsync(EmployeeCreateOrUpdateRequest request)
@@ -88,7 +88,7 @@ public class EmployeeService : IEmployeeService
         if (!validationResult.IsValid)
         {
             var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
-            return BaseResponse<EmployeeDetailResponse>.ErrorResult($"Validation failed: {errorMessages}");
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult($"Lỗi xác thực: {errorMessages}");
         }
 
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
@@ -98,7 +98,7 @@ public class EmployeeService : IEmployeeService
         if (existingEmployee != null)
         {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult(
-                $"An employee with email '{request.EmployeeEmail}' already exists.");
+                $"Nhân viên với email '{request.EmployeeEmail}' đã tồn tại.");
         }
 
         var userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
@@ -113,7 +113,7 @@ public class EmployeeService : IEmployeeService
         if (existingUser != null)
         {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult(
-                $"An account with email '{request.EmployeeEmail}' already exists for a customer.");
+                $"Tài khoản với email '{request.EmployeeEmail}' đã tồn tại cho một khách hàng.");
         }
 
         var employee = _mapper.Map<Employee>(request);
@@ -143,22 +143,16 @@ public class EmployeeService : IEmployeeService
         }
 
         var savedSuccessfully = await _unitOfWork.SaveChangesAsync();
-
-        if (!savedSuccessfully)
-        {
-            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Failed to save employee to database.");
-        }
-
         var response = _mapper.Map<EmployeeDetailResponse>(employee);
 
         string successMessage;
         if (emailSent)
         {
-            successMessage = "Employee created successfully and login information sent to their email.";
+            successMessage = "Tạo nhân viên thành công và đã gửi thông tin đăng nhập vào email của họ.";
         }
         else
         {
-            successMessage = $"Employee created successfully but failed to send email: {emailErrorMessage}";
+            successMessage = $"Tạo nhân viên thành công nhưng không gửi được email: {emailErrorMessage}";
         }
 
         return BaseResponse<EmployeeDetailResponse>.SuccessResult(response, successMessage);
@@ -171,13 +165,14 @@ public class EmployeeService : IEmployeeService
         if (!validationResult.IsValid)
         {
             var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
-            return BaseResponse<EmployeeDetailResponse>.ErrorResult($"Validation failed: {errorMessages}");
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult($"Lỗi xác thực: {errorMessages}");
         }
 
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
         var employee = await employeeRepository.GetById(id);
         if (employee == null || employee.IsDeleted)
-            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Employee not found or has been deleted!");
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult(
+                "Không tìm thấy nhân viên hoặc nhân viên đã bị xóa!");
         if (employee.EmployeeEmail != request.EmployeeEmail)
         {
             var existingEmployeeWithEmail = await employeeRepository.GetQueryable()
@@ -186,7 +181,7 @@ public class EmployeeService : IEmployeeService
             if (existingEmployeeWithEmail != null)
             {
                 return BaseResponse<EmployeeDetailResponse>.ErrorResult(
-                    $"An employee with email '{request.EmployeeEmail}' already exists.");
+                    $"Nhân viên với email '{request.EmployeeEmail}' đã tồn tại.");
             }
         }
 
@@ -195,7 +190,7 @@ public class EmployeeService : IEmployeeService
         employeeRepository.UpdateAsync(employee);
         await _unitOfWork.SaveChangesAsync();
         var response = _mapper.Map<EmployeeDetailResponse>(employee);
-        return BaseResponse<EmployeeDetailResponse>.SuccessResult(response, "Employee updated successfully");
+        return BaseResponse<EmployeeDetailResponse>.SuccessResult(response, "Cập nhật thông tin nhân viên thành công");
     }
 
     public async Task<BaseResponse<bool>> DeleteEmployeeAsync(Guid id)
@@ -205,13 +200,13 @@ public class EmployeeService : IEmployeeService
             .Include(e => e.EmployeeSchedules)
             .FirstOrDefaultAsync(e => e.Id == id);
         if (employee == null || employee.IsDeleted)
-            return BaseResponse<bool>.ErrorResult("Employee not found or already deleted!");
+            return BaseResponse<bool>.ErrorResult("Không tìm thấy nhân viên hoặc nhân viên đã bị xóa!");
         var today = DateTime.Today;
         if (employee.EmployeeSchedules.Any(schedule => schedule.Timestamp.Date == today))
-            return BaseResponse<bool>.ErrorResult("Cannot delete employee when there is a schedule for today!");
+            return BaseResponse<bool>.ErrorResult("Không thể xóa nhân viên khi đã có lịch trình cho hôm nay!");
         employeeRepository.Delete(employee);
         await _unitOfWork.SaveChangesAsync();
-        return BaseResponse<bool>.SuccessResult(true, "Employee deleted successfully");
+        return BaseResponse<bool>.SuccessResult(true, "Xóa nhân viên thành công");
     }
 
     private string GenerateEmployeeLoginCode()

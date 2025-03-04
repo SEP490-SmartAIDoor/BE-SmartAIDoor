@@ -10,7 +10,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "CUSTOMER")]
+//[Authorize(Roles = "CUSTOMER")]
 public class AccessLogController : ControllerBase
 {
     private readonly IAccessLogService _accessLogService;
@@ -107,6 +107,28 @@ public class AccessLogController : ControllerBase
         {
             return BadRequest(BaseListResponse<AccessLogResponse>.ErrorResult(
                 $"Error retrieving accesslogs: {ex.Message}",
+                new List<string> { ex.ToString() }
+            ));
+        }
+    }
+    [HttpGet("employee")]
+    public async Task<IActionResult> GetEmployeeAccessLogs(
+        [FromQuery] int pageNumber = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] string sortBy = "",
+        [FromQuery] string sortDirection = "asc",
+        [FromQuery] string searchTerm = "")
+    {
+        try
+        {
+            var response = await _accessLogService.GetAccessLogsByEmployeeId(pageNumber, pageSize, sortBy,
+                sortDirection, searchTerm);
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(BaseListResponse<AccessLogResponse>.ErrorResult(
+                $"Error retrieving employee access logs: {ex.Message}",
                 new List<string> { ex.ToString() }
             ));
         }

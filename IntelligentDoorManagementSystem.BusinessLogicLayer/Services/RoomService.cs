@@ -1,5 +1,4 @@
 ﻿using System.Linq.Dynamic.Core;
-using System.Security.Claims;
 using AutoMapper;
 using AutoMapper.QueryableExtensions;
 using BusinessLogicLayer.Helpers;
@@ -12,7 +11,6 @@ using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.RoomResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
-using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
@@ -84,7 +82,7 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
             totalCount,
             pageSize,
             pageNumber,
-            "Get rooms successfully"
+            "Lấy danh sách phòng thành công"
         );
     }
 
@@ -97,17 +95,31 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
                 cacheKey,
                 async () =>
                 {
-                    var entity = await _repository.GetById(id);
-                    return _mapper.Map<RoomResponse>(entity);
+                    var room = await _repository.GetQueryable()
+                        .AsNoTracking()
+                        .Include(r => r.Location)
+                        .ThenInclude(l => l.Company)
+                        .ThenInclude(c => c.Organization)
+                        .FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted);
+
+                    if (room == null)
+                        return null;
+
+                    var currentUserId = GetCurrentUserId();
+                    if (room.Location.Company.Organization.UserID != currentUserId)
+                        return null;
+
+                    return _mapper.Map<RoomResponse>(room);
                 });
 
             if (response == null)
-                return BaseResponse<RoomResponse>.ErrorResult("Room not found");
+                return BaseResponse<RoomResponse>.ErrorResult("Không tìm thấy phòng hoặc bạn không có quyền truy cập");
 
             return BaseResponse<RoomResponse>.SuccessResult(response);
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Lỗi trong GetByIdAsync cho Phòng có ID {Id}", id);
             return BaseResponse<RoomResponse>.ErrorResult(ex.Message);
         }
     }
@@ -120,10 +132,33 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
             if (!validationResult.IsValid)
             {
                 var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
-                return BaseResponse<RoomResponse>.ErrorResult($"Validation failed: {errorMessages}");
+                return BaseResponse<RoomResponse>.ErrorResult($"Xác thực thất bại: {errorMessages}");
+            }
+
+            var currentUserId = GetCurrentUserId();
+
+            if (!await UserHasAccessToCompany(currentUserId, request.CompanyID))
+            {
+                return BaseResponse<RoomResponse>.ErrorResult("Bạn không có quyền tạo phòng trong công ty này");
+            }
+
+            var locationRepository = _unitOfWork.GetRepositoryByEntity<Location>();
+            var location = await locationRepository.GetQueryable()
+                .AsNoTracking()
+                .Include(l => l.Company)
+                .ThenInclude(c => c.Organization)
+                .FirstOrDefaultAsync(l => l.CompanyID == request.CompanyID && !l.IsDeleted);
+
+            if (location == null)
+                return BaseResponse<RoomResponse>.ErrorResult("Không tìm thấy địa điểm cho công ty được chỉ định");
+
+            if (location.Company.Organization.UserID != currentUserId)
+            {
+                return BaseResponse<RoomResponse>.ErrorResult("Địa điểm không thuộc tổ chức của bạn");
             }
 
             var entity = _mapper.Map<Room>(request);
+            entity.LocationID = location.Id;
             entity.Code = GenerateCode(typeof(Room).Name.ToUpper());
             entity.CreatedDate = GetLocalTime();
             entity.IsDeleted = false;
@@ -132,14 +167,15 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
             var result = await _unitOfWork.SaveChangesAsync();
 
             if (!result)
-                return BaseResponse<RoomResponse>.ErrorResult($"Error saving room!");
+                return BaseResponse<RoomResponse>.ErrorResult($"Lỗi khi lưu phòng!");
 
             await InvalidateCache(GetAllItemsCacheKey());
-            var response = _mapper.Map<RoomResponse>(entity);
-            return BaseResponse<RoomResponse>.SuccessResult(response, "Room created successfully");
+
+            return BaseResponse<RoomResponse>.SuccessResult(null, "Tạo phòng thành công");
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Lỗi trong CreateAsync cho Phòng");
             return BaseResponse<RoomResponse>.ErrorResult(ex.Message);
         }
     }
@@ -152,30 +188,54 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
             if (!validationResult.IsValid)
             {
                 var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
-                return BaseResponse<RoomResponse>.ErrorResult($"Validation failed: {errorMessages}");
+                return BaseResponse<RoomResponse>.ErrorResult($"Xác thực thất bại: {errorMessages}");
             }
 
-            var existingEntity = await _repository.GetById(id);
-            if (existingEntity == null)
-                return BaseResponse<RoomResponse>.ErrorResult("Room not found");
+            var currentUserId = GetCurrentUserId();
 
-            _mapper.Map(request, existingEntity);
-            existingEntity.LastUpdatedDate = GetLocalTime();
+            var existingRoom = await _repository.GetQueryable()
+                .AsNoTracking()
+                .Include(r => r.Location)
+                .ThenInclude(l => l.Company)
+                .ThenInclude(c => c.Organization)
+                .FirstOrDefaultAsync(r => r.Id == id && !r.IsDeleted);
 
-            await _repository.UpdateAsync(existingEntity);
+            if (existingRoom == null)
+                return BaseResponse<RoomResponse>.ErrorResult("Không tìm thấy phòng");
+
+            if (existingRoom.Location.Company.Organization.UserID != currentUserId)
+                return BaseResponse<RoomResponse>.ErrorResult("Bạn không có quyền cập nhật phòng này");
+
+            if (!await UserHasAccessToCompany(currentUserId, request.CompanyID))
+            {
+                return BaseResponse<RoomResponse>.ErrorResult("Bạn không có quyền chuyển phòng này sang công ty khác");
+            }
+
+            var locationId = await _unitOfWork.GetRepositoryByEntity<Location>().GetQueryable()
+                .Where(l => l.CompanyID == request.CompanyID && !l.IsDeleted)
+                .Select(l => l.Id)
+                .FirstOrDefaultAsync();
+
+            if (locationId == Guid.Empty)
+                return BaseResponse<RoomResponse>.ErrorResult("Không tìm thấy địa điểm cho công ty được chỉ định");
+
+            var roomToUpdate = await _repository.GetById(id);
+            _mapper.Map(request, roomToUpdate);
+            roomToUpdate.LocationID = locationId;
+            roomToUpdate.LastUpdatedDate = GetLocalTime();
+
+            await _repository.UpdateAsync(roomToUpdate);
             var result = await _unitOfWork.SaveChangesAsync();
 
             if (!result)
-                return BaseResponse<RoomResponse>.ErrorResult("Error saving room");
+                return BaseResponse<RoomResponse>.ErrorResult("Lỗi khi lưu phòng");
 
-            // Invalidate cache after successful update
             await InvalidateCache(GetAllItemsCacheKey(), GetItemCacheKey(id));
-
-            var response = _mapper.Map<RoomResponse>(existingEntity);
-            return BaseResponse<RoomResponse>.SuccessResult(response, "Room updated successfully");
+            return BaseResponse<RoomResponse>.SuccessResult(null, "Cập nhật phòng thành công");
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Lỗi trong UpdateAsync cho Phòng có ID {Id}", id);
             return BaseResponse<RoomResponse>.ErrorResult(ex.Message);
         }
     }
@@ -185,12 +245,22 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
         try
         {
             var room = await _repository.GetQueryable()
+                .AsNoTracking()
                 .Include(r => r.GateAssignments)
                 .ThenInclude(ga => ga.Gate)
+                .Include(r => r.Location)
+                .ThenInclude(l => l.Company)
+                .ThenInclude(c => c.Organization)
                 .FirstOrDefaultAsync(r => r.Id == id);
 
             if (room == null)
-                return BaseResponse<bool>.ErrorResult("Room not found");
+                return BaseResponse<bool>.ErrorResult("Không tìm thấy phòng");
+
+            var currentUserId = GetCurrentUserId();
+            if (room.Location.Company.Organization.UserID != currentUserId)
+            {
+                return BaseResponse<bool>.ErrorResult("Bạn không có quyền xóa phòng này");
+            }
 
             var activeGateAssignments = room.GateAssignments
                 .Where(ga =>
@@ -202,27 +272,37 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
             if (activeGateAssignments.Any())
             {
                 return BaseResponse<bool>.ErrorResult(
-                    "Cannot delete room with active gates. Please remove or deactivate gates first.");
+                    "Không thể xóa phòng có cổng đang hoạt động. Vui lòng gỡ bỏ hoặc vô hiệu hóa cổng trước.");
             }
 
             var result = await _repository.DeleteAsync(id);
 
             if (!result)
-                return BaseResponse<bool>.ErrorResult("Error deleting room");
+                return BaseResponse<bool>.ErrorResult("Lỗi khi xóa phòng");
 
             await InvalidateCache(GetAllItemsCacheKey(), GetItemCacheKey(id));
 
-            return BaseResponse<bool>.SuccessResult(true, "Room deleted successfully");
+            return BaseResponse<bool>.SuccessResult(true, "Xóa phòng thành công");
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in DeleteAsync for Room with ID {Id}", id);
-            return BaseResponse<bool>.ErrorResult($"Error deleting room: {ex.Message}");
+            _logger.LogError(ex, "Lỗi trong DeleteAsync cho Phòng có ID {Id}", id);
+            return BaseResponse<bool>.ErrorResult($"Lỗi khi xóa phòng: {ex.Message}");
         }
     }
 
     private Guid GetCurrentUserId()
     {
         return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
+    }
+
+    private async Task<bool> UserHasAccessToCompany(Guid userId, Guid companyId)
+    {
+        var companyRepository = _unitOfWork.GetRepositoryByEntity<Company>();
+        return await companyRepository.GetQueryable()
+            .Include(c => c.Organization)
+            .AnyAsync(c => c.Id == companyId &&
+                           c.Organization.UserID == userId &&
+                           !c.IsDeleted);
     }
 }

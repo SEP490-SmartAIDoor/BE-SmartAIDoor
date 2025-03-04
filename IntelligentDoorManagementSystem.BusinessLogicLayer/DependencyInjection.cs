@@ -45,7 +45,7 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeService, EmployeeService>();
         services.AddScoped<IEmployeeFaceService, EmployeeFaceService>();
         services.AddScoped<IInvoiceService, InvoiceService>();
-
+        services.AddScoped<IAccessLogService, AccessLogService>();
         // HttpContextAccessor
         services.AddHttpContextAccessor();
 

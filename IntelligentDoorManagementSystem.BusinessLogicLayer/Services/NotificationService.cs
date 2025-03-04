@@ -75,42 +75,40 @@ public class NotificationService : INotificationService
         }
     }
 
-    public async Task MarkNotificationAsDismissedAsync(Guid notificationId)
+    public async Task MarkAllNotificationsAsDismissedAsync()
     {
         try
         {
             var userId = GetCurrentUserId();
             var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
-            var notification = await notificationRepo.GetQueryable()
-                .FirstOrDefaultAsync(n => n.Id == notificationId);
             
-            if (notification == null)
+            var notifications = await notificationRepo.GetQueryable()
+                .Where(n => n.UserId == userId && !n.IsDeleted && !n.IsDismissed)
+                .ToListAsync();
+
+            if (notifications == null || notifications.Count == 0)
             {
-                _logger.LogWarning("Notification {NotificationId} not found.", notificationId);
+                _logger.LogWarning("No notifications to dismiss for user {UserId}.", userId);
                 return;
             }
             
-            if (notification.UserId != userId)
+            foreach (var noti in notifications)
             {
-                _logger.LogWarning(
-                    "User {UserId} attempted to dismiss a notification {NotificationId} that does not belong to them.",
-                    userId, notificationId
-                );
-                return;
+                noti.IsDismissed = true;
             }
             
-            notification.IsDismissed = true;
-            await notificationRepo.UpdateAsync(notification);
+            notificationRepo.UpdateRange(notifications);
             await _unitOfWork.SaveChangesAsync();
 
-            _logger.LogInformation("Notification {NotificationId} was dismissed by User {UserId}.", notificationId, userId);
+            _logger.LogInformation("Dismissed {Count} notifications for User {UserId}.", notifications.Count, userId);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error dismissing notification {NotificationId}", notificationId);
+            _logger.LogError(ex, "Error dismissing all notifications for user.");
             throw;
         }
     }
+
 
     public async Task<BaseListResponse<NotificationResponse>> GetAllNotificationsAsync( int pageIndex = 1, int pageSize = 10, string searchTerm = null)
     {
@@ -118,17 +116,17 @@ public class NotificationService : INotificationService
         var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
 
         var query = notificationRepo.GetQueryable()
-            .Where(n => n.UserId == userId && !n.IsDeleted);
+            .Where(n => n.UserId == userId && n.IsDeleted == false);
 
         if (!string.IsNullOrEmpty(searchTerm))
         {
             query = query.Where(n => n.Title.Contains(searchTerm) || n.Message.Contains(searchTerm));
         }
 
-        var totalCount = await query.CountAsync();
+        var unreadCount = await query.Where(n => !n.IsRead).CountAsync();
 
         var data = await query
-            .OrderByDescending(n => n.CreatedAt)
+            .OrderByDescending(n => n.CreatedDate)
             .Skip((pageIndex - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
@@ -137,7 +135,7 @@ public class NotificationService : INotificationService
 
         return BaseListResponse<NotificationResponse>.SuccessResult(
             data: items,
-            totalCount: totalCount,
+            totalCount: unreadCount,
             pageSize: pageSize,
             currentPage: pageIndex,
             message: "Lấy danh sách notification thành công"
@@ -151,7 +149,7 @@ public class NotificationService : INotificationService
 
         var data = await notificationRepo.GetQueryable()
             .Where(n => n.UserId == userId && !n.IsDeleted && !n.IsDismissed)
-            .OrderByDescending(n => n.CreatedAt)
+            .OrderByDescending(n => n.CreatedDate)
             .ToListAsync();
 
         var items = _mapper.Map<List<NotificationResponse>>(data);
@@ -189,7 +187,7 @@ public class NotificationService : INotificationService
                     .AnyAsync(n => n.UserId == order.UserID &&
                                    n.NotificationType == NotificationType.SubscriptionExpiringSoon &&
                                    n.Message.Contains($"{roundedDays}") &&
-                                   n.CreatedAt > now.AddHours(-24));
+                                   n.CreatedDate > now.AddHours(-24));
 
                 if (!notificationAlreadySent)
                 {
@@ -234,7 +232,7 @@ public class NotificationService : INotificationService
                 var expirationNotificationSent = await notificationRepo.GetQueryable()
                     .AnyAsync(n => n.UserId == order.UserID &&
                                    n.NotificationType == NotificationType.SubscriptionExpired &&
-                                   n.CreatedAt > now.AddHours(-24));
+                                   n.CreatedDate > now.AddHours(-24));
 
                 if (!expirationNotificationSent)
                 {
@@ -292,7 +290,7 @@ public class NotificationService : INotificationService
             NotificationType = notificationType,
             Title = title,
             Message = message,
-            CreatedAt = DateTime.UtcNow,
+            CreatedDate = DateTime.UtcNow,
             IsRead = false,
             EndDate = notificationType == NotificationType.SubscriptionExpiringSoon
                 ? DateTime.UtcNow.AddDays(8)

@@ -8,7 +8,7 @@ public class NotificationResponse
     public NotificationType NotificationType { get; set; }
     public string Title { get; set; }
     public string Message { get; set; }
-    public DateTime CreatedAt { get; set; }
+    public DateTime CreatedDate { get; set; }
     public bool IsRead { get; set; }
     public bool IsDismissed { get; set; }
 }

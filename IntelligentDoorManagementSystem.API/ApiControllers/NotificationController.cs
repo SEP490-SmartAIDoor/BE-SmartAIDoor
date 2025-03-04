@@ -30,10 +30,10 @@ public class NotificationController : ControllerBase
         return Ok(response);
     }
 
-    [HttpPost("dismiss/{notificationId}")]
-    public async Task<IActionResult> DismissNotification(Guid notificationId)
+    [HttpPost("dismiss")]
+    public async Task<IActionResult> DismissNotification()
     {
-        await _notificationService.MarkNotificationAsDismissedAsync(notificationId);
+        await _notificationService.MarkAllNotificationsAsDismissedAsync();
         return Ok(new { message = "Notification has been dismissed." });
     }
     

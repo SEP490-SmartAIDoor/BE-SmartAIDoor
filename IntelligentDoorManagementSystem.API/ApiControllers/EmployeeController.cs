@@ -31,6 +31,11 @@ public class EmployeeController : ControllerBase
         {
             var response = await _employeeService.GetEmployeesByCompanyIdAsync(pageNumber, pageSize, sortBy,
                 sortDirection, searchTerm, companyId);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
             return Ok(response);
         }
         catch (Exception ex)
@@ -48,6 +53,11 @@ public class EmployeeController : ControllerBase
         try
         {
             var response = await _employeeService.GetByIdAsync(id);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
             return Ok(response);
         }
         catch (Exception ex)
@@ -65,6 +75,11 @@ public class EmployeeController : ControllerBase
         try
         {
             var response = await _employeeService.CreateEmployeeAsync(request);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
             return Ok(response);
         }
         catch (Exception ex)
@@ -82,6 +97,11 @@ public class EmployeeController : ControllerBase
         try
         {
             var response = await _employeeService.UpdateEmployeeAsync(id, request);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
             return Ok(response);
         }
         catch (Exception ex)
@@ -99,6 +119,11 @@ public class EmployeeController : ControllerBase
         try
         {
             var response = await _employeeService.DeleteEmployeeAsync(id);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
             return Ok(response);
         }
         catch (Exception ex)

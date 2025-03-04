@@ -36,10 +36,7 @@ builder.Services.AddStackExchangeRedisCache(options =>
 builder.Services.AddDataAccessLayer(builder.Configuration);
 builder.Services.AddBusinessLogicLayer(builder.Configuration);
 builder.Services.AddSignalR()
-    .AddJsonProtocol(options =>
-    {
-        options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
-    });
+    .AddJsonProtocol(options => { options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()); });
 
 
 builder.Services.AddControllers(options =>
@@ -57,7 +54,9 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.Configure<MomoOption>(builder.Configuration.GetSection("MomoAPI"));
 // Configure JWT authentication
 var jwtSettings = builder.Configuration.GetSection("JWT");
-var secretKey = jwtSettings.GetValue<string>("SecretKey");
+var mobileSettings = builder.Configuration.GetSection("Mobile");
+var webSecretKey = Encoding.UTF8.GetBytes(jwtSettings.GetValue<string>("SecretKey"));
+var mobileSecretKey = Encoding.UTF8.GetBytes(mobileSettings.GetValue<string>("SecretKey"));
 
 builder
     .Services.AddAuthentication(options =>
@@ -73,10 +72,23 @@ builder
             ValidateAudience = true,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSettings.GetValue<string>("ValidIssuer"),
-            ValidAudience = jwtSettings.GetValue<string>("ValidAudience"),
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
+            ValidIssuers = new[]
+            {
+                jwtSettings.GetValue<string>("ValidIssuer"),
+                mobileSettings.GetValue<string>("ValidIssuer")
+            },
+            ValidAudiences = new[]
+            {
+                jwtSettings.GetValue<string>("ValidAudience"),
+                mobileSettings.GetValue<string>("ValidAudience")
+            },
+            IssuerSigningKeys = new List<SecurityKey>
+            {
+                new SymmetricSecurityKey(webSecretKey),
+                new SymmetricSecurityKey(mobileSecretKey)
+            },
             RoleClaimType = "r",
+            NameClaimType = "uid"
         };
     });
 builder.Services.AddSwaggerGen(options =>

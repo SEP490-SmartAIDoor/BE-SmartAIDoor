@@ -311,7 +311,6 @@ public class AuthService : IAuthService
             };
         }
 
-        // Always use "EMPLOYEE" role for employee login
         const string employeeRoleName = "EMPLOYEE";
 
         var additionalClaims = new List<Claim>
@@ -808,9 +807,10 @@ public class AuthService : IAuthService
 
             var claims = new List<Claim>
             {
-                new("i", user.Id.ToString()),
-                new("e", empId),
-                new("r", "EMPLOYEE")
+                new("uid", user.Id.ToString()),
+                new("empId", empId),
+                new("r", "EMPLOYEE"),
+                new("t", loginType.ToString())
             };
 
             var token = new JwtSecurityToken(

@@ -66,7 +66,7 @@ public static class DependencyInjection
 
         // Add Http Context Accessor
         services.AddHttpContextAccessor();
-
+        services.AddDistributedMemoryCache();
         return services;
     }
 }

@@ -32,6 +32,32 @@ public class CreateEmployeeScheduleRequestValidator : AbstractValidator<CreateEm
         RuleFor(x => x.ScheduleType)
             .IsInEnum().WithMessage("Loại lịch không hợp lệ")
             .WithMessage("Loại lịch không phù hợp với số giờ làm việc");
+
+        When(x => x.StartDate.HasValue && x.EndDate.HasValue, () =>
+        {
+            RuleFor(x => x.StartDate)
+                .LessThanOrEqualTo(x => x.EndDate)
+                .WithMessage("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc");
+
+            RuleFor(x => x.Timestamp)
+                .Must((request, timestamp) => timestamp.Date >= request.StartDate!.Value.Date &&
+                                              timestamp.Date <= request.EndDate!.Value.Date)
+                .WithMessage("Ngày làm việc phải nằm trong khoảng thời gian từ {StartDate} đến {EndDate}");
+        });
+
+        When(x => x.StartDate.HasValue && !x.EndDate.HasValue, () =>
+        {
+            RuleFor(x => x.Timestamp)
+                .GreaterThanOrEqualTo(x => x.StartDate!.Value.Date)
+                .WithMessage("Ngày làm việc phải sau hoặc bằng ngày bắt đầu {StartDate}");
+        });
+
+        When(x => !x.StartDate.HasValue && x.EndDate.HasValue, () =>
+        {
+            RuleFor(x => x.Timestamp)
+                .LessThanOrEqualTo(x => x.EndDate!.Value.Date)
+                .WithMessage("Ngày làm việc phải trước hoặc bằng ngày kết thúc {EndDate}");
+        });
     }
 
     private bool BeWeekday(DateTime date)

@@ -19,7 +19,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpGet("{employeeId}")]
-        [Authorize(Roles = "CUSTOMER")]
+        [Authorize(Roles = "EMPLOYEE")]
         public async Task<IActionResult> GetEmployeeFaces(Guid employeeId)
         {
             try
@@ -72,7 +72,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpPost("{employeeId}/upload")]
-        [Authorize(Roles = "CUSTOMER")]
+        [Authorize(Roles = "EMPLOYEE")]
         public async Task<IActionResult> UploadEmployeeFaces(Guid employeeId, [FromForm] EmployeeFaceUploadRequest request)
         {
             try
@@ -96,6 +96,54 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             if (!response.Success)
                 return BadRequest(response.Message);
             return Ok(response);
+        }
+
+        [HttpGet("{employeeId}/status")]
+        [Authorize(Roles = "EMPLOYEE,CUSTOMER")]
+        public async Task<IActionResult> GetEmployeeFacesStatus(Guid employeeId)
+        {
+            try
+            {
+                var response = await _employeeFaceService.GetEmployeeFacesStatusAsync(employeeId);
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(BaseResponse<EmployeeFacesStatusResponse>.ErrorResult(
+                    ex.Message,
+                    new List<string> { ex.ToString() }
+                ));
+            }
+        }
+
+        [HttpPost("{employeeId}/approval")]
+        [Authorize(Roles = "CUSTOMER")]
+        public async Task<IActionResult> ApproveOrDeclineEmployeeFaces(Guid employeeId, [FromBody] EmployeeFaceApprovalRequest request)
+        {
+            try
+            {
+                // Kiểm tra hợp lệ của request
+                if (request.Status != FaceStatus.Active && request.Status != FaceStatus.Failed)
+                {
+                    return BadRequest(BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
+                        "Status must be either Active (approve) or Failed (decline)"
+                    ));
+                }
+
+                var response = await _employeeFaceService.ApproveOrDeclineEmployeeFacesAsync(employeeId, request.Status);
+
+                if (!response.Success)
+                    return BadRequest(response);
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
+                    ex.Message,
+                    new List<string> { ex.ToString() }
+                ));
+            }
         }
     }
 }

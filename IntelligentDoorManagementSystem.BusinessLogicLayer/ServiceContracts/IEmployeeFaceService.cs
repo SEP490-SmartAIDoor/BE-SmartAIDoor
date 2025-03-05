@@ -14,6 +14,7 @@ namespace BusinessLogicLayer.ServiceContracts
         Task<BaseResponse<List<EmployeeFaceResponse>>> UploadEmployeeFacesAsync(Guid employeeId, EmployeeFaceUploadRequest request);
         Task<BaseResponse<List<EmployeeFaceResponse>>> GetEmployeeFacesAsync(Guid employeeId);
         Task<BaseResponse<EmployeeFaceResponse>> UpdateFaceStatusAsync(Guid faceId, FaceStatus newStatus);
+        Task<BaseResponse<EmployeeFacesStatusResponse>> GetEmployeeFacesStatusAsync(Guid employeeId);
         Task<BaseListResponse<EmployeeFaceResponse>> GetAllEmployeeFacesPagingAsync(
             int pageNumber,
             int pageSize,
@@ -23,5 +24,6 @@ namespace BusinessLogicLayer.ServiceContracts
             DateTime? validFrom = null,
             DateTime? validTo = null,
             Guid? employeeID = null);
+        Task<BaseResponse<List<EmployeeFaceResponse>>> ApproveOrDeclineEmployeeFacesAsync(Guid employeeId, FaceStatus status);
     }
 }

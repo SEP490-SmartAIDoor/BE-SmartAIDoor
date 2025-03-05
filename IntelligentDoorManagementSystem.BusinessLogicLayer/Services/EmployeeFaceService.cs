@@ -93,7 +93,7 @@ namespace BusinessLogicLayer.Services
                     // Tạo Face ID và dùng nó làm tên file
                     var faceId = Guid.NewGuid();
                     var fileName = $"{faceId}{fileExtension}";
-                    var blobPath = $"{employee.CompanyID}/enroll/{employeeId}/{fileName}";
+                    var blobPath = $"{employee.CompanyID}/waiting-approval/{employeeId}/{fileName}";
 
                     _logger.LogInformation($"Creating blob at path: {blobPath}");
 
@@ -198,14 +198,14 @@ namespace BusinessLogicLayer.Services
         }
 
         public async Task<BaseListResponse<EmployeeFaceResponse>> GetAllEmployeeFacesPagingAsync(
-    int pageNumber,
-    int pageSize,
-    string sortColumn,
-    bool sortDescending,
-    FaceStatus? status = null,
-    DateTime? validFrom = null,
-    DateTime? validTo = null,
-    Guid? employeeID = null)
+            int pageNumber,
+            int pageSize,
+            string sortColumn,
+            bool sortDescending,
+            FaceStatus? status = null,
+            DateTime? validFrom = null,
+            DateTime? validTo = null,
+            Guid? employeeID = null)
         {
             try
             {
@@ -352,6 +352,179 @@ namespace BusinessLogicLayer.Services
                     return sortDescending
                         ? query.OrderByDescending(ef => ef.CreatedDate)
                         : query.OrderBy(ef => ef.CreatedDate);
+            }
+        }
+
+        public async Task<BaseResponse<EmployeeFacesStatusResponse>> GetEmployeeFacesStatusAsync(Guid employeeId)
+        {
+            try
+            {
+                var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+                var employee = await employeeRepository.GetQueryable()
+                    .FirstOrDefaultAsync(e => e.Id == employeeId);
+
+                if (employee == null || employee.IsDeleted)
+                    return BaseResponse<EmployeeFacesStatusResponse>.ErrorResult("Employee not found or has been deleted!");
+
+                var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
+                var faces = await employeeFaceRepository.GetQueryable()
+                    .Where(ef => ef.EmployeeID == employeeId && !ef.IsDeleted)
+                    .OrderByDescending(ef => ef.CreatedDate)
+                    .ToListAsync();
+
+                if (!faces.Any())
+                    return BaseResponse<EmployeeFacesStatusResponse>.SuccessResult(
+                        new EmployeeFacesStatusResponse
+                        {
+                            EmployeeId = employeeId,
+                            Faces = new List<EmployeeFaceResponse>(),
+                            Status = EmployeeFacesStatus.WAITING_APPROVAL
+                        },
+                        "No face images found for this employee");
+
+                var response = _mapper.Map<List<EmployeeFaceResponse>>(faces);
+                var statusResponse = new EmployeeFacesStatusResponse
+                {
+                    EmployeeId = employeeId,
+                    Faces = response,
+                    Status = DetermineOverallStatus(faces)
+                };
+
+                return BaseResponse<EmployeeFacesStatusResponse>.SuccessResult(
+                    statusResponse,
+                    "Employee faces and status retrieved successfully");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving employee faces status");
+                return BaseResponse<EmployeeFacesStatusResponse>.ErrorResult(
+                    $"Error retrieving employee faces status: {ex.Message}",
+                    new List<string> { ex.ToString() });
+            }
+        }
+
+        private EmployeeFacesStatus DetermineOverallStatus(List<EmployeeFace> faces)
+        {
+            if (faces.Any(f => f.Status == FaceStatus.WaitingApproval))
+            {
+                return EmployeeFacesStatus.WAITING_APPROVAL;
+            }
+
+            if (faces.All(f => f.Status == FaceStatus.PendingTraining ||
+                               f.Status == FaceStatus.Active ||
+                               f.Status == FaceStatus.Inactive))
+            {
+                return EmployeeFacesStatus.APPROVED;
+            }
+
+            if (faces.Any(f => f.Status == FaceStatus.Failed))
+            {
+                return EmployeeFacesStatus.FAILED;
+            }
+
+            return EmployeeFacesStatus.WAITING_APPROVAL;
+        }
+
+        public async Task<BaseResponse<List<EmployeeFaceResponse>>> ApproveOrDeclineEmployeeFacesAsync(
+            Guid employeeId,
+            FaceStatus status)
+        {
+            try
+            {
+                if (status != FaceStatus.Active && status != FaceStatus.Failed)
+                {
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
+                        "Status must be either Active (approve) or Failed (decline)");
+                }
+
+                var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+                var employee = await employeeRepository.GetQueryable()
+                    .Include(e => e.Company)
+                    .FirstOrDefaultAsync(e => e.Id == employeeId);
+
+                if (employee == null || employee.IsDeleted)
+                {
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Employee not found or has been deleted!");
+                }
+
+                var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
+                var facesToUpdate = await employeeFaceRepository.GetQueryable()
+                    .Where(ef => ef.EmployeeID == employeeId &&
+                                ef.Status == FaceStatus.WaitingApproval &&
+                                !ef.IsDeleted)
+                    .ToListAsync();
+
+                if (!facesToUpdate.Any())
+                {
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("No faces waiting for approval found for this employee");
+                }
+
+                var updatedFaces = new List<EmployeeFaceResponse>();
+                var containerClient = _blobServiceClient.GetBlobContainerClient(_containerName);
+
+                foreach (var face in facesToUpdate)
+                {
+                    Uri currentUri = new Uri(face.FaceImageURL);
+                    string blobName = currentUri.Segments.Last();
+
+                    string currentBlobPath = currentUri.AbsolutePath.TrimStart('/');
+                    currentBlobPath = currentBlobPath.Substring(currentBlobPath.IndexOf('/') + 1);
+
+                    // Blob nguồn
+                    var sourceBlob = containerClient.GetBlobClient(currentBlobPath);
+
+                    if (status == FaceStatus.Active)
+                    {
+                        string newBlobPath = currentBlobPath.Replace("waiting-approval", "enroll");
+
+                        var targetBlob = containerClient.GetBlobClient(newBlobPath);
+
+                        // Copy blob
+                        await targetBlob.StartCopyFromUriAsync(sourceBlob.Uri);
+
+                        var copyOperation = await targetBlob.StartCopyFromUriAsync(sourceBlob.Uri);
+                        BlobProperties properties = await targetBlob.GetPropertiesAsync();
+                        while (properties.CopyStatus == CopyStatus.Pending)
+                        {
+                            await Task.Delay(500);
+                            properties = await targetBlob.GetPropertiesAsync();
+                        }
+
+                        if (properties.CopyStatus == CopyStatus.Success)
+                        {
+                            await sourceBlob.DeleteAsync();
+
+                            face.FaceImageURL = targetBlob.Uri.ToString();
+                        }
+                        else
+                        {
+                            _logger.LogError($"Failed to copy blob {currentBlobPath} to {newBlobPath}. Status: {properties.CopyStatus}");
+                        }
+                    }
+                    // Trường hợp decline, không cần di chuyển ảnh, chỉ cập nhật trạng thái
+
+                    // Cập nhật trạng thái của face
+                    face.Status = status;
+                    employeeFaceRepository.Update(face);
+
+                    var response = _mapper.Map<EmployeeFaceResponse>(face);
+                    updatedFaces.Add(response);
+                }
+
+                // Lưu thay đổi vào database
+                await _unitOfWork.SaveChangesAsync();
+
+                string actionName = status == FaceStatus.Active ? "approved" : "declined";
+                return BaseResponse<List<EmployeeFaceResponse>>.SuccessResult(
+                    updatedFaces,
+                    $"Successfully {actionName} {updatedFaces.Count} employee face(s)");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error {(status == FaceStatus.Active ? "approving" : "declining")} employee faces");
+                return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
+                    $"Error processing employee faces: {ex.Message}",
+                    new List<string> { ex.ToString() });
             }
         }
     }

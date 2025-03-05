@@ -8,7 +8,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "CUSTOMER")]
 public class EmployeeController : ControllerBase
 {
     private readonly IEmployeeService _employeeService;
@@ -19,6 +18,7 @@ public class EmployeeController : ControllerBase
     }
 
     [HttpGet("company/{companyId}")]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<IActionResult> GetEmployees(
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 10,
@@ -60,6 +60,7 @@ public class EmployeeController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<IActionResult> CreateEmployee([FromBody] EmployeeCreateOrUpdateRequest request)
     {
         try
@@ -77,6 +78,7 @@ public class EmployeeController : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<IActionResult> UpdateEmployee(Guid id, [FromBody] EmployeeCreateOrUpdateRequest request)
     {
         try
@@ -94,6 +96,7 @@ public class EmployeeController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<IActionResult> DeleteEmployee(Guid id)
     {
         try

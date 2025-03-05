@@ -1,4 +1,5 @@
 using DataAccessLayer.Repositories;
+using DataAccessLayer.Repositories.CompanyModelRepo;
 using DataAccessLayer.Repositories.CompanyRepo;
 using DataAccessLayer.Repositories.CompanyTypeRepo;
 using DataAccessLayer.Repositories.EmployeeFaceRepo;
@@ -47,6 +48,7 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<IAccessLogRepository, AccessLogRepository>();
         services.AddScoped<IEmployeeFaceRepository, EmployeeFaceRepository>();
+        services.AddScoped<ICompanyModelRepository, CompanyModelRepository>();
         return services;
     }
 }

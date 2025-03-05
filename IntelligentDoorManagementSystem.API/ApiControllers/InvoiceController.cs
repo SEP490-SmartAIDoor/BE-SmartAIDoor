@@ -21,7 +21,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             _env = env;
         }
 
-        [HttpGet("download")]
+        [HttpGet]
         public async Task<IActionResult> DownloadInvoice([FromQuery] Guid orderId)
         {
             try

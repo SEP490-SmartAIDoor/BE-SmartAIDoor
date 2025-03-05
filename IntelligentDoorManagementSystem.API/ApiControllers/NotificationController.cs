@@ -44,4 +44,11 @@ public class NotificationController : ControllerBase
         return Ok(new { message = "Subscription expiration check initiated successfully." });
     }
     
+    [HttpPost("is-read/{id}")]
+    public async Task<IActionResult> IsReadNotification(Guid id)
+    {
+        await _notificationService.MarkNotificationAsReadAsync(id);
+        return Ok(new { message = "Notification has been as read." });
+    }
+    
 }

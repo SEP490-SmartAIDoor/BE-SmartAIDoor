@@ -109,6 +109,40 @@ public class NotificationService : INotificationService
         }
     }
 
+    public async Task MarkNotificationAsReadAsync(Guid notificationId)
+    {
+        try
+        {
+            var userId = GetCurrentUserId();
+            var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
+            var notification = await notificationRepo.GetQueryable()
+                .FirstOrDefaultAsync(n => n.Id == notificationId);
+
+            if (notification == null)
+            {
+                _logger.LogWarning("Notification {NotificationId} not found.", notificationId);
+                return;
+            }
+
+            if (notification.UserId != userId)
+            {
+                _logger.LogWarning("User {UserId} attempted to mark notification {NotificationId} as read, but it does not belong to them.", userId, notificationId);
+                return;
+            }
+
+            notification.IsRead = true;
+            await notificationRepo.UpdateAsync(notification);
+            await _unitOfWork.SaveChangesAsync();
+
+            _logger.LogInformation("Notification {NotificationId} marked as read for User {UserId}.", notificationId, userId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error marking notification {NotificationId} as read.", notificationId);
+            throw;
+        }
+    }
+
 
     public async Task<BaseListResponse<NotificationResponse>> GetAllNotificationsAsync( int pageIndex = 1, int pageSize = 10, string searchTerm = null)
     {
@@ -191,19 +225,16 @@ public class NotificationService : INotificationService
 
                 if (!notificationAlreadySent)
                 {
-                    // Format the subscription names for the notification
                     var subscriptionNames = string.Join(", ",
                         order.OrderSubscriptions.Select(os => os.Subscription.SubscriptionName));
-
-                    // Create notification
+                    
                     await CreateNotificationAsync(
                         order.ApplicationUser,
                         NotificationType.SubscriptionExpiringSoon,
                         $"Subscription sẽ hết hạn trong {Math.Floor(daysRemaining):F0} ngày",
                         $"Gói dịch vụ {subscriptionNames} của bạn sẽ hết hạn vào {order.EndDate.Value:dd/MM/yyyy}. Vui lòng gia hạn để tránh gián đoạn dịch vụ."
                     );
-
-                    // Send email notification
+                    
                     var emailSubject =
                         $"Thông báo: Subscription của bạn sẽ hết hạn trong {Math.Floor(daysRemaining):F0} ngày";
                     var emailContent = GenerateExpirationEmailContent(
@@ -213,19 +244,17 @@ public class NotificationService : INotificationService
                         order.EndDate.Value
                     );
 
-                    await _emailService.SendEmailAsync(
+                    await _emailService.SendEmailsAsync(
                         order.ApplicationUser.Email,
                         emailSubject,
-                        emailContent,
-                        0
+                        emailContent
                     );
 
                     _logger.LogInformation("Sent {Days}-day expiration notice for Order {OrderId} to User {UserId}",
                         Math.Floor(daysRemaining), order.Id, order.UserID);
                 }
             }
-
-            // Check if subscription has expired (0 or negative days remaining)
+            
             if (daysRemaining <= 0)
             {
                 // Check if we've already sent an expiration notification in the last 24 hours
@@ -236,19 +265,16 @@ public class NotificationService : INotificationService
 
                 if (!expirationNotificationSent)
                 {
-                    // Format the subscription names for the notification
                     var subscriptionNames = string.Join(", ",
                         order.OrderSubscriptions.Select(os => os.Subscription.SubscriptionName));
-
-                    // Create notification for expiration
+                    
                     await CreateNotificationAsync(
                         order.ApplicationUser,
                         NotificationType.SubscriptionExpired,
                         "Subscription đã hết hạn",
                         $"Gói dịch vụ {subscriptionNames} của bạn đã hết hạn. Các thiết bị và cửa sẽ bị vô hiệu hóa. Vui lòng gia hạn để tiếp tục sử dụng dịch vụ."
                     );
-
-                    // Send expiration email
+                    
                     var emailSubject = "THÔNG BÁO QUAN TRỌNG: Subscription của bạn đã hết hạn";
                     var emailContent = GenerateExpiredEmailContent(
                         order.ApplicationUser.PersonName,
@@ -256,11 +282,10 @@ public class NotificationService : INotificationService
                         order.EndDate.Value
                     );
 
-                    await _emailService.SendEmailAsync(
+                    await _emailService.SendEmailsAsync(
                         order.ApplicationUser.Email,
                         emailSubject,
-                        emailContent,
-                        0
+                        emailContent
                     );
 
                     _logger.LogInformation("Subscription expired for Order {OrderId}, User {UserId}",

@@ -157,6 +157,12 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
                 return BaseResponse<RoomResponse>.ErrorResult("Địa điểm không thuộc tổ chức của bạn");
             }
 
+            var isDuplicateRoomNumber = await IsDuplicateRoomNumber(request.RoomNumber, location.Id, Guid.Empty);
+            if (isDuplicateRoomNumber)
+            {
+                return BaseResponse<RoomResponse>.ErrorResult("Số phòng đã tồn tại trong công ty này");
+            }
+
             var entity = _mapper.Map<Room>(request);
             entity.LocationID = location.Id;
             entity.Code = GenerateCode(typeof(Room).Name.ToUpper());
@@ -218,6 +224,15 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
 
             if (locationId == Guid.Empty)
                 return BaseResponse<RoomResponse>.ErrorResult("Không tìm thấy địa điểm cho công ty được chỉ định");
+
+            if (existingRoom.RoomNumber != request.RoomNumber)
+            {
+                var isDuplicateRoomNumber = await IsDuplicateRoomNumber(request.RoomNumber, locationId, id);
+                if (isDuplicateRoomNumber)
+                {
+                    return BaseResponse<RoomResponse>.ErrorResult("Số phòng đã tồn tại trong công ty này");
+                }
+            }
 
             var roomToUpdate = await _repository.GetById(id);
             _mapper.Map(request, roomToUpdate);
@@ -304,5 +319,20 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
             .AnyAsync(c => c.Id == companyId &&
                            c.Organization.UserID == userId &&
                            !c.IsDeleted);
+    }
+
+    private async Task<bool> IsDuplicateRoomNumber(string roomNumber, Guid locationId, Guid roomIdToExclude)
+    {
+        var query = _repository.GetQueryable()
+            .Where(r => r.LocationID == locationId &&
+                        r.RoomNumber == roomNumber &&
+                        !r.IsDeleted);
+
+        if (roomIdToExclude != Guid.Empty)
+        {
+            query = query.Where(r => r.Id != roomIdToExclude);
+        }
+
+        return await query.AnyAsync();
     }
 }

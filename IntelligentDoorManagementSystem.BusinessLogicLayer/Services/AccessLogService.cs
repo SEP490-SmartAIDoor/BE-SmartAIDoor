@@ -159,9 +159,69 @@ public class AccessLogService : IAccessLogService
             "Employee created successfully"
         );
     }
+    public async Task<BaseListResponse<AccessLogResponse>> GetAccessLogsByEmployeeId(int pageNumber, int pageSize, string sortBy, string sortDirection, string searchTerm)
+    {
+        var currentEmployeeId = GetCurrentEmployeeId();
+        var accessLogRepository = _unitOfWork.GetRepositoryByEntity<AccessLog>();
+        
+        // Get employee ID based on the current user
+        var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+        var employee = await employeeRepository.GetQueryable()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Id == currentEmployeeId);
+        
+        if (employee == null)
+        {
+            return BaseListResponse<AccessLogResponse>.ErrorResult(
+                "Employee not found for the current user.",
+                new List<string> { "No employee record associated with this user account." }
+            );
+        }
+        
+        var query = accessLogRepository.GetQueryable()
+            .AsNoTracking()
+            .Where(a => a.EmployeeID == employee.Id && !a.IsDeleted);
+    
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            query = query.Where(a =>
+                a.EmployeeFace.FaceImageURL.Contains(searchTerm) ||
+                (a.Employee != null && a.Employee.EmployeeName.Contains(searchTerm)));
+        }
+    
+        if (!string.IsNullOrWhiteSpace(sortBy))
+        {
+            sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
+            query = query.OrderBy($"{sortBy} {sortDirection}");
+        }
+        else
+        {
+            query = query.OrderByDescending(a => a.CreatedDate);
+        }
+    
+        var totalCount = await query.CountAsync();
+    
+        var accessLogs = await query
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ProjectTo<AccessLogResponse>(_mapper.ConfigurationProvider)
+            .ToListAsync();
+    
+        return BaseListResponse<AccessLogResponse>.SuccessResult(
+            accessLogs,
+            totalCount,
+            pageSize,
+            pageNumber,
+            "Get employee access logs successfully"
+        );
+    }
 
     private Guid GetCurrentUserId()
     {
         return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
+    }
+    private Guid GetCurrentEmployeeId()
+    {
+        return Guid.Parse(UserHelper.GetCurrentEmployeeId(_httpContextAccessor.HttpContext));
     }
 }

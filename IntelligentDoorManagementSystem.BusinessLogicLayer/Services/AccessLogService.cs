@@ -75,7 +75,7 @@ public class AccessLogService : IAccessLogService
         var accessLogRepository = _unitOfWork.GetRepositoryByEntity<AccessLog>();
         var query = accessLogRepository.GetQueryable()
             .AsNoTracking()
-            .Where(a => a.Employee != null 
+            .Where(a => a.Employee != null
                         && a.Employee.CompanyID == companyId
                         && !a.IsDeleted);
 
@@ -144,14 +144,14 @@ public class AccessLogService : IAccessLogService
         accessLog.Timestamp = DateTime.Now;
         accessLog.IsDeleted = false;
         accessLog.CreatedDate = DateTime.UtcNow;
-        
+
         await accessLogRepository.AddAsync(accessLog);
         await _unitOfWork.SaveChangesAsync();
-        
+
         var loadedLog = await accessLogRepository.GetQueryable()
             .Include(a => a.Employee)
             .FirstOrDefaultAsync(a => a.Id == accessLog.Id);
-        
+
         var response = _mapper.Map<AccessLogResponse>(loadedLog);
 
         return BaseResponse<AccessLogResponse>.SuccessResult(

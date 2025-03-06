@@ -82,7 +82,7 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
             return StatusCode(500, BaseResponse<GateDetailResponse>.ErrorResult("Internal server error"));
         }
     }
-    
+
     [HttpGet("room/{roomId}")]
     [Authorize(Roles = "CUSTOMER")]
     public async Task<IActionResult> GetGates(

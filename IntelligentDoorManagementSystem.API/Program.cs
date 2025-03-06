@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json.Serialization;
 using FluentValidation.AspNetCore;
 using IntelligentDoorManagementSystem.API.Middlewares;
@@ -16,6 +16,7 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using StackExchange.Redis;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
+using IntelligentDoorManagementSystem.API.Hubs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -36,10 +37,7 @@ builder.Services.AddStackExchangeRedisCache(options =>
 builder.Services.AddDataAccessLayer(builder.Configuration);
 builder.Services.AddBusinessLogicLayer(builder.Configuration);
 builder.Services.AddSignalR()
-    .AddJsonProtocol(options =>
-    {
-        options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
-    });
+    .AddJsonProtocol(options => { options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()); });
 
 
 builder.Services.AddControllers(options =>
@@ -153,11 +151,9 @@ builder.Services.AddCors(p =>
         "corspolicy",
         build =>
         {
-            build
-                .WithOrigins("http://localhost:4200")
-                .AllowAnyMethod()
-                .AllowAnyHeader()
-                .AllowCredentials();
+            build.AllowAnyOrigin()
+               .AllowAnyHeader()
+               .AllowAnyMethod();
         }
     )
 );
@@ -196,6 +192,7 @@ app.UseCors("corspolicy");
 
 // SignalR
 app.MapHub<AccessLogHub>("/accessLogHub");
+app.MapHub<AITrainingHub>("/ai-training-hub");
 
 // Configure the HTTP request pipeline.
 app.UseSwagger();

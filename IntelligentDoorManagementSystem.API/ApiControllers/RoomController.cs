@@ -19,7 +19,7 @@ public class RoomController : BaseController<Room, RoomResponse, RoomRequest>
     {
         _roomService = roomService;
     }
-    
+
     [HttpGet("company/{companyId}")]
     public async Task<IActionResult> GetRooms(
         [FromQuery] int pageNumber = 1,
@@ -43,7 +43,7 @@ public class RoomController : BaseController<Room, RoomResponse, RoomRequest>
             ));
         }
     }
-    
+
     [HttpPost]
     public override async Task<ActionResult<BaseResponse<RoomResponse>>> Create(
         [FromBody] RoomRequest request)
@@ -62,7 +62,7 @@ public class RoomController : BaseController<Room, RoomResponse, RoomRequest>
             return StatusCode(500, BaseResponse<RoomResponse>.ErrorResult("Internal server error"));
         }
     }
-    
+
     [HttpPut("{id}")]
     public override async Task<ActionResult<BaseResponse<RoomResponse>>> Update(
         Guid id,

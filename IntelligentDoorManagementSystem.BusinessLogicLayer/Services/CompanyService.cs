@@ -220,7 +220,7 @@ namespace BusinessLogicLayer.Services
                 return BaseListResponse<CompanyResponse>.ErrorResult("Error retrieving paged company list");
             }
         }
-        
+
         public override async Task<BaseResponse<CompanyResponse>> CreateAsync(
             CreateOrUpdateCompanyRequest request
         )

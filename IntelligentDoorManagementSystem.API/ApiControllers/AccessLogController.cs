@@ -21,7 +21,7 @@ public class AccessLogController : ControllerBase
         _accessLogService = accessLogService;
         _hubContext = hubContext;
     }
-    
+
     [HttpGet("gate/{gateId}")]
     public async Task<IActionResult> GetAccessLogs(
         [FromQuery] int pageNumber = 1,
@@ -33,7 +33,7 @@ public class AccessLogController : ControllerBase
     {
         try
         {
-            var response = await _accessLogService.GetAccessLogsByGateId(gateId ,pageNumber, pageSize, sortBy,
+            var response = await _accessLogService.GetAccessLogsByGateId(gateId, pageNumber, pageSize, sortBy,
                 sortDirection, searchTerm);
             return Ok(response);
         }
@@ -45,7 +45,7 @@ public class AccessLogController : ControllerBase
             ));
         }
     }
-    
+
     [HttpGet("{accessLogId}")]
     public async Task<IActionResult> GetAccessLogDetail(Guid accessLogId)
     {
@@ -66,14 +66,14 @@ public class AccessLogController : ControllerBase
             ));
         }
     }
-    
+
     [HttpPost]
     public async Task<IActionResult> CreateAccessLog([FromBody] AccessLogRequest request)
     {
         try
         {
             var response = await _accessLogService.CreateAccessLogAsync(request);
-            if(response.Success)
+            if (response.Success)
             {
                 await _hubContext.Clients.All.SendAsync("ReceiveAccessLog", response.Data);
             }
@@ -87,7 +87,7 @@ public class AccessLogController : ControllerBase
             ));
         }
     }
-    
+
     [HttpGet("company/{companyId}")]
     public async Task<IActionResult> GetAccessLogsByCompany(
         [FromQuery] int pageNumber = 1,
@@ -99,7 +99,7 @@ public class AccessLogController : ControllerBase
     {
         try
         {
-            var response = await _accessLogService.GetAccessLogsByCompanyId(companyId ,pageNumber, pageSize, sortBy,
+            var response = await _accessLogService.GetAccessLogsByCompanyId(companyId, pageNumber, pageSize, sortBy,
                 sortDirection, searchTerm);
             return Ok(response);
         }

@@ -14,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Momo;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.AuthenticationValidator;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.EmployeeValidator;
 
@@ -46,6 +47,8 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeFaceService, EmployeeFaceService>();
         services.AddScoped<IInvoiceService, InvoiceService>();
         services.AddScoped<IAccessLogService, AccessLogService>();
+        services.AddScoped<ICompanyAIService, CompanyAIService>();
+
         // HttpContextAccessor
         services.AddHttpContextAccessor();
 

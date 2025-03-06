@@ -124,7 +124,7 @@ public class SubscriptionService
             }
 
             await _unitOfWork.GetRepository<ISubscriptionRepository>()
-                .AddRangeAsync(new List<Subscription> { mainSubscriptionMonthly});
+                .AddRangeAsync(new List<Subscription> { mainSubscriptionMonthly });
 
             await _unitOfWork.SaveChangesAsync();
 

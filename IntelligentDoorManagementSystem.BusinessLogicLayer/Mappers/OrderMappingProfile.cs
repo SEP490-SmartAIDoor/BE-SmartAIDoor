@@ -24,21 +24,21 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.UserID, opt => opt.MapFrom(src => src.UserID))
                 .ForMember(dest => dest.TotalPrice, opt => opt.MapFrom(src => src.TotalPrice))
                 .ForMember(dest => dest.OrderStatus, opt => opt.MapFrom(src => src.OrderStatus.ToString()))
-                .ForMember(dest => dest.SubscriptionIDs, 
+                .ForMember(dest => dest.SubscriptionIDs,
                     opt => opt.MapFrom(src => src.OrderSubscriptions.Select(os => os.SubscriptionId).ToList()))
-                .ForMember(dest => dest.Subscriptions, 
+                .ForMember(dest => dest.Subscriptions,
                     opt => opt.MapFrom(src => src.OrderSubscriptions.Select(os => os.Subscription).ToList()))
-                .ForMember(dest => dest.OrganizationId, 
+                .ForMember(dest => dest.OrganizationId,
                     opt => opt.MapFrom(src => src.Company.OrganizationID))
-                .ForMember(dest => dest.CompanyName, 
+                .ForMember(dest => dest.CompanyName,
                     opt => opt.MapFrom(src => src.Company.CompanyName))
-                .ForMember(dest => dest.OrganizationName, 
+                .ForMember(dest => dest.OrganizationName,
                     opt => opt.MapFrom(src => src.Company.Organization.OrganizationName))
-                .ForMember(dest => dest.TotalMinEmployees, 
+                .ForMember(dest => dest.TotalMinEmployees,
                     opt => opt.MapFrom(src => src.OrderSubscriptions.Sum(os => os.Subscription.MinEmployees)))
-                .ForMember(dest => dest.TotalMaxEmployees, 
+                .ForMember(dest => dest.TotalMaxEmployees,
                     opt => opt.MapFrom(src => src.OrderSubscriptions.Sum(os => os.Subscription.MaxEmployees)))
-                .ForMember(dest => dest.TotalDevices, 
+                .ForMember(dest => dest.TotalDevices,
                     opt => opt.MapFrom(src => src.OrderSubscriptions.Sum(os => os.Subscription.DeviceCount)));
 
             CreateMap<Company, CompanyResponse>();

@@ -11,6 +11,7 @@ namespace DataAccessLayer.Enums
         Active,
         Inactive,
         PendingTraining,
-        Failed
+        Failed,
+        WaitingApproval
     }
 }

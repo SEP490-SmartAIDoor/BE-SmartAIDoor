@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json.Serialization;
 using BusinessLogicLayer.ServiceContracts;
 using FluentValidation.AspNetCore;
@@ -14,14 +14,17 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Any;
 using Microsoft.OpenApi.Models;
+using QuestPDF.Infrastructure;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using StackExchange.Redis;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
+using IntelligentDoorManagementSystem.API.Hubs;
 
 var builder = WebApplication.CreateBuilder(args);
 
+QuestPDF.Settings.License = LicenseType.Community;
 builder.Services.AddStackExchangeRedisCache(options =>
 {
     options.Configuration = builder.Configuration["RedisServer"];
@@ -46,10 +49,7 @@ builder.Services.AddHangfireServer();
 builder.Services.AddDataAccessLayer(builder.Configuration);
 builder.Services.AddBusinessLogicLayer(builder.Configuration);
 builder.Services.AddSignalR()
-    .AddJsonProtocol(options =>
-    {
-        options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
-    });
+    .AddJsonProtocol(options => { options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()); });
 
 
 builder.Services.AddControllers(options =>
@@ -67,7 +67,9 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.Configure<MomoOption>(builder.Configuration.GetSection("MomoAPI"));
 // Configure JWT authentication
 var jwtSettings = builder.Configuration.GetSection("JWT");
-var secretKey = jwtSettings.GetValue<string>("SecretKey");
+var mobileSettings = builder.Configuration.GetSection("Mobile");
+var webSecretKey = Encoding.UTF8.GetBytes(jwtSettings.GetValue<string>("SecretKey"));
+var mobileSecretKey = Encoding.UTF8.GetBytes(mobileSettings.GetValue<string>("SecretKey"));
 
 builder
     .Services.AddAuthentication(options =>
@@ -83,10 +85,23 @@ builder
             ValidateAudience = true,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSettings.GetValue<string>("ValidIssuer"),
-            ValidAudience = jwtSettings.GetValue<string>("ValidAudience"),
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
+            ValidIssuers = new[]
+            {
+                jwtSettings.GetValue<string>("ValidIssuer"),
+                mobileSettings.GetValue<string>("ValidIssuer")
+            },
+            ValidAudiences = new[]
+            {
+                jwtSettings.GetValue<string>("ValidAudience"),
+                mobileSettings.GetValue<string>("ValidAudience")
+            },
+            IssuerSigningKeys = new List<SecurityKey>
+            {
+                new SymmetricSecurityKey(webSecretKey),
+                new SymmetricSecurityKey(mobileSecretKey)
+            },
             RoleClaimType = "r",
+            NameClaimType = "uid"
         };
     });
 builder.Services.AddSwaggerGen(options =>
@@ -148,11 +163,9 @@ builder.Services.AddCors(p =>
         "corspolicy",
         build =>
         {
-            build
-                .WithOrigins("http://localhost:4200")
-                .AllowAnyMethod()
-                .AllowAnyHeader()
-                .AllowCredentials();
+            build.AllowAnyOrigin()
+               .AllowAnyHeader()
+               .AllowAnyMethod();
         }
     )
 );
@@ -199,6 +212,7 @@ app.UseCors("corspolicy");
 
 // SignalR
 app.MapHub<AccessLogHub>("/accessLogHub");
+app.MapHub<AITrainingHub>("/ai-training-hub");
 
 // Configure the HTTP request pipeline.
 app.UseSwagger();

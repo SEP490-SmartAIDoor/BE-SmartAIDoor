@@ -75,7 +75,7 @@ public class AccessLogService : IAccessLogService
         var accessLogRepository = _unitOfWork.GetRepositoryByEntity<AccessLog>();
         var query = accessLogRepository.GetQueryable()
             .AsNoTracking()
-            .Where(a => a.Employee != null 
+            .Where(a => a.Employee != null
                         && a.Employee.CompanyID == companyId
                         && !a.IsDeleted);
 
@@ -144,14 +144,14 @@ public class AccessLogService : IAccessLogService
         accessLog.Timestamp = DateTime.Now;
         accessLog.IsDeleted = false;
         accessLog.CreatedDate = DateTime.UtcNow;
-        
+
         await accessLogRepository.AddAsync(accessLog);
         await _unitOfWork.SaveChangesAsync();
-        
+
         var loadedLog = await accessLogRepository.GetQueryable()
             .Include(a => a.Employee)
             .FirstOrDefaultAsync(a => a.Id == accessLog.Id);
-        
+
         var response = _mapper.Map<AccessLogResponse>(loadedLog);
 
         return BaseResponse<AccessLogResponse>.SuccessResult(
@@ -159,9 +159,69 @@ public class AccessLogService : IAccessLogService
             "Employee created successfully"
         );
     }
+    public async Task<BaseListResponse<AccessLogResponse>> GetAccessLogsByEmployeeId(int pageNumber, int pageSize, string sortBy, string sortDirection, string searchTerm)
+    {
+        var currentEmployeeId = GetCurrentEmployeeId();
+        var accessLogRepository = _unitOfWork.GetRepositoryByEntity<AccessLog>();
+        
+        // Get employee ID based on the current user
+        var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+        var employee = await employeeRepository.GetQueryable()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Id == currentEmployeeId);
+        
+        if (employee == null)
+        {
+            return BaseListResponse<AccessLogResponse>.ErrorResult(
+                "Employee not found for the current user.",
+                new List<string> { "No employee record associated with this user account." }
+            );
+        }
+        
+        var query = accessLogRepository.GetQueryable()
+            .AsNoTracking()
+            .Where(a => a.EmployeeID == employee.Id && !a.IsDeleted);
+    
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            query = query.Where(a =>
+                a.EmployeeFace.FaceImageURL.Contains(searchTerm) ||
+                (a.Employee != null && a.Employee.EmployeeName.Contains(searchTerm)));
+        }
+    
+        if (!string.IsNullOrWhiteSpace(sortBy))
+        {
+            sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
+            query = query.OrderBy($"{sortBy} {sortDirection}");
+        }
+        else
+        {
+            query = query.OrderByDescending(a => a.CreatedDate);
+        }
+    
+        var totalCount = await query.CountAsync();
+    
+        var accessLogs = await query
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ProjectTo<AccessLogResponse>(_mapper.ConfigurationProvider)
+            .ToListAsync();
+    
+        return BaseListResponse<AccessLogResponse>.SuccessResult(
+            accessLogs,
+            totalCount,
+            pageSize,
+            pageNumber,
+            "Get employee access logs successfully"
+        );
+    }
 
     private Guid GetCurrentUserId()
     {
         return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
+    }
+    private Guid GetCurrentEmployeeId()
+    {
+        return Guid.Parse(UserHelper.GetCurrentEmployeeId(_httpContextAccessor.HttpContext));
     }
 }

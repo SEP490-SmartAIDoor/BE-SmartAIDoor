@@ -8,13 +8,13 @@ public class AssignDeviceRequestValidator : AbstractValidator<AssignDeviceBatchR
     public AssignDeviceRequestValidator()
     {
         RuleFor(x => x.GateID)
-            .NotEmpty().WithMessage("Gate ID is required");
+            .NotEmpty().WithMessage("ID cổng là bắt buộc");
 
         RuleFor(x => x.InstallDate)
-            .NotEmpty().WithMessage("Install date is required");
+            .NotEmpty().WithMessage("Ngày lắp đặt là bắt buộc");
 
         RuleFor(x => x.Quantity)
-            .NotEmpty().WithMessage("Quantity is required")
-            .GreaterThan(0).WithMessage("Quantity must be greater than 0");
+            .NotEmpty().WithMessage("Số lượng là bắt buộc")
+            .GreaterThan(0).WithMessage("Số lượng phải lớn hơn 0");
     }
 }

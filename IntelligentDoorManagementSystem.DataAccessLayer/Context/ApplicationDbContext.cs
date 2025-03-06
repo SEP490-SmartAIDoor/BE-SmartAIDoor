@@ -133,6 +133,8 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<Notification>()
             .Property(n => n.NotificationType)
             .HasConversion(new EnumToStringConverter<NotificationType>());
+        modelBuilder.Entity<Employee>().Property(dv => dv.LoginType)
+            .HasConversion(new EnumToStringConverter<LoginType>());
     }
 
     private void ConfigureRelationships(ModelBuilder modelBuilder)
@@ -196,6 +198,12 @@ public class ApplicationDbContext : DbContext
             .HasOne(e => e.Company)
             .WithMany(c => c.Employees)
             .HasForeignKey(e => e.CompanyID);
+
+        modelBuilder.Entity<Employee>()
+            .HasOne(e => e.Customer)
+            .WithMany(c => c.Employees)
+            .HasForeignKey(e => e.CustomerID)
+            .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<EmployeeFace>()
             .HasOne(ef => ef.Employee)

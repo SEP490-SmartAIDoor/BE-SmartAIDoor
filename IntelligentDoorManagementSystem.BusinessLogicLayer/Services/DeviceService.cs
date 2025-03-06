@@ -95,7 +95,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error retrieving devices");
-            return BaseResponse<List<DeviceDetailResponse>>.ErrorResult("Error retrieving devices");
+            return BaseResponse<List<DeviceDetailResponse>>.ErrorResult("Lỗi khi truy xuất thiết bị");
         }
     }
 
@@ -150,7 +150,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in GetByIdAsync for Device with ID {Id}", id);
-            return BaseResponse<DeviceDetailResponse>.ErrorResult($"Error retrieving device");
+            return BaseResponse<DeviceDetailResponse>.ErrorResult("Lỗi khi truy xuất thiết bị");
         }
     }
 
@@ -191,7 +191,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error retrieving active gates");
-            return BaseResponse<List<GateDetailResponse>>.ErrorResult("Error retrieving active gates");
+            return BaseResponse<List<GateDetailResponse>>.ErrorResult("Lỗi khi truy xuất các cổng đang hoạt động");
         }
     }
 
@@ -275,7 +275,8 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in GetPagedListAsync for Device");
-            return BaseListResponse<DeviceDetailResponse>.ErrorResult("Error retrieving paged device list");
+            return BaseListResponse<DeviceDetailResponse>.ErrorResult(
+                "Lỗi khi truy xuất danh sách thiết bị theo trang");
         }
     }
 
@@ -285,7 +286,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         {
             if (!IsUserAdmin())
             {
-                return BaseResponse<DeviceDetailResponse>.ErrorResult("Only ADMIN can create devices");
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Chỉ ADMIN mới có thể tạo thiết bị");
             }
 
             if (request == null)
@@ -305,7 +306,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     .AnyAsync(d => d.SerialNumber == request.SerialNumber && !d.IsDeleted))
             {
                 return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                    $"Device with serial number {request.SerialNumber} already exists");
+                    $"Thiết bị với số sê-ri {request.SerialNumber} đã tồn tại");
             }
 
             var device = _mapper.Map<Device>(request);
@@ -316,19 +317,19 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             await _repository.AddAsync(device);
             var result = await _unitOfWork.SaveChangesAsync();
             if (!result)
-                return BaseResponse<DeviceDetailResponse>.ErrorResult("Error saving device");
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Lỗi khi lưu thiết bị");
 
             await InvalidateAllDeviceCache();
 
             return BaseResponse<DeviceDetailResponse>.SuccessResult(
                 null,
-                $"Device {device.DeviceName} has been successfully created"
+                $"Thiết bị {device.DeviceName} đã được tạo thành công"
             );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error creating device");
-            return BaseResponse<DeviceDetailResponse>.ErrorResult("Error creating device");
+            _logger.LogError(ex, "Lỗi khi tạo thiết bị");
+            return BaseResponse<DeviceDetailResponse>.ErrorResult("Lỗi khi tạo thiết bị");
         }
     }
 
@@ -340,7 +341,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         {
             if (!IsUserAdmin())
             {
-                return BaseResponse<DeviceDetailResponse>.ErrorResult("Only ADMIN can update devices");
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Chỉ ADMIN mới có thể cập nhật thiết bị");
             }
 
             if (request == null)
@@ -361,21 +362,21 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 .FirstOrDefaultAsync(d => d.Id == id);
 
             if (device == null)
-                return BaseResponse<DeviceDetailResponse>.ErrorResult("Device not found");
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Không tìm thấy thiết bị");
 
             if (device.SerialNumber != request.SerialNumber &&
                 await _repository.GetQueryable()
                     .AnyAsync(d => d.SerialNumber == request.SerialNumber && !d.IsDeleted))
             {
                 return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                    $"Device with serial number {request.SerialNumber} already exists");
+                    $"Thiết bị với số sê-ri {request.SerialNumber} đã tồn tại");
             }
 
             int totalAssigned = device.DeviceAssignments.Sum(da => da.AssignedQuantity);
             if (request.Quantity < totalAssigned)
             {
                 return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                    $"Cannot reduce quantity below number of assigned devices ({totalAssigned})");
+                    $"Không thể giảm số lượng xuống dưới số thiết bị đã được phân công ({totalAssigned})");
             }
 
             _mapper.Map(request, device);
@@ -385,7 +386,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 if (request.Status == DeviceStatus.MAINTENANCE && totalAssigned > 0)
                 {
                     return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                        "Cannot set device to maintenance while it has assigned units");
+                        "Không thể đặt thiết bị ở chế độ bảo trì khi nó có các đơn vị đã được phân công");
                 }
 
                 device.Status = request.Status.Value;
@@ -397,19 +398,19 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             await _repository.UpdateAsync(device);
             var result = await _unitOfWork.SaveChangesAsync();
             if (!result)
-                return BaseResponse<DeviceDetailResponse>.ErrorResult("Error updating device");
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Lỗi khi cập nhật thiết bị");
 
             await InvalidateAllDeviceCache();
 
             return BaseResponse<DeviceDetailResponse>.SuccessResult(
                 null,
-                "Device updated successfully"
+                "Cập nhật thiết bị thành công"
             );
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error updating device with ID {Id}", id);
-            return BaseResponse<DeviceDetailResponse>.ErrorResult("Error updating device");
+            _logger.LogError(ex, "Lỗi cập nhật thiết bị với {Id}", id);
+            return BaseResponse<DeviceDetailResponse>.ErrorResult("Lỗi khi cập nhật thiết bị");
         }
     }
 
@@ -421,7 +422,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         {
             if (!IsUserAdmin())
             {
-                return BaseResponse<DeviceDetailResponse>.ErrorResult("Only ADMIN can assign devices");
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Chỉ ADMIN mới có thể tạo thiết bị");
             }
 
             if (batchRequest == null)
@@ -445,7 +446,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 .FirstOrDefaultAsync(d => d.Id == id && !d.IsDeleted);
 
             if (device == null)
-                return BaseResponse<DeviceDetailResponse>.ErrorResult("Device not found");
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Không tìm thấy thiết bị");
 
             // Check if enough devices are available
             int totalCurrentlyAssigned = device.DeviceAssignments.Sum(da => da.AssignedQuantity);
@@ -454,11 +455,11 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
 
             if (availableQuantity < totalNewRequested)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                    $"Not enough available devices. Requested: {totalNewRequested}, Available: {availableQuantity}");
+                    $"Không đủ thiết bị khả dụng. Yêu cầu: {totalNewRequested}, Có sẵn: {availableQuantity}");
 
             if (device.Status == DeviceStatus.MAINTENANCE)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                    $"Device {device.DeviceName} is under maintenance and cannot be installed");
+                    $"Thiết bị {device.DeviceName} đang trong chế độ bảo trì và không thể được lắp đặt");
 
             var gateIds = batchRequest.Select(r => r.GateID).Distinct().ToList();
             var gates = await _gateRepository.GetQueryable()
@@ -481,7 +482,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 .ToListAsync();
 
             if (gates.Count != gateIds.Count)
-                return BaseResponse<DeviceDetailResponse>.ErrorResult("One or more gates not found");
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Không tìm thấy một hoặc nhiều cổng");
 
             var deviceAssignmentRepo = _unitOfWork.GetRepositoryByEntity<DeviceAssignment>();
             var now = GetLocalTime();
@@ -491,15 +492,15 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             {
                 var gate = gateInfo.Gate;
                 if (gate.Status != GateStatus.ACTIVE)
-                    return BaseResponse<DeviceDetailResponse>.ErrorResult($"Gate {gate.GateName} is not active");
+                    return BaseResponse<DeviceDetailResponse>.ErrorResult($"Cổng {gate.GateName} không hoạt động");
 
                 if (gateInfo.RoomInfo == null)
                     return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                        $"Gate {gate.GateName} must be assigned to a room before devices can be assigned");
+                        $"Cổng {gate.GateName} phải được gán cho một phòng trước khi thiết bị có thể được phân công");
 
                 if (gateInfo.RoomInfo.Company == null)
                     return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                        $"Gate {gate.GateName} must belong to a valid company location");
+                        $"Cổng {gate.GateName} phải thuộc về một vị trí công ty hợp lệ");
 
                 // Get all requests for this gate
                 var requestsForGate = batchRequest.Where(r => r.GateID == gate.Id).ToList();
@@ -509,7 +510,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     if (gateAssignedDevices + request.Quantity > gate.TotalQuantity)
                     {
                         return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                            $"Gate {gate.GateName} has insufficient capacity. Available: {gate.TotalQuantity - gateAssignedDevices}");
+                            $"Cổng {gate.GateName} không đủ dung lượng. Có sẵn: {gate.TotalQuantity - gateAssignedDevices}");
                     }
 
                     // Check for existing assignment to this gate
@@ -551,21 +552,19 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             await _repository.UpdateAsync(device);
             var result = await _unitOfWork.SaveChangesAsync();
             if (!result)
-                return BaseResponse<DeviceDetailResponse>.ErrorResult("Error assigning devices");
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Lỗi khi phân công thiết bị");
 
             await InvalidateCache(GetAllItemsCacheKey(), GetItemCacheKey(id));
 
             return BaseResponse<DeviceDetailResponse>.SuccessResult(
                 null,
-                $"Successfully assigned devices. Total assigned: {totalFinalAssigned}. " +
-                $"Remaining available: {device.TotalQuantity - totalFinalAssigned}. " +
-                $"Status: {device.Status}"
+                $"Phân công thiết bị thành công. Tổng số đã phân công: {totalFinalAssigned}. Còn lại: {device.TotalQuantity - totalFinalAssigned}. Trạng thái: {device.Status}"
             );
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in AssignToGateAsync for Device with ID {Id}", id);
-            return BaseResponse<DeviceDetailResponse>.ErrorResult("Error assigning device to gate");
+            return BaseResponse<DeviceDetailResponse>.ErrorResult("Lỗi khi phân công thiết bị cho cổng");
         }
     }
 
@@ -578,13 +577,13 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 .FirstOrDefaultAsync(d => d.Id == id);
 
             if (device == null)
-                return BaseResponse<bool>.ErrorResult("Device not found");
+                return BaseResponse<bool>.ErrorResult("Thiết bị không tìm thấy");
 
             if (device.DeviceAssignments.Any())
-                return BaseResponse<bool>.ErrorResult("Cannot delete device that has assigned units");
+                return BaseResponse<bool>.ErrorResult("Không thể xóa thiết bị đã có các đơn vị được phân công");
 
             if (device.Status == DeviceStatus.INSTALLED)
-                return BaseResponse<bool>.ErrorResult("Cannot delete device that is installed");
+                return BaseResponse<bool>.ErrorResult("Không thể xóa thiết bị đã được lắp đặt");
 
             var result = await base.DeleteAsync(id);
 
@@ -598,7 +597,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in DeleteAsync for Device with ID {Id}", id);
-            return BaseResponse<bool>.ErrorResult("Error deleting device");
+            return BaseResponse<bool>.ErrorResult("Lỗi khi xóa thiết bị");
         }
     }
 

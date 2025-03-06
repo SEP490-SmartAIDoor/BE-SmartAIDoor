@@ -45,9 +45,10 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeScheduleService, EmployeeScheduleService>();
         services.AddScoped<IEmployeeService, EmployeeService>();
         services.AddScoped<IEmployeeFaceService, EmployeeFaceService>();
-        services.AddScoped<IRoomService, RoomService>();
+        services.AddScoped<IInvoiceService, InvoiceService>();
         services.AddScoped<IAccessLogService, AccessLogService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<ICompanyAIService, CompanyAIService>();
 
         // HttpContextAccessor
         services.AddHttpContextAccessor();
@@ -61,7 +62,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateLocationValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateEmployeeRequestValidator>();
-        services.AddValidatorsFromAssemblyContaining<RoomRequestValidator>();
+
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());
 

@@ -22,6 +22,6 @@ public class InvoiceMappingProfile : Profile
                     Description = os.Subscription.Description,
                     DurationMonths = os.Subscription.DurationMonths
                 }).ToList()))
-            .ForMember(dest => dest.TeamLogoUrl, opt => opt.MapFrom(src => "/path/to/team-logo.png")); // ✅ Đường dẫn logo
+            .ForMember(dest => dest.TeamLogoUrl, opt => opt.MapFrom(src => "/path/to/team-logo.png"));
     }
 }

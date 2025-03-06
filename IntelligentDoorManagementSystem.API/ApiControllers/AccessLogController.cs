@@ -10,7 +10,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
-//[Authorize(Roles = "CUSTOMER")]
+
 public class AccessLogController : ControllerBase
 {
     private readonly IAccessLogService _accessLogService;
@@ -21,7 +21,7 @@ public class AccessLogController : ControllerBase
         _accessLogService = accessLogService;
         _hubContext = hubContext;
     }
-    
+    [Authorize(Roles = "CUSTOMER")]
     [HttpGet("gate/{gateId}")]
     public async Task<IActionResult> GetAccessLogs(
         [FromQuery] int pageNumber = 1,
@@ -45,7 +45,7 @@ public class AccessLogController : ControllerBase
             ));
         }
     }
-    
+    [Authorize(Roles = "CUSTOMER,EMPLOYEE")]
     [HttpGet("{accessLogId}")]
     public async Task<IActionResult> GetAccessLogDetail(Guid accessLogId)
     {
@@ -66,7 +66,7 @@ public class AccessLogController : ControllerBase
             ));
         }
     }
-    
+    [Authorize(Roles = "CUSTOMER")]
     [HttpPost]
     public async Task<IActionResult> CreateAccessLog([FromBody] AccessLogRequest request)
     {
@@ -87,7 +87,7 @@ public class AccessLogController : ControllerBase
             ));
         }
     }
-    
+    [Authorize(Roles = "CUSTOMER")]
     [HttpGet("company/{companyId}")]
     public async Task<IActionResult> GetAccessLogsByCompany(
         [FromQuery] int pageNumber = 1,
@@ -111,6 +111,7 @@ public class AccessLogController : ControllerBase
             ));
         }
     }
+    [Authorize(Roles = "EMPLOYEE")]
     [HttpGet("employee")]
     public async Task<IActionResult> GetEmployeeAccessLogs(
         [FromQuery] int pageNumber = 1,

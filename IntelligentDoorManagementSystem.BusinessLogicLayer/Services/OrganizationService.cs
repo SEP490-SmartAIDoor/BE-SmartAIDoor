@@ -220,7 +220,7 @@ namespace BusinessLogicLayer.Services
                 var response = _mapper.Map<OrganizationResponse>(organization);
                 return BaseResponse<OrganizationResponse>.SuccessResult(
                     response,
-                    $"Organization {organization.OrganizationName} has been successfully created"
+                    $"Tổ chức {organization.OrganizationName} đã được tạo thành công"
                 );
             }
             catch (Exception ex)
@@ -258,7 +258,7 @@ namespace BusinessLogicLayer.Services
                     if (organization.UserID != currentUserId)
                     {
                         return BaseResponse<OrganizationResponse>.ErrorResult(
-                            "You don't have permission to update this organization"
+                            "Bạn không có quyền cập nhật tổ chức này"
                         );
                     }
                 }
@@ -272,20 +272,20 @@ namespace BusinessLogicLayer.Services
                 var result = await _unitOfWork.SaveChangesAsync();
 
                 if (!result)
-                    return BaseResponse<OrganizationResponse>.ErrorResult("Error updating organization");
+                    return BaseResponse<OrganizationResponse>.ErrorResult("Lỗi khi cập nhật tổ chức");
 
                 await InvalidateAllOrganizationCache();
 
                 var response = _mapper.Map<OrganizationResponse>(organization);
                 return BaseResponse<OrganizationResponse>.SuccessResult(
                     response,
-                    "Organization updated successfully"
+                    "Tổ chức đã được cập nhật thành công"
                 );
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error updating organization with ID {Id}", id);
-                return BaseResponse<OrganizationResponse>.ErrorResult("Error updating organization");
+                return BaseResponse<OrganizationResponse>.ErrorResult("Lỗi khi cập nhật tổ chức");
             }
         }
 
@@ -294,10 +294,11 @@ namespace BusinessLogicLayer.Services
             try
             {
                 var organization = await _repository.GetQueryable()
+                    .Include(c => c.Companies)
                     .FirstOrDefaultAsync(o => o.Id == id && !o.IsDeleted);
 
                 if (organization == null)
-                    return BaseResponse<bool>.ErrorResult("Organization not found");
+                    return BaseResponse<bool>.ErrorResult("Tổ chức không tìm thấy");
 
                 if (!IsUserAdmin())
                 {
@@ -305,7 +306,17 @@ namespace BusinessLogicLayer.Services
                     if (organization.UserID != currentUserId)
                     {
                         return BaseResponse<bool>.ErrorResult(
-                            "You don't have permission to delete this organization"
+                            "Bạn không có quyền xóa tổ chức này"
+                        );
+                    }
+                }
+
+                foreach (var companies in organization.Companies)
+                {
+                    if (!companies.IsDeleted)
+                    {
+                        return BaseResponse<bool>.ErrorResult(
+                            "Bạn không thể xóa tổ chức khi có công ty đang hoạt động"
                         );
                     }
                 }
@@ -319,16 +330,16 @@ namespace BusinessLogicLayer.Services
                 var result = await _unitOfWork.SaveChangesAsync();
 
                 if (!result)
-                    return BaseResponse<bool>.ErrorResult("Error deleting organization");
+                    return BaseResponse<bool>.ErrorResult("Có lỗi khi xóa tổ chức");
 
                 await InvalidateAllOrganizationCache();
 
-                return BaseResponse<bool>.SuccessResult(true, "Organization deleted successfully");
+                return BaseResponse<bool>.SuccessResult(true, "Tổ chức này đã xóa thành công");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error in DeleteAsync for Organization with ID {Id}", id);
-                return BaseResponse<bool>.ErrorResult("Error deleting organization");
+                _logger.LogError(ex, "Có lỗi xảy ra khi xóa tổ chức {Id}", id);
+                return BaseResponse<bool>.ErrorResult("Lỗi khi xóa tổ chức");
             }
         }
 

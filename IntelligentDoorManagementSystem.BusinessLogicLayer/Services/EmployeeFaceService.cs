@@ -24,7 +24,7 @@ namespace BusinessLogicLayer.Services
         private readonly string _containerName;
         private readonly ILogger<EmployeeFaceService> _logger;
         private readonly string[] _allowedExtensions = { ".jpg", ".jpeg", ".png" };
-        private const int MaxFileSizeInBytes = 1 * 1024 * 1024; // 1MB
+        private const int MaxFileSizeInBytes = 2 * 1024 * 1024; // 2MB
         private readonly IHttpContextAccessor _httpContextAccessor;
 
         public EmployeeFaceService(

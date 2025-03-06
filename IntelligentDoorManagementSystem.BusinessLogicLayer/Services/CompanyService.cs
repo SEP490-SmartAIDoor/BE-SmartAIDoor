@@ -152,7 +152,8 @@ namespace BusinessLogicLayer.Services
                             .Include(c => c.Organization)
                             .Include(c => c.CompanyType)
                             .Include(c => c.Location)
-                            .Include(c => c.Orders.Where(o => o.EndDate > DateTime.UtcNow && o.OrderStatus == OrderStatus.COMPLETED))
+                            .Include(c => c.Orders.Where(o =>
+                                o.EndDate > DateTime.UtcNow && o.OrderStatus == OrderStatus.COMPLETED))
                             .ThenInclude(o => o.OrderSubscriptions)
                             .ThenInclude(os => os.Subscription)
                             .Where(c => !c.IsDeleted);
@@ -387,22 +388,32 @@ namespace BusinessLogicLayer.Services
                 var company = await _repository.GetQueryable()
                     .Include(c => c.Organization)
                     .Include(c => c.Employees)
+                    .Include(c => c.Orders)
                     .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
                 if (company == null)
-                    return BaseResponse<bool>.ErrorResult("Company not found");
+                    return BaseResponse<bool>.ErrorResult("Không tìm thấy công ty");
+
                 if (!IsUserAdmin())
                 {
                     var currentUserId = GetCurrentUserId();
                     if (company.Organization.UserID != currentUserId)
                     {
-                        return BaseResponse<bool>.ErrorResult(
-                            "You don't have permission to delete this company");
+                        return BaseResponse<bool>.ErrorResult("Bạn không có quyền xóa công ty này");
                     }
                 }
 
                 if (company.Employees.Any())
-                    return BaseResponse<bool>.ErrorResult("Cannot delete company that has employees");
+                    return BaseResponse<bool>.ErrorResult("Không thể xóa công ty có nhân viên");
+
+                if (company.Orders.Any(o =>
+                        o.OrderStatus == OrderStatus.COMPLETED &&
+                        o.EndDate.HasValue &&
+                        o.EndDate.Value > DateTime.UtcNow))
+                {
+                    return BaseResponse<bool>.ErrorResult("Không thể xóa công ty có gói dịch vụ còn hiệu lực");
+                }
+
                 var currentUserId1 = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
                 var userPersonName = await GetUserPersonName(currentUserId1);
                 company.IsDeleted = true;
@@ -413,16 +424,16 @@ namespace BusinessLogicLayer.Services
                 var result = await _unitOfWork.SaveChangesAsync();
 
                 if (!result)
-                    return BaseResponse<bool>.ErrorResult("Error deleting company");
+                    return BaseResponse<bool>.ErrorResult("Lỗi khi xóa công ty");
 
                 await InvalidateAllCompanyCache();
 
-                return BaseResponse<bool>.SuccessResult(true, "Company deleted successfully");
+                return BaseResponse<bool>.SuccessResult(true, "Xóa công ty thành công");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error in DeleteAsync for Company with ID {Id}", id);
-                return BaseResponse<bool>.ErrorResult("Error deleting company");
+                _logger.LogError(ex, "Lỗi trong DeleteAsync cho công ty có ID {Id}", id);
+                return BaseResponse<bool>.ErrorResult("Lỗi khi xóa công ty");
             }
         }
 
@@ -586,7 +597,8 @@ namespace BusinessLogicLayer.Services
             }
             catch (Exception ex)
             {
-                return BaseResponse<List<CompanyExpiryResponse>>.ErrorResult($"Lỗi khi lấy danh sách Company: {ex.Message}");
+                return BaseResponse<List<CompanyExpiryResponse>>.ErrorResult(
+                    $"Lỗi khi lấy danh sách Company: {ex.Message}");
             }
         }
 

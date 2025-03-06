@@ -9,11 +9,11 @@ public class Invoice : BaseEntity
     public string Description { get; set; }
     public DateTime InvoiceDate { get; set; }
     public string PaymentMethod { get; set; }
-    public PaymentStatus PaymentStatus { get; set; } // ✅ Thêm trạng thái thanh toán
-    public OrderStatus OrderStatus { get; set; } // ✅ Thêm trạng thái đơn hàng
-    public string OrderCode { get; set; } // ✅ Thêm mã đơn hàng
-    public int TotalMaxEmployees { get; set; } // ✅ Tổng nhân viên tối đa
-    public int TotalDevices { get; set; } // ✅ Tổng số thiết bị
+    public PaymentStatus PaymentStatus { get; set; }
+    public OrderStatus OrderStatus { get; set; }
+    public string OrderCode { get; set; }
+    public int TotalMaxEmployees { get; set; }
+    public int TotalDevices { get; set; }
     public double TotalPrice { get; set; }
     public virtual Order Order { get; set; }
 }

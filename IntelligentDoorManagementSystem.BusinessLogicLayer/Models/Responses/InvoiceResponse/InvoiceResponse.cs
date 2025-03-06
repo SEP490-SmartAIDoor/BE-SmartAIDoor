@@ -15,5 +15,5 @@ public class InvoiceResponse
     public int TotalDevices { get; set; }
     public int TotalPrice { get; set; }
     public List<SubscriptionResponse> Subscriptions { get; set; } = new();
-    public string TeamLogoUrl { get; set; } // ✅ Cho phép hiển thị logo Team
+    public string TeamLogoUrl { get; set; }
 }

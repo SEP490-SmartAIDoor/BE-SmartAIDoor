@@ -146,6 +146,30 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
                 orderStatus = OrderStatus.COMPLETED;
                 message = "Giao dịch thành công!";
             }
+            var invoiceRepo = _unitOfWork.GetRepositoryByEntity<Invoice>();
+            var existingInvoice = await invoiceRepo.GetQueryable()
+                .FirstOrDefaultAsync(i => i.OrderID == order.Id);
+            if(existingInvoice == null)
+            {
+                var invoice = new Invoice
+                {
+                    Id = Guid.NewGuid(),
+                    OrderID = order.Id,
+                    InvoiceCode = GenerateInvoiceCode(),
+                    InvoiceDate = DateTime.Now,
+                    PaymentMethod = paymentMethod.ToString(),
+                    PaymentStatus = paymentStatus,
+                    OrderStatus = orderStatus,
+                    OrderCode = order.Code,
+                    TotalPrice = order.TotalPrice,
+                    TotalMaxEmployees = order.TotalMaxEmployees,
+                    TotalDevices = order.TotalDevices,
+                    Description = $"Hóa đơn cho đơn hàng {order.Code}",
+                    Order = order
+                };
+
+                await invoiceRepo.AddAsync(invoice);
+            }
 
             payment.Status = paymentStatus;
             order.OrderStatus = orderStatus;
@@ -368,4 +392,12 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
         var sequence = Guid.NewGuid().ToString().Substring(0, length);
         return $"{entityPrefix}-{now:ddMMyyyy}-{sequence}";
     }
+    protected virtual string GenerateInvoiceCode()
+    {
+        var now = DateTime.UtcNow;
+        var datePart = now.ToString("yyyyMMdd");
+        var uniquePart = Guid.NewGuid().ToString("N").Substring(0, 6).ToUpper();
+        return $"INV-{datePart}-{uniquePart}";
+    }
+
 }

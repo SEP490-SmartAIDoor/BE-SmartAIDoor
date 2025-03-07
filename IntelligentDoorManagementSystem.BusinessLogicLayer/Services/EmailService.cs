@@ -56,32 +56,6 @@ public class EmailService : IEmailService
     {
         await SendEmailInternalAsync(to, subject, htmlBody);
     }
-    
-    private async Task SendEmailInternalAsync(string to, string subject, string htmlBody)
-    {
-        var smtpClient = new SmtpClient
-        {
-            Host = _configuration["SMTP:Host"],
-            Port = int.Parse(_configuration["SMTP:Port"]),
-            Credentials = new NetworkCredential(
-                _configuration["SMTP:Username"],
-                _configuration["SMTP:Password"]
-            ),
-            EnableSsl = true,
-        };
-
-        var mailMessage = new MailMessage
-        {
-            From = new MailAddress(_configuration["SMTP:Username"]),
-            Subject = subject,
-            Body = htmlBody,
-            IsBodyHtml = true,
-        };
-
-        mailMessage.To.Add(to);
-
-        await smtpClient.SendMailAsync(mailMessage);
-    }
 
     public async Task SendEmployeeLoginCodeAsync(string employeeEmail, string employeeName, string loginCode)
     {

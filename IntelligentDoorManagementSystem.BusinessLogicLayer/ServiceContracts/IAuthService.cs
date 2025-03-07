@@ -19,5 +19,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces
         Task<UpdateRoleResponse> UpdateUserRole(UpdateRoleRequest request);
         Task<LoginResponse> RefreshTokenAsync(RefreshTokenRequest refresh);
         Task<bool> VerifyOtpAsync(string email, string otp);
+        Task<ForgotPasswordResponse> ForgotPasswordAsync(string email);
+        Task SetForgotPasswordAsync(SetForgotPasswordRequest request);
     }
 }

@@ -38,6 +38,7 @@ public class AuthService : IAuthService
     private readonly IValidator<SetPasswordRequest> _setPasswordValidator;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<UpdateRoleRequest> _updateRoleValidator;
+    private readonly IValidator<SetForgotPasswordRequest> _setForgotPasswordValidator;
 
     public AuthService(
         IUnitOfWork unitOfWork,
@@ -49,8 +50,9 @@ public class AuthService : IAuthService
         IConnectionMultiplexer redis,
         IEmailService emailService,
         IValidator<RegisterRequest> registerValidator,
-        IValidator<EmployeeLoginRequest> employeeLoginRequest
-    )
+        IValidator<EmployeeLoginRequest> employeeLoginRequest,
+        IValidator<SetForgotPasswordRequest> setForgotPasswordValidator
+        )
     {
         _loginValidator = loginValidator;
         _updateRoleValidator = updateRoleValidator;
@@ -62,6 +64,7 @@ public class AuthService : IAuthService
         _registerValidator = registerValidator;
         _setPasswordValidator = setPasswordValidator;
         _employeeLoginRequest = employeeLoginRequest;
+        _setForgotPasswordValidator = setForgotPasswordValidator;
         _googleSettings = _configuration.GetSection("GoogleAuthSettings:Google");
     }
 
@@ -775,6 +778,71 @@ public class AuthService : IAuthService
             throw new Exception($"Invalid Google token: {e.Message}");
         }
     }
+
+    // Phương thức gửi OTP cho chức năng "Quên mật khẩu"
+    public async Task<ForgotPasswordResponse> ForgotPasswordAsync(string email)
+    {
+        // Kiểm tra người dùng tồn tại
+        var user = await _unitOfWork.UserRepository.GetQueryable().FirstOrDefaultAsync(u => u.Email == email);
+        if (user == null)
+            throw new Exception("Không tìm thấy người dùng với email này.");
+
+        // Tạo OTP và lưu vào Redis với thời gian hết hạn cấu hình (ví dụ: từ cấu hình SMTP:expiryInMinutes)
+        var otp = GenerateOtp();
+        var otpExpiration = TimeSpan.FromMinutes(double.Parse(_configuration["SMTP:expiryInMinutes"]));
+        var redisDb = _redis.GetDatabase();
+        await redisDb.StringSetAsync($"OTP:{email}", otp, otpExpiration);
+
+        // Gửi OTP qua email (sử dụng EmailService đã có)
+        await _emailService.SendEmailAsync(
+            email,
+            "Mã OTP đặt lại mật khẩu",
+            otp,
+            int.Parse(_configuration["SMTP:expiryInMinutes"])
+        );
+
+        return new ForgotPasswordResponse
+        {
+            Message = "Mã OTP đã được gửi tới email của bạn. Vui lòng kiểm tra email để xác nhận và đặt lại mật khẩu."
+        };
+    }
+
+// Phương thức đổi mật khẩu (Forgot Password) sau khi người dùng nhận được OTP
+    public async Task SetForgotPasswordAsync(SetForgotPasswordRequest request)
+    {
+        // Validate dữ liệu đầu vào bằng FluentValidation
+        var validationResult = await _setForgotPasswordValidator.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+            throw new Exception($"Validation failed: {errorMessages}");
+        }
+
+        // Kiểm tra OTP: lấy OTP từ Redis
+        var redisDb = _redis.GetDatabase();
+        var storedOtp = await redisDb.StringGetAsync($"OTP:{request.Email}");
+        if (storedOtp.IsNullOrEmpty)
+            throw new Exception("Mã OTP không tồn tại hoặc đã hết hạn.");
+        if (storedOtp != request.OTP)
+            throw new Exception("Mã OTP không hợp lệ.");
+
+        // Xóa OTP sau khi xác nhận thành công
+        await redisDb.KeyDeleteAsync($"OTP:{request.Email}");
+
+        // Kiểm tra mật khẩu mới và xác nhận mật khẩu có trùng khớp không
+        if (request.NewPassword != request.ConfirmPassword)
+            throw new Exception("Mật khẩu mới và xác nhận mật khẩu không khớp.");
+
+        // Lấy thông tin người dùng và cập nhật mật khẩu mới
+        var user = await _unitOfWork.UserRepository.GetQueryable()
+            .FirstOrDefaultAsync(u => u.Email == request.Email);
+        if (user == null)
+            throw new Exception("Không tìm thấy người dùng.");
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
 
     private static string GenerateCode()
     {

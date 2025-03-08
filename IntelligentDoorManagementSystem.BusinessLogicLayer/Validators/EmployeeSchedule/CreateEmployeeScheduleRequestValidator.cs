@@ -1,19 +1,23 @@
 using BusinessLogicLayer.Models.Requests;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.EmployeeSchedule;
 
 public class CreateEmployeeScheduleRequestValidator : AbstractValidator<CreateEmployeeScheduleRequest>
 {
-    public CreateEmployeeScheduleRequestValidator()
+    private readonly IUnitOfWork _unitOfWork;
+
+    public CreateEmployeeScheduleRequestValidator(IUnitOfWork unitOfWork)
     {
+        _unitOfWork = unitOfWork;
+
         RuleFor(x => x.EmployeeID)
             .NotEmpty().WithMessage("EmployeeID không được để trống");
 
         RuleFor(x => x.Timestamp)
             .NotEmpty().WithMessage("Timestamp không được để trống")
-            .Must(x => x.Date >= DateTime.Now.Date)
-            .WithMessage("Timestamp phải từ ngày hiện tại trở đi")
             .Must(BeWeekday)
             .WithMessage("Không thể đặt lịch vào ngày cuối tuần (Thứ 7, Chủ nhật)");
 
@@ -30,9 +34,14 @@ public class CreateEmployeeScheduleRequestValidator : AbstractValidator<CreateEm
             .WithMessage("Thời gian kết thúc phải sau thời gian bắt đầu");
 
         RuleFor(x => x.ScheduleType)
-            .IsInEnum().WithMessage("Loại lịch không hợp lệ")
-            .WithMessage("Loại lịch không phù hợp với số giờ làm việc");
+            .IsInEnum().WithMessage("Loại lịch không hợp lệ");
 
+        // Kiểm tra trùng lịch trong ngày
+        RuleFor(x => x)
+            .MustAsync(ValidateUniqueDailySchedule)
+            .WithMessage("Nhân viên đã có lịch làm việc vào ngày này");
+
+        // Kiểm tra StartDate và EndDate nếu có
         When(x => x.StartDate.HasValue && x.EndDate.HasValue, () =>
         {
             RuleFor(x => x.StartDate)
@@ -40,24 +49,25 @@ public class CreateEmployeeScheduleRequestValidator : AbstractValidator<CreateEm
                 .WithMessage("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc");
 
             RuleFor(x => x.Timestamp)
-                .Must((request, timestamp) => timestamp.Date >= request.StartDate!.Value.Date &&
-                                              timestamp.Date <= request.EndDate!.Value.Date)
-                .WithMessage("Ngày làm việc phải nằm trong khoảng thời gian từ {StartDate} đến {EndDate}");
+                .Must((request, timestamp) => 
+                    timestamp.Date >= request.StartDate!.Value.Date && 
+                    timestamp.Date <= request.EndDate!.Value.Date)
+                .WithMessage((request, _) => 
+                    $"Ngày làm việc phải nằm trong khoảng từ {request.StartDate!.Value:dd/MM/yyyy} đến {request.EndDate!.Value:dd/MM/yyyy}");
         });
+    }
 
-        When(x => x.StartDate.HasValue && !x.EndDate.HasValue, () =>
-        {
-            RuleFor(x => x.Timestamp)
-                .GreaterThanOrEqualTo(x => x.StartDate!.Value.Date)
-                .WithMessage("Ngày làm việc phải sau hoặc bằng ngày bắt đầu {StartDate}");
-        });
+    private async Task<bool> ValidateUniqueDailySchedule(CreateEmployeeScheduleRequest request, CancellationToken cancellationToken)
+    {
+        var existingSchedule = await _unitOfWork.GetRepositoryByEntity<DataAccessLayer.Entities.EmployeeSchedule>()
+            .GetQueryable()
+            .FirstOrDefaultAsync(s => 
+                s.EmployeeID == request.EmployeeID && 
+                s.Timestamp.Date == request.Timestamp.Date && 
+                !s.IsDeleted,
+                cancellationToken);
 
-        When(x => !x.StartDate.HasValue && x.EndDate.HasValue, () =>
-        {
-            RuleFor(x => x.Timestamp)
-                .LessThanOrEqualTo(x => x.EndDate!.Value.Date)
-                .WithMessage("Ngày làm việc phải trước hoặc bằng ngày kết thúc {EndDate}");
-        });
+        return existingSchedule == null;
     }
 
     private bool BeWeekday(DateTime date)

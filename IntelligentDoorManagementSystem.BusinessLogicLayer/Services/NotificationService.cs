@@ -144,7 +144,6 @@ public class NotificationService : INotificationService
         }
     }
 
-
     public async Task<BaseListResponse<NotificationResponse>> GetAllNotificationsAsync(int pageIndex = 1,
         int pageSize = 10, string searchTerm = null)
     {
@@ -203,7 +202,6 @@ public class NotificationService : INotificationService
         );
     }
 
-
     private async Task ProcessOrderExpirationAsync(Order order, DateTime now)
     {
         try
@@ -257,7 +255,7 @@ public class NotificationService : INotificationService
 
                     var emailSubject =
                         $"Thông báo: Subscription của bạn sẽ hết hạn trong {roundedDays} ngày";
-                    var emailContent = GenerateExpirationEmailContent(
+                    var emailContent = await _emailService.GenerateExpirationEmailContentAsync(
                         order.ApplicationUser.PersonName,
                         subscriptionNames,
                         roundedDays,
@@ -299,7 +297,7 @@ public class NotificationService : INotificationService
                     );
 
                     var emailSubject = "THÔNG BÁO QUAN TRỌNG: Subscription của bạn đã hết hạn";
-                    var emailContent = GenerateExpiredEmailContent(
+                    var emailContent = await _emailService.GenerateExpiredEmailContentAsync(
                         order.ApplicationUser.PersonName,
                         subscriptionNames,
                         order.EndDate.Value,
@@ -429,50 +427,5 @@ public class NotificationService : INotificationService
     private Guid GetCurrentUserId()
     {
         return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
-    }
-
-    private string GetEmailTemplate(string templateFileName)
-    {
-        var templatePath = Path.Combine(Directory.GetCurrentDirectory(), "Templates", templateFileName);
-        if (!File.Exists(templatePath))
-        {
-            _logger.LogError("Email template not found: {TemplatePath}", templatePath);
-            throw new FileNotFoundException("Email template not found.", templatePath);
-        }
-
-        return File.ReadAllText(templatePath);
-    }
-
-
-    private string GenerateExpirationEmailContent(string userName, string subscriptionNames, int daysRemaining,
-        DateTime expirationDate, string companyName, Guid companyId, Guid organizationId)
-    {
-        var template = GetEmailTemplate("ExpirationEmailTemplate.html");
-
-        template = template.Replace("{UserName}", userName)
-            .Replace("{SubscriptionNames}", subscriptionNames)
-            .Replace("{DaysRemaining}", daysRemaining.ToString())
-            .Replace("{ExpirationDate}", expirationDate.ToString("dd/MM/yyyy"))
-            .Replace("{CompanyName}", companyName)
-            .Replace("{CompanyId}", companyId.ToString())
-            .Replace("{OrganizationId}", organizationId.ToString());
-
-        return template;
-    }
-
-    private string GenerateExpiredEmailContent(string userName, string subscriptionNames,
-        DateTime expirationDate, string companyName, Guid companyId, Guid organizationId)
-    {
-        var template = GetEmailTemplate("ExpiredEmailTemplate.html");
-    
-        template = template
-            .Replace("{UserName}", userName)
-            .Replace("{SubscriptionNames}", subscriptionNames)
-            .Replace("{ExpirationDate}", expirationDate.ToString("dd/MM/yyyy"))
-            .Replace("{CompanyName}", companyName)
-            .Replace("{CompanyId}", companyId.ToString())
-            .Replace("{OrganizationId}", organizationId.ToString());
-    
-        return template;
     }
 }

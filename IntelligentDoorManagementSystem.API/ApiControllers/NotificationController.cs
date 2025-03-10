@@ -1,6 +1,7 @@
 ﻿using BusinessLogicLayer.ServiceContracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.NotificationResponse;
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
@@ -16,25 +17,71 @@ public class NotificationController : ControllerBase
         _notificationService = notificationService;
     }
 
-    [HttpGet("all")]
-    public async Task<IActionResult> GetAllNotifications(int pageIndex = 1, int pageSize = 10, string searchTerm = null)
+    [HttpGet]
+    public async Task<IActionResult> GetNotifications(bool popup = false, int pageIndex = 1, int pageSize = 10, string searchTerm = null)
     {
-        var response = await _notificationService.GetAllNotificationsAsync(pageIndex, pageSize, searchTerm);
-        return Ok(response);
+        try
+        {
+            if (popup)
+            {
+                var response = await _notificationService.GetPopUpNotificationsAsync();
+                if (!response.Success)
+                {
+                    return BadRequest(response);
+                }
+                return Ok(response);
+            }
+            else
+            {
+                var response = await _notificationService.GetAllNotificationsAsync(pageIndex, pageSize, searchTerm);
+                if (!response.Success)
+                {
+                    return BadRequest(response);
+                }
+                return Ok(response);
+            }
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(BaseListResponse<NotificationResponse>.ErrorResult(
+                $"Error retrieving notifications: {ex.Message}",
+                new List<string> { ex.ToString() }
+            ));
+        }
     }
 
-    [HttpGet("popup")]
-    public async Task<IActionResult> GetPopUpNotifications()
-    {
-        var response = await _notificationService.GetPopUpNotificationsAsync();
-        return Ok(response);
-    }
-
-    [HttpPost("dismiss")]
+    [HttpPost("dismiss-all")]
     public async Task<IActionResult> DismissNotification()
     {
-        await _notificationService.MarkAllNotificationsAsDismissedAsync();
-        return Ok(new { message = "Notification has been dismissed." });
+        try
+        {
+            await _notificationService.MarkAllNotificationsAsDismissedAsync();
+            return Ok(new { message = "All notifications have been dismissed." });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(BaseResponse<string>.ErrorResult(
+                $"Error dismissing notifications: {ex.Message}",
+                new List<string> { ex.ToString() }
+            ));
+        }
+    }
+    
+    [HttpPost("{id}/read")]
+    public async Task<IActionResult> IsReadNotification(Guid id)
+    {
+        try
+        {
+            await _notificationService.MarkNotificationAsReadAsync(id);
+            return Ok(new { message = $"Notification {id} has been marked as read." });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(BaseResponse<string>.ErrorResult(
+                $"Error marking notification {id} as read: {ex.Message}",
+                new List<string> { ex.ToString() }
+            ));
+        }
     }
     
     [HttpPost("check-subscriptions")]
@@ -43,12 +90,4 @@ public class NotificationController : ControllerBase
         await _notificationService.CheckSubscriptionExpirationsAsync();
         return Ok(new { message = "Subscription expiration check initiated successfully." });
     }
-    
-    [HttpPost("is-read/{id}")]
-    public async Task<IActionResult> IsReadNotification(Guid id)
-    {
-        await _notificationService.MarkNotificationAsReadAsync(id);
-        return Ok(new { message = "Notification has been as read." });
-    }
-    
 }

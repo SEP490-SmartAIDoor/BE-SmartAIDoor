@@ -117,6 +117,41 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             await _unitOfWork.GetRepositoryByEntity<Order>().AddAsync(order);
             await _unitOfWork.SaveChangesAsync();
 
+            var deviceRepo = _unitOfWork.GetRepositoryByEntity<Device>();
+            var devices = await deviceRepo.GetQueryable()
+                .Where(d => d.DeviceAssignments.Any(da =>
+                    da.Gate.GateAssignments.Any(ga => ga.Room.Location.Company.Id == company.Id)))
+                .ToListAsync();
+
+            foreach (var device in devices)
+            {
+                if (device.Status != DeviceStatus.AVAILABLE)
+                {
+                    device.Status = DeviceStatus.AVAILABLE;
+                    deviceRepo.Update(device);
+                }
+            }
+
+            var gateAssignmentRepo = _unitOfWork.GetRepositoryByEntity<GateAssignment>();
+            var roomRepo = _unitOfWork.GetRepositoryByEntity<Room>();
+            var rooms = await roomRepo.GetQueryable()
+                .Include(r => r.GateAssignments)
+                .Where(r => r.Location.Company.Id == company.Id)
+                .ToListAsync();
+
+            foreach (var room in rooms)
+            {
+                foreach (var gateAssignment in room.GateAssignments)
+                {
+                    if (gateAssignment.IsDeleted)
+                    {
+                        gateAssignment.IsDeleted = false;
+                        gateAssignmentRepo.Update(gateAssignment);
+                    }
+                }
+            }
+
+            await _unitOfWork.SaveChangesAsync();
             var response = _mapper.Map<OrderResponse>(order);
             return BaseResponse<OrderResponse>.SuccessResult(response, "Đơn hàng đã được tạo thành công.");
         }
@@ -126,7 +161,6 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             return BaseResponse<OrderResponse>.ErrorResult("Lỗi trong quá trình tạo đơn hàng.");
         }
     }
-
 
     public async Task<BaseResponse<OrderResponse>> GetOrderByIdAsync(Guid orderId)
     {
@@ -156,8 +190,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             return BaseResponse<OrderResponse>.ErrorResult("Lỗi trong quá trình truy xuất đơn hàng.");
         }
     }
-
-
+    
     public async Task<BaseResponse<List<OrderResponse>>> GetOrdersByUserIdAsync(Guid userId)
     {
         try

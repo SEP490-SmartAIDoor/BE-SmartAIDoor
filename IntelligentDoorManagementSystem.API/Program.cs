@@ -195,6 +195,7 @@ app.UseCors("corspolicy");
 // SignalR
 app.MapHub<AccessLogHub>("/accessLogHub");
 app.MapHub<AITrainingHub>("/ai-training-hub");
+app.MapHub<ModelUpdateHub>("/hubs/modelupdate");
 
 // Configure the HTTP request pipeline.
 app.UseSwagger();

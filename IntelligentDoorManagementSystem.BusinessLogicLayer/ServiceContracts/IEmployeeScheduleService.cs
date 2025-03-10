@@ -14,7 +14,13 @@ public interface IEmployeeScheduleService
         Guid scheduleId,
         UpdateEmployeeScheduleRequest request);
 
-    Task<BaseResponse<EmployeeScheduleResponse>> GetByIdAsync(Guid id);
+    Task<BaseResponse<EmployeeScheduleResponse>> CustomerGetByIdAsync(Guid id);
+
+    Task<BaseResponse<EmployeeScheduleResponse>> EmployeeGetByIdAsync(Guid id);
+
+    Task<BaseResponse<List<EmployeeScheduleResponse>>> GetEmployeeSchedulesAsync(
+        DateTime startDate,
+        DateTime endDate);
 
     Task<BaseResponse<bool>> DeleteAsync(Guid scheduleId);
 }

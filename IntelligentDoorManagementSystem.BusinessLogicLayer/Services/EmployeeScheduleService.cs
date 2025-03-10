@@ -1,10 +1,14 @@
+using System.IO.Compression;
+using System.Text;
 using AutoMapper;
 using BusinessLogicLayer.Models.Requests;
 using BusinessLogicLayer.ServiceContracts;
 using FluentValidation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
+using Newtonsoft.Json;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeScheduleResponse;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
@@ -21,12 +25,16 @@ public class EmployeeScheduleService : IEmployeeScheduleService
     private const double OVERTIME_THRESHOLD = 8.0;
     private readonly IValidator<CreateEmployeeScheduleRequest> _createEmployeeScheduleValidator;
     private readonly IValidator<UpdateEmployeeScheduleRequest> _updateEmployeeScheduleValidator;
+    private readonly IDistributedCache _cache;
+    private readonly TimeSpan _cacheExpiration = TimeSpan.FromMinutes(15);
+    private readonly JsonSerializerSettings _jsonSettings;
 
     public EmployeeScheduleService(
         IUnitOfWork unitOfWork,
         IMapper mapper,
         ILogger<EmployeeScheduleService> logger,
         IHttpContextAccessor httpContextAccessor,
+        IDistributedCache cache,
         IValidator<CreateEmployeeScheduleRequest> createEmployeeScheduleValidator,
         IValidator<UpdateEmployeeScheduleRequest> updateEmployeeScheduleValidator)
     {
@@ -36,24 +44,65 @@ public class EmployeeScheduleService : IEmployeeScheduleService
         _logger = logger;
         _mapper = mapper;
         _httpContextAccessor = httpContextAccessor;
+        _cache = cache;
+        _jsonSettings = new JsonSerializerSettings
+        {
+            ReferenceLoopHandling = ReferenceLoopHandling.Ignore,
+            NullValueHandling = NullValueHandling.Ignore,
+            DateTimeZoneHandling = DateTimeZoneHandling.Local
+        };
     }
 
-    public async Task<BaseResponse<EmployeeScheduleResponse>> GetByIdAsync(Guid id)
+    public async Task<BaseResponse<EmployeeScheduleResponse>> CustomerGetByIdAsync(Guid id)
     {
         try
         {
-            var schedule = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
-                .GetQueryable()
-                .Include(s => s.Employee)
-                .Include(s => s.Location)
-                .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
+            var userId = GetCurrentCustomerId();
+            string cacheKey = $"customer_schedule_{userId}_{id}";
 
-            if (schedule == null)
+            var response = await GetFromCacheOrDatabase<EmployeeScheduleResponse>(
+                cacheKey,
+                async () =>
+                {
+                    var schedule = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                        .GetQueryable()
+                        .Include(s => s.Employee)
+                        .ThenInclude(e => e.Company)
+                        .ThenInclude(c => c.Organization)
+                        .Include(s => s.Location)
+                        .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
+
+                    if (schedule == null)
+                    {
+                        return null;
+                    }
+
+                    var hasAccess = schedule.Employee?.Company?.Organization?.UserID == userId;
+                    if (!hasAccess)
+                    {
+                        return null;
+                    }
+
+                    return _mapper.Map<EmployeeScheduleResponse>(schedule);
+                });
+
+            if (response == null)
             {
-                return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Không tìm thấy lịch làm việc");
+                var schedule = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                    .GetQueryable()
+                    .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
+
+                if (schedule == null)
+                {
+                    return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Không tìm thấy lịch làm việc");
+                }
+                else
+                {
+                    return BaseResponse<EmployeeScheduleResponse>.ErrorResult(
+                        "Bạn không có quyền xem lịch làm việc này");
+                }
             }
 
-            var response = _mapper.Map<EmployeeScheduleResponse>(schedule);
             return BaseResponse<EmployeeScheduleResponse>.SuccessResult(response);
         }
         catch (Exception ex)
@@ -63,12 +112,149 @@ public class EmployeeScheduleService : IEmployeeScheduleService
         }
     }
 
+    public async Task<BaseResponse<EmployeeScheduleResponse>> EmployeeGetByIdAsync(Guid id)
+    {
+        try
+        {
+            // Lấy employee ID của người dùng hiện tại
+            var currentEmployeeId = await GetCurrentEmployeeIDAsync();
+            if (!currentEmployeeId.HasValue)
+            {
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Không xác định được thông tin nhân viên");
+            }
+
+            string cacheKey = $"employee_schedule_{currentEmployeeId.Value}_{id}";
+
+            var response = await GetFromCacheOrDatabase<EmployeeScheduleResponse>(
+                cacheKey,
+                async () =>
+                {
+                    var scheduleResult = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                        .GetQueryable()
+                        .Include(s => s.Location)
+                        .Include(s => s.Employee)
+                        .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
+
+                    if (scheduleResult == null)
+                    {
+                        return null;
+                    }
+
+                    bool hasAccess = scheduleResult.EmployeeID == currentEmployeeId.Value;
+                    if (!hasAccess)
+                    {
+                        _logger.LogWarning(
+                            "Employee with ID {EmployeeId} attempted to access schedule {ScheduleId} that doesn't belong to them",
+                            currentEmployeeId.Value, id);
+                        return null;
+                    }
+
+                    return _mapper.Map<EmployeeScheduleResponse>(scheduleResult);
+                });
+
+            if (response == null)
+            {
+                var schedule = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                    .GetQueryable()
+                    .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
+
+                if (schedule == null)
+                {
+                    return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Không tìm thấy lịch làm việc");
+                }
+                else
+                {
+                    return BaseResponse<EmployeeScheduleResponse>.ErrorResult(
+                        "Bạn không có quyền xem lịch làm việc này");
+                }
+            }
+
+            return BaseResponse<EmployeeScheduleResponse>.SuccessResult(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi lấy lịch làm việc cho nhân viên. Schedule ID: {ScheduleId}", id);
+            return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Đã xảy ra lỗi khi lấy lịch làm việc");
+        }
+    }
+
+    public async Task<BaseResponse<List<EmployeeScheduleResponse>>> GetEmployeeSchedulesAsync(
+        DateTime startDate,
+        DateTime endDate)
+    {
+        try
+        {
+            var employeeId = await GetCurrentEmployeeIDAsync();
+
+            if (!employeeId.HasValue || employeeId.Value == Guid.Empty)
+            {
+                return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Không tìm thấy thông tin nhân viên");
+            }
+
+            startDate = startDate.Date;
+            endDate = endDate.Date.AddHours(23).AddMinutes(59).AddSeconds(59);
+
+            var schedules = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                .GetQueryable()
+                .AsNoTracking()
+                .Where(s => s.EmployeeID == employeeId.Value
+                            && s.Timestamp >= startDate
+                            && s.Timestamp <= endDate
+                            && !s.IsDeleted)
+                .Select(s => new
+                {
+                    s.Id,
+                    s.EmployeeID,
+                    s.LocationID,
+                    s.Timestamp,
+                    s.StartTime,
+                    s.EndTime,
+                    s.Title,
+                    s.ScheduleType,
+                    s.Code,
+                    s.StartDate,
+                    s.EndDate,
+                    LocationName = s.Location.Address,
+                    LocationAddress =
+                        $"{s.Location.Address}, {(s.Location.District != null ? s.Location.District + ", " : "")}{s.Location.City}"
+                })
+                .OrderBy(s => s.Timestamp)
+                .ThenBy(s => s.StartTime)
+                .ToListAsync();
+
+            _logger.LogInformation("Found {Count} schedules for employee {EmployeeId}",
+                schedules.Count, employeeId);
+
+            var responses = schedules.Select(s => new EmployeeScheduleResponse
+            {
+                ScheduleID = s.Id,
+                EmployeeID = s.EmployeeID,
+                LocationID = s.LocationID,
+                LocationAddress = s.LocationAddress,
+                Timestamp = s.Timestamp,
+                StartTime = s.StartTime,
+                EndTime = s.EndTime,
+                Title = s.Title,
+                ScheduleType = s.ScheduleType,
+                StartDate = s.StartDate,
+                EndDate = s.EndDate
+            }).ToList();
+
+            return BaseResponse<List<EmployeeScheduleResponse>>.SuccessResult(responses);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting employee schedules from {StartDate} to {EndDate}", startDate, endDate);
+            return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Đã xảy ra lỗi khi lấy lịch làm việc");
+        }
+    }
+
     public async Task<BaseResponse<List<EmployeeScheduleResponse>>> CreateBatchAsync(
         List<CreateEmployeeScheduleRequest> requests)
     {
         try
         {
-            var userId = GetCurrentUserId();
+            var userId = GetCurrentCustomerId();
             if (!await ValidateCustomerAccess(userId))
             {
                 return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Truy cập bị từ chối");
@@ -137,18 +323,19 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                     return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult(scheduleTypeValidation.Message);
                 }
 
-                // Tạo schedule mới
                 var schedule = new EmployeeSchedule
                 {
                     EmployeeID = request.EmployeeID,
-                    LocationID = employee.Company.Location.Id, // Lấy location từ company của employee
+                    LocationID = employee.Company.Location.Id,
                     Timestamp = request.Timestamp,
                     Title = request.Title,
                     StartTime = request.StartTime,
                     EndTime = request.EndTime,
                     ScheduleType = request.ScheduleType,
                     Code = GenerateCode(typeof(EmployeeSchedule).Name.ToUpper()),
-                    CreatedDate = GetLocalTime()
+                    CreatedDate = GetLocalTime(),
+                    StartDate = request.StartDate,
+                    EndDate = request.EndDate
                 };
 
                 schedules.Add(schedule);
@@ -161,6 +348,11 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             if (!result)
             {
                 return BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Lỗi khi lưu lịch trình");
+            }
+
+            foreach (var schedule in schedules)
+            {
+                await InvalidateEmployeeScheduleCache(schedule.EmployeeID);
             }
 
             var responses = _mapper.Map<List<EmployeeScheduleResponse>>(schedules);
@@ -182,7 +374,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
     {
         try
         {
-            var userId = GetCurrentUserId();
+            var userId = GetCurrentCustomerId();
             if (!await ValidateCustomerAccess(userId))
             {
                 return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Truy cập bị từ chối");
@@ -267,6 +459,8 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             existingSchedule.EndTime = request.EndTime;
             existingSchedule.ScheduleType = request.ScheduleType;
             existingSchedule.LastUpdatedDate = GetLocalTime();
+            existingSchedule.StartDate = request.StartDate;
+            existingSchedule.EndDate = request.EndDate;
 
             await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>().UpdateAsync(existingSchedule);
             var result = await _unitOfWork.SaveChangesAsync();
@@ -274,6 +468,11 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             if (!result)
             {
                 return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Lỗi khi cập nhật lịch làm việc");
+            }
+
+            if (result)
+            {
+                await InvalidateEmployeeScheduleCache(existingSchedule.EmployeeID);
             }
 
             var response = _mapper.Map<EmployeeScheduleResponse>(existingSchedule);
@@ -293,7 +492,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
     {
         try
         {
-            var userId = GetCurrentUserId();
+            var userId = GetCurrentCustomerId();
             if (!await ValidateCustomerAccess(userId))
             {
                 return BaseResponse<bool>.ErrorResult("Truy cập bị từ chối");
@@ -327,6 +526,11 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             if (!deleted)
             {
                 return BaseResponse<bool>.ErrorResult("Lỗi khi xóa lịch làm việc");
+            }
+
+            if (deleted)
+            {
+                await InvalidateEmployeeScheduleCache(schedule.EmployeeID);
             }
 
             return BaseResponse<bool>.SuccessResult(true, "Xóa lịch làm việc thành công");
@@ -516,7 +720,162 @@ public class EmployeeScheduleService : IEmployeeScheduleService
         }
     }
 
-    private Guid GetCurrentUserId()
+    private async Task InvalidateEmployeeScheduleCache(Guid employeeId)
+    {
+        try
+        {
+            var employee = await _unitOfWork.GetRepositoryByEntity<Employee>()
+                .GetQueryable()
+                .AsNoTracking()
+                .Where(e => e.Id == employeeId && !e.IsDeleted)
+                .Select(e => new { e.CustomerID })
+                .FirstOrDefaultAsync();
+
+            if (employee != null)
+            {
+                var keys = new List<string>();
+
+                var employeeSchedules = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                    .GetQueryable()
+                    .AsNoTracking()
+                    .Where(s => s.EmployeeID == employeeId && !s.IsDeleted)
+                    .Select(s => new { s.Id, s.Timestamp })
+                    .ToListAsync();
+
+                var uniqueYearMonths = new HashSet<(int Year, int Month)>();
+
+                foreach (var schedule in employeeSchedules)
+                {
+                    // Thêm key cho chi tiết lịch trình
+                    keys.Add($"employee_schedule_{employee.CustomerID}_{schedule.Id}");
+                    keys.Add($"customer_schedule_{employee.CustomerID}_{schedule.Id}");
+
+                    uniqueYearMonths.Add((schedule.Timestamp.Year, schedule.Timestamp.Month));
+                }
+
+                DateTime now = DateTime.Today;
+                uniqueYearMonths.Add((now.Year, now.Month));
+
+                DateTime nextMonth = now.AddMonths(1);
+                uniqueYearMonths.Add((nextMonth.Year, nextMonth.Month));
+
+                foreach (var (year, month) in uniqueYearMonths)
+                {
+                    var firstDayOfMonth = new DateTime(year, month, 1);
+                    var lastDayOfMonth = firstDayOfMonth.AddMonths(1).AddDays(-1);
+
+                    keys.Add(
+                        $"employee_schedules_{employee.CustomerID}_{firstDayOfMonth:yyyyMMdd}_{lastDayOfMonth:yyyyMMdd}");
+
+                    DateTime currentWeekStart = firstDayOfMonth;
+                    while (currentWeekStart <= lastDayOfMonth)
+                    {
+                        DateTime currentWeekEnd = currentWeekStart.AddDays(6);
+                        if (currentWeekEnd > lastDayOfMonth)
+                            currentWeekEnd = lastDayOfMonth;
+
+                        keys.Add(
+                            $"employee_schedules_{employee.CustomerID}_{currentWeekStart:yyyyMMdd}_{currentWeekEnd:yyyyMMdd}");
+
+                        currentWeekStart = currentWeekStart.AddDays(7);
+                    }
+                }
+
+                if (keys.Any())
+                {
+                    await InvalidateCache(keys.ToArray());
+                    _logger.LogInformation("Invalidated {Count} cache entries for employee {EmployeeId}",
+                        keys.Count, employeeId);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error invalidating schedule cache for employee {EmployeeId}", employeeId);
+        }
+    }
+
+    protected async Task InvalidateCache(params string[] keys)
+    {
+        try
+        {
+            var tasks = keys.Select(key => _cache.RemoveAsync(key));
+            await Task.WhenAll(tasks);
+            _logger.LogInformation("Cache invalidated for keys: {Keys}", string.Join(", ", keys));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error invalidating cache for keys: {Keys}", string.Join(", ", keys));
+        }
+    }
+
+    private string Compress(string data)
+    {
+        var bytes = Encoding.UTF8.GetBytes(data);
+        using var msi = new MemoryStream(bytes);
+        using var mso = new MemoryStream();
+        using (var gs = new GZipStream(mso, CompressionMode.Compress))
+        {
+            msi.CopyTo(gs);
+        }
+
+        return Convert.ToBase64String(mso.ToArray());
+    }
+
+    private string Decompress(string data)
+    {
+        var bytes = Convert.FromBase64String(data);
+        using var msi = new MemoryStream(bytes);
+        using var mso = new MemoryStream();
+        using (var gs = new GZipStream(msi, CompressionMode.Decompress))
+        {
+            gs.CopyTo(mso);
+        }
+
+        return Encoding.UTF8.GetString(mso.ToArray());
+    }
+
+    protected async Task<T> GetFromCacheOrDatabase<T>(
+        string cacheKey,
+        Func<Task<T>> getDatabaseData)
+    {
+        try
+        {
+            var cachedData = await _cache.GetStringAsync(cacheKey);
+            if (!string.IsNullOrEmpty(cachedData))
+            {
+                // Decompress và deserialize
+                var decompressedData = Decompress(cachedData);
+                return JsonConvert.DeserializeObject<T>(decompressedData, _jsonSettings);
+            }
+
+            var data = await getDatabaseData();
+            if (data != null)
+            {
+                var serializedData = JsonConvert.SerializeObject(data, _jsonSettings);
+                var compressedData = Compress(serializedData);
+
+                var options = new DistributedCacheEntryOptions()
+                    .SetAbsoluteExpiration(_cacheExpiration);
+
+                await _cache.SetStringAsync(cacheKey, compressedData, options);
+            }
+
+            return data;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error accessing cache for key {CacheKey}", cacheKey);
+            return await getDatabaseData();
+        }
+    }
+
+    private async Task<List<string>> GetCacheKeysByPattern(string pattern)
+    {
+        return new List<string>();
+    }
+
+    private Guid GetCurrentCustomerId()
     {
         var uidClaim = _httpContextAccessor.HttpContext?.User.Claims
             .FirstOrDefault(c => c.Type == "uid");
@@ -527,6 +886,50 @@ public class EmployeeScheduleService : IEmployeeScheduleService
         }
 
         return userId;
+    }
+
+    public async Task<Guid?> GetCurrentEmployeeIDAsync()
+    {
+        try
+        {
+            var empIdClaim = _httpContextAccessor.HttpContext?.User.Claims
+                .FirstOrDefault(c => c.Type == "empId");
+
+            if (empIdClaim != null && Guid.TryParse(empIdClaim.Value, out var parsedEmpId))
+            {
+                _logger.LogInformation("Found employee ID from claim: {EmployeeId}", parsedEmpId);
+                return parsedEmpId;
+            }
+
+            var uidClaim = _httpContextAccessor.HttpContext?.User.Claims
+                .FirstOrDefault(c => c.Type == "uid");
+
+            if (uidClaim != null && Guid.TryParse(uidClaim.Value, out var userId))
+            {
+                _logger.LogInformation("Looking up employee ID from user ID: {UserId}", userId);
+
+                var employee = await _unitOfWork.GetRepositoryByEntity<Employee>()
+                    .GetQueryable()
+                    .AsNoTracking()
+                    .Where(e => e.CustomerID == userId && !e.IsDeleted)
+                    .Select(e => e.Id)
+                    .FirstOrDefaultAsync();
+
+                if (employee != Guid.Empty)
+                {
+                    _logger.LogInformation("Found employee ID from database: {EmployeeId}", employee);
+                    return employee;
+                }
+            }
+
+            _logger.LogWarning("Could not find employee ID from claims or database");
+            return null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error retrieving current employee ID");
+            return null;
+        }
     }
 
     private string GenerateCode(string prefix, int length = 6)

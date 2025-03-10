@@ -7,7 +7,7 @@ on:
 
 env:
   AZURE_CONTAINER_REGISTRY: mysmartaidoorcicd
-  RESOURCE_GROUP: SmartAIDoor-BE
+  RESOURCE_GROUP: smartaidoor-be
   AZURE_WEB_APP_NAME: smartaidoor
 
 jobs:

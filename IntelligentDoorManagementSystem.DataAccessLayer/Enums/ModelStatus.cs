@@ -12,6 +12,7 @@ namespace DataAccessLayer.Enums
         Training,
         Active,
         Failed,
-        Archived
+        Archived,
+        Deployed
     }
 }

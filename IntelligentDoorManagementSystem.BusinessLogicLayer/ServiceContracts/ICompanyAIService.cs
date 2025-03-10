@@ -12,9 +12,9 @@ namespace BusinessLogicLayer.ServiceContracts
         /// Starts the AI training process for a company
         /// </summary>
         /// <param name="companyId">The ID of the company</param>
-        /// <param name="userId">The ID of the user initiating the training</param>
+        /// <param name="modelVersion">The version of the model to be created</param>
         /// <returns>Success status, message, and model ID if created</returns>
-        Task<(bool Success, string Message, Guid? CompanyModelId)> StartTrainingAsync(Guid companyId, Guid userId);
+        Task<(bool Success, string Message, Guid? CompanyModelId)> StartTrainingAsync(Guid companyId, string modelVersion = "1.0");
 
         /// <summary>
         /// Updates the progress of an ongoing training
@@ -44,16 +44,36 @@ namespace BusinessLogicLayer.ServiceContracts
         /// Gets all AI models for a company
         /// </summary>
         /// <param name="companyId">The ID of the company</param>
-        /// <param name="userId">The ID of the requesting user</param>
         /// <returns>Success status, model data, and message</returns>
-        Task<(bool Success, object Data, string Message)> GetCompanyModelsAsync(Guid companyId, Guid userId);
+        Task<(bool Success, object Data, string Message)> GetCompanyModelsAsync(Guid companyId);
 
         /// <summary>
         /// Gets the current training status for a company
         /// </summary>
         /// <param name="companyId">The ID of the company</param>
-        /// <param name="userId">The ID of the requesting user</param>
         /// <returns>Success status, status data, and message</returns>
-        Task<(bool Success, object Data, string Message)> GetTrainingStatusAsync(Guid companyId, Guid userId);
+        Task<(bool Success, object Data, string Message)> GetTrainingStatusAsync(Guid companyId);
+
+        /// <summary>
+        /// Deploys a model to edge devices
+        /// </summary>
+        /// <param name="companyId">The ID of the company</param>
+        /// <param name="modelId">The ID of the model to deploy</param>
+        /// <returns>Success status, message</returns>
+        Task<(bool Success, string Message)> DeployModelAsync(Guid companyId, Guid modelId);
+
+        /// <summary>
+        /// Gets the model file for downloading
+        /// </summary>
+        /// <param name="modelId">The ID of the model</param>
+        /// <returns>Success status, file data, file name, and message</returns>
+        Task<(bool Success, byte[] FileData, string FileName, string Message)> GetModelFileAsync(Guid modelId);
+
+        /// <summary>
+        /// Gets information about a model
+        /// </summary>
+        /// <param name="modelId">The ID of the model</param>
+        /// <returns>Success status, model info data, and message</returns>
+        Task<(bool Success, object Data, string Message)> GetModelInfoAsync(Guid modelId);
     }
 }

@@ -6,9 +6,9 @@ on:
     branches: [main]
 
 env:
-  AZURE_CONTAINER_REGISTRY: smartaidoor
-  RESOURCE_GROUP: SmartDoorAI
-  AZURE_WEB_APP_NAME: smartaidoor-api
+  AZURE_CONTAINER_REGISTRY: mysmartaidoorcicd
+  RESOURCE_GROUP: SmartAIDoor-BE
+  AZURE_WEB_APP_NAME: smartaidoor
 
 jobs:
   build-and-deploy:

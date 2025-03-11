@@ -2,6 +2,7 @@
 
 public interface IEmailService
 {
-    Task SendEmailAsync(string to, string subject, string otp, int expiryMinutes);
+    Task SendRegisterOtpAsync(string to, string otp, int expiryMinutes);
     Task SendEmployeeLoginCodeAsync(string employeeEmail, string employeeName, string loginCode);
+    Task SendForgotPasswordCodeAsync(string to, string otp, int expiryMinutes);
 }

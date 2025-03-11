@@ -6,8 +6,10 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.Authent
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Auth;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
-using LoginRequest = SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest.LoginRequest;
-using RegisterRequest = SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest.RegisterRequest;
+using LoginRequest =
+    SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest.LoginRequest;
+using RegisterRequest =
+    SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest.RegisterRequest;
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
@@ -158,6 +160,7 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = ex.Message });
         }
     }
+
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
     {
@@ -174,15 +177,30 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = ex.Message });
         }
     }
-    [HttpPost("forgot-password/reset")]
-    public async Task<IActionResult> ResetForgotPassword([FromBody] SetForgotPasswordRequest request)
+
+    [HttpPost("forgot-password/otp")]
+    public async Task<IActionResult> VerifyForgotPasswordOtp([FromBody] VerifyOtpRequest request)
     {
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
         try
         {
-            await _authService.SetForgotPasswordAsync(request);
+            var result = await _authService.VerifyForgotPasswordOtpAsync(request);
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("forgot-password/reset")]
+    public async Task<IActionResult> ResetPassword([FromBody] SetForgotPasswordRequest request)
+    {
+        try
+        {
+            await _authService.ResetPasswordAsync(request);
             return Ok(new { message = "Mật khẩu đã được cập nhật thành công." });
         }
         catch (Exception ex)

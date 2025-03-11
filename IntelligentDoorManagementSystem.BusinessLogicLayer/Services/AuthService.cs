@@ -21,10 +21,6 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 using StackExchange.Redis;
-using LoginRequest =
-    SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest.LoginRequest;
-using RegisterRequest =
-    SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest.RegisterRequest;
 using Role = SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Role;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;

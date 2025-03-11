@@ -16,16 +16,18 @@ namespace BusinessLogicLayer.Services;
 public class NotificationService : INotificationService
 {
     private readonly IEmailService _emailService;
+    private readonly IDeviceService _deviceService;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ILogger<NotificationService> _logger;
     private readonly IMapper _mapper;
     private readonly IUnitOfWork _unitOfWork;
 
     public NotificationService(IUnitOfWork unitOfWork, IEmailService emailService, ILogger<NotificationService> logger,
-        IMapper mapper, IHttpContextAccessor httpContextAccessor)
+        IMapper mapper, IHttpContextAccessor httpContextAccessor, IDeviceService deviceService)
     {
         _unitOfWork = unitOfWork;
         _emailService = emailService;
+        _deviceService = deviceService;
         _logger = logger;
         _mapper = mapper;
         _httpContextAccessor = httpContextAccessor;
@@ -318,7 +320,7 @@ public class NotificationService : INotificationService
                     order.OrderStatus = OrderStatus.CANCELLED;
                     await orderRepo.UpdateAsync(order);
 
-                    await DisableDevicesAndGatesAsync(order);
+                    await _deviceService.DisableDevicesAndGatesAsync(order);
                 }
             }
         }
@@ -348,80 +350,6 @@ public class NotificationService : INotificationService
 
         await notificationRepo.AddAsync(notification);
         await _unitOfWork.SaveChangesAsync();
-    }
-
-    private async Task DisableDevicesAndGatesAsync(Order order)
-    {
-        try
-        {
-            await _unitOfWork.ExecuteInTransactionAsync(async () =>
-            {
-                var companyRepo = _unitOfWork.GetRepositoryByEntity<Company>();
-                var roomRepo = _unitOfWork.GetRepositoryByEntity<Room>();
-                var gateAssignmentRepo = _unitOfWork.GetRepositoryByEntity<GateAssignment>();
-                var deviceRepo = _unitOfWork.GetRepositoryByEntity<Device>();
-
-                var company = await companyRepo.GetQueryable()
-                    .Include(c => c.Location)
-                    .FirstOrDefaultAsync(c => c.Id == order.CompanyId);
-
-                if (company == null)
-                {
-                    _logger.LogWarning("Company not found for Order {OrderId}", order.Id);
-                    return;
-                }
-
-                var location = company.Location;
-                if (location == null)
-                {
-                    _logger.LogWarning("Location not found for Company {CompanyId}", company.Id);
-                    return;
-                }
-
-                var rooms = await roomRepo.GetQueryable()
-                    .Include(r => r.GateAssignments)
-                    .Where(r => r.LocationID == location.Id)
-                    .ToListAsync();
-
-                var gateIds = rooms.SelectMany(r => r.GateAssignments)
-                    .Select(ga => ga.GateID)
-                    .Distinct()
-                    .ToList();
-
-                foreach (var room in rooms)
-                {
-                    foreach (var gateAssignment in room.GateAssignments.ToList())
-                    {
-                        await gateAssignmentRepo.DeleteAsync(gateAssignment.Id);
-                        _logger.LogInformation("Deleted Gate Assignment {GateAssignmentId} for Room {RoomId}",
-                            gateAssignment.Id, room.Id);
-                    }
-                }
-
-                await _unitOfWork.SaveChangesAsync();
-
-                var devices = await deviceRepo.GetQueryable()
-                    .Where(d => d.DeviceAssignments.Any(da => gateIds.Contains(da.GateID)))
-                    .ToListAsync();
-
-                foreach (var device in devices)
-                {
-                    device.Status = DeviceStatus.INACTIVE;
-                    await deviceRepo.UpdateAsync(device);
-                    _logger.LogInformation("Deactivated Device {DeviceId}", device.Id);
-                }
-
-                await _unitOfWork.SaveChangesAsync();
-
-                _logger.LogInformation("Successfully disabled gate assignments and devices for Company {CompanyId}",
-                    company.Id);
-            });
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error disabling devices and gate assignments for Order {OrderId}", order.Id);
-            throw;
-        }
     }
 
     private Guid GetCurrentUserId()

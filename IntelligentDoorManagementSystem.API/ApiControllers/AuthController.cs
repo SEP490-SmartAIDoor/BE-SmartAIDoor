@@ -6,10 +6,8 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.Authent
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Auth;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
-using LoginRequest =
-    SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest.LoginRequest;
-using RegisterRequest =
-    SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest.RegisterRequest;
+using LoginRequest = SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest.LoginRequest;
+using RegisterRequest = SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthenticationRequest.RegisterRequest;
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers;
 

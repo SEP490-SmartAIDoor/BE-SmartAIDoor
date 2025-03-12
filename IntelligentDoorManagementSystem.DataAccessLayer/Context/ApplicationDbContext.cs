@@ -64,6 +64,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<DeviceAssignment> DeviceAssignments { get; set; }
     public DbSet<GateAssignment> GateAssignments { get; set; }
     public DbSet<CompanyModel> CompanyModels { get; set; }
+    public DbSet<OrderSubscription> OrderSubscription { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

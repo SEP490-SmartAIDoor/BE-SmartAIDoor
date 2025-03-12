@@ -225,11 +225,6 @@ public class ApplicationDbContext : DbContext
             .HasIndex(es => new { es.EmployeeID, es.Timestamp, es.IsDeleted });
 
         modelBuilder.Entity<AccessLog>()
-            .HasOne(al => al.EmployeeFace)
-            .WithMany(ef => ef.AccessLogs)
-            .HasForeignKey(al => al.EmployeeFaceID);
-
-        modelBuilder.Entity<AccessLog>()
             .HasOne(al => al.Gate)
             .WithMany(g => g.AccessLogs)
             .HasForeignKey(al => al.GateID);

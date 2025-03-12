@@ -133,8 +133,8 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 if (remainingDays > 7)
                 {
                     return BaseResponse<OrderResponse>.ErrorResult(
-                        "Công ty đã có gói đăng ký hoạt động (còn hơn 3 ngày). " +
-                        "Chỉ có thể đăng ký/gia hạn thêm khi còn 3 ngày hoặc ít hơn trước khi hết hạn."
+                        "Công ty đã có gói đăng ký hoạt động (còn hơn 7 ngày). " +
+                        "Chỉ có thể đăng ký/gia hạn thêm khi còn 7 ngày hoặc ít hơn trước khi hết hạn."
                     );
                 }
 
@@ -142,9 +142,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 latestOrder.OrderStatus = OrderStatus.CANCELLED;
                 _unitOfWork.GetRepositoryByEntity<Order>().Update(latestOrder);
                 
-                var startDateRenew = latestOrder.EndDate.Value > DateTime.UtcNow
-                    ? latestOrder.EndDate.Value
-                    : DateTime.UtcNow;
+                var startDateRenew = DateTime.UtcNow;
 
                 var endDateRenew = startDateRenew.AddMonths(subscriptions.Max(s => s.DurationMonths));
 

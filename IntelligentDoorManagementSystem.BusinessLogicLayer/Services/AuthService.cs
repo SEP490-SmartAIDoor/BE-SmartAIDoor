@@ -273,15 +273,11 @@ public class AuthService : IAuthService
             };
         }
 
-        var employeeLoginRequestValidationResult = await _employeeLoginRequest.ValidateAsync(
-            request
-        );
+        var employeeLoginRequestValidationResult = await _employeeLoginRequest.ValidateAsync(request);
         if (!employeeLoginRequestValidationResult.IsValid)
         {
-            var errors = string.Join(
-                ", ",
-                employeeLoginRequestValidationResult.Errors.Select(temp => temp.ErrorMessage)
-            );
+            var errors = string.Join(", ",
+                employeeLoginRequestValidationResult.Errors.Select(temp => temp.ErrorMessage));
             throw new ArgumentException(errors);
         }
 
@@ -336,25 +332,29 @@ public class AuthService : IAuthService
         {
             new UserRole
             {
-                UserID = employee.Customer.Id,
+                UserID = employee.Id,
                 RoleID = employeeRole.Id,
                 Role = employeeRole
             }
         };
 
+        var employeeUserForToken = new ApplicationUser
+        {
+            Id = employee.Id,
+            Email = employee.EmployeeEmail,
+            PersonName = employee.EmployeeName
+        };
+
         var tokenResponse = await GenerateJwtToken(
-            employee.Customer,
+            employeeUserForToken,
             userRoles,
             LoginType.Mobile,
             additionalClaims
         );
 
         var refreshToken = GenerateRefreshToken();
-        await SaveRefreshTokenToRedis(
-            employee.Customer.Id.ToString(),
-            refreshToken,
-            DateTime.UtcNow.AddDays(1)
-        );
+        // Sử dụng employee.Id làm key để lưu refresh token
+        await SaveRefreshTokenToRedis(employee.Id.ToString(), refreshToken, DateTime.UtcNow.AddDays(1));
 
         return new EmployeeLoginResponse
         {
@@ -503,60 +503,130 @@ public class AuthService : IAuthService
         }
 
         var userIdClaim = principal.FindFirst("uid");
-
         var userId = userIdClaim?.Value;
-
-        if (string.IsNullOrEmpty(userId)) throw new SecurityTokenException("Invalid access token claims.");
+        if (string.IsNullOrEmpty(userId))
+            throw new SecurityTokenException("Invalid access token claims.");
 
         // Check refresh token in Redis
         var storedToken = await GetRefreshTokenFromRedis(userId);
-        if (
-            storedToken == null
+        if (storedToken == null
             || storedToken.Value.Token != refresh.RefreshToken
-            || storedToken.Value.ExpiryDate < DateTime.UtcNow
-        )
+            || storedToken.Value.ExpiryDate < DateTime.UtcNow)
+        {
             throw new SecurityTokenException("Invalid or expired refresh token.");
+        }
 
         // Delete old refresh token
         await RemoveRefreshTokenFromRedis(userId);
 
-        var loginTypeClaim = principal.FindFirst("loginType");
+        // Lấy các claims quan trọng từ token cũ
+        var loginTypeClaim = principal.FindFirst("t");
+        var employeeIdClaim = principal.FindFirst("empId") ?? principal.FindFirst("ei");
+        var roleClaim = principal.FindFirst("r");
+
         var loginType = loginTypeClaim != null &&
                         Enum.TryParse<LoginType>(loginTypeClaim.Value, out var type)
             ? type
             : LoginType.Web;
 
-        // Generate new tokens
-        var userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
-        var user = await userRepository
-            .GetQueryable()
-            .SingleOrDefaultAsync(u => u.Id.ToString() == userId);
-
-        if (user == null) throw new SecurityTokenException("User not found.");
-
-        if (loginType == LoginType.Web)
+        // Chuẩn bị additional claims từ token cũ
+        var additionalClaims = new List<Claim>();
+        if (employeeIdClaim != null)
         {
-            var isEmployee = await _unitOfWork.GetRepositoryByEntity<Employee>()
-                .GetQueryable()
-                .AnyAsync(e => e.EmployeeEmail == user.Email);
-
-            if (isEmployee)
-                throw new SecurityTokenException("Employee accounts cannot use web tokens.");
+            additionalClaims.Add(new Claim("empId", employeeIdClaim.Value));
         }
 
-        var userRoleRepository = _unitOfWork.GetRepositoryByEntity<UserRole>();
-        var userRoles = await userRoleRepository
-            .GetQueryable()
-            .Include(ur => ur.Role)
-            .Where(ur => ur.UserID == user.Id && !ur.IsDeleted)
-            .ToListAsync();
+        // Dùng repository khác nhau tùy theo loginType
+        ApplicationUser userForToken = null;
+        List<UserRole> userRoles = new List<UserRole>();
 
-        var newAccessTokenResponse = await GenerateJwtToken(user, userRoles, loginType);
+        if (loginType == LoginType.Mobile)
+        {
+            Console.WriteLine($"Refreshing mobile token for userId: {userId}");
+
+            // Truy vấn Employee repository
+            var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+            var employee = await employeeRepository.GetQueryable()
+                .SingleOrDefaultAsync(e => e.Id.ToString() == userId);
+
+            if (employee == null)
+            {
+                Console.WriteLine($"Employee not found for ID: {userId}");
+                throw new SecurityTokenException("Employee not found.");
+            }
+
+            Console.WriteLine($"Found employee: {employee.EmployeeName}, Email: {employee.EmployeeEmail}");
+
+            // Map Employee sang ApplicationUser (chỉ lấy các thông tin cần thiết để tạo token)
+            userForToken = new ApplicationUser
+            {
+                Id = employee.Id,
+                Email = employee.EmployeeEmail,
+                PersonName = employee.EmployeeName
+            };
+
+            // Tìm role EMPLOYEE
+            var roleRepository = _unitOfWork.GetRepositoryByEntity<Role>();
+            var employeeRole = await roleRepository.GetQueryable()
+                .FirstOrDefaultAsync(r => r.RoleName == "EMPLOYEE");
+
+            if (employeeRole == null)
+            {
+                Console.WriteLine("EMPLOYEE role not found in database");
+                throw new SecurityTokenException("EMPLOYEE role not found.");
+            }
+
+            // Tạo UserRole cho employee
+            userRoles = new List<UserRole>
+            {
+                new UserRole
+                {
+                    UserID = employee.Id,
+                    RoleID = employeeRole.Id,
+                    Role = employeeRole
+                }
+            };
+
+            // Thêm claim role EMPLOYEE
+            additionalClaims.Add(new Claim(ClaimTypes.Role, "EMPLOYEE"));
+        }
+        else
+        {
+            // Dành cho web login: truy vấn ApplicationUser như cũ
+            var userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
+            userForToken = await userRepository.GetQueryable()
+                .SingleOrDefaultAsync(u => u.Id.ToString() == userId);
+            if (userForToken == null)
+                throw new SecurityTokenException("User not found.");
+
+            // Nếu loginType là Web, đảm bảo rằng user không phải là Employee
+            var isEmployee = await _unitOfWork.GetRepositoryByEntity<Employee>()
+                .GetQueryable()
+                .AnyAsync(e => e.EmployeeEmail == userForToken.Email);
+            if (isEmployee)
+                throw new SecurityTokenException("Employee accounts cannot use web tokens.");
+
+            // Lấy roles từ repository (sử dụng userForToken.Id)
+            var userRoleRepository = _unitOfWork.GetRepositoryByEntity<UserRole>();
+            userRoles = await userRoleRepository.GetQueryable()
+                .Include(ur => ur.Role)
+                .Where(ur => ur.UserID.ToString() == userForToken.Id.ToString() && !ur.IsDeleted)
+                .ToListAsync();
+        }
+
+        // Sinh token mới với các additional claims (nếu có)
+        var newAccessTokenResponse = await GenerateJwtToken(userForToken, userRoles, loginType, additionalClaims);
         var newRefreshToken = GenerateRefreshToken();
 
-        // Store new refresh token to Redis Cache
-        await SaveRefreshTokenToRedis(userId, newRefreshToken,
-            DateTime.UtcNow.AddDays(loginType == LoginType.Mobile ? 30 : 1));
+        // Log token mới để debug
+        var jwtTokenHandler = new JwtSecurityTokenHandler();
+        var jwtToken = jwtTokenHandler.ReadToken(newAccessTokenResponse.Token) as JwtSecurityToken;
+        Console.WriteLine(
+            $"New token claims: {JsonSerializer.Serialize(jwtToken.Claims.Select(c => new { type = c.Type, value = c.Value }))}");
+
+        // Lưu refresh token mới vào Redis với key là userForToken.Id
+        await SaveRefreshTokenToRedis(userForToken.Id.ToString(), newRefreshToken,
+            DateTime.UtcNow.AddDays(loginType == LoginType.Mobile ? 30 : 30));
 
         var roleName = userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER";
 
@@ -566,7 +636,7 @@ public class AuthService : IAuthService
             Token = newAccessTokenResponse.Token,
             RefreshToken = newRefreshToken,
             Role = roleName,
-            UserId = user.Id,
+            UserId = userForToken.Id,
             Expiration = newAccessTokenResponse.Expiration
         };
     }

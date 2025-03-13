@@ -13,5 +13,5 @@ public class AccessLogResponse
     public bool AccessGranted { get; set; }
     public AccessType AccessType { get; set; }
     public DateTime Timestamp { get; set; }
-    public EmployeeResponse Employee { get; set; }
+    public EmployeeResponseModel Employee { get; set; }
 }

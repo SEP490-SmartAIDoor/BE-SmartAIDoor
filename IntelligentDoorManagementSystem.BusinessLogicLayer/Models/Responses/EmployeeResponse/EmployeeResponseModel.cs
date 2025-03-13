@@ -2,7 +2,7 @@
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeResponse;
 
-public class EmployeeResponse
+public class EmployeeResponseModel
 {
     public Guid Id { get; set; }
     public Guid CompanyId { get; set; }

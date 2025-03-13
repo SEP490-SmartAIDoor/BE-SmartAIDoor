@@ -5,5 +5,5 @@ namespace DataAccessLayer.RepositoryContracts;
 
 public interface IInvoiceRepository : IBaseRepository<Invoice>
 {
-    
+
 }

@@ -10,7 +10,7 @@ namespace BusinessLogicLayer.Mappers
     {
         public EmployeeMappingProfile()
         {
-            CreateMap<Employee, EmployeeResponse>()
+            CreateMap<Employee, EmployeeResponseModel>()
                 .ForMember(dest => dest.EmployeeFaces,
                     opt => opt.MapFrom(src => src.EmployeeFaces));
 

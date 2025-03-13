@@ -31,7 +31,7 @@ namespace BusinessLogicLayer.Helpers
 
             return emailClaim;
         }
-        
+
         public static string GetCurrentEmployeeId(HttpContext httpContext)
         {
             var userIdClaim = httpContext.User.FindFirst("empId")?.Value;

@@ -564,15 +564,20 @@ namespace BusinessLogicLayer.Services
                 var today = DateTime.UtcNow;
                 var thresholdDate = today.AddDays(3);
 
+                // Include all necessary navigation properties
                 var companies = await _repository.GetQueryable()
                     .Include(c => c.Organization)
                     .Include(c => c.CompanyType)
                     .Include(c => c.Location)
                     .Include(c => c.Orders)
                     .ThenInclude(o => o.OrderSubscriptions)
+                    .ThenInclude(os => os.Subscription)
+                    .Include(c => c.Orders)
+                    .ThenInclude(o => o.Payment)
                     .Where(c => c.OrganizationID == organizationId && !c.IsDeleted)
                     .ToListAsync();
 
+                // Apply business logic filtering
                 var filteredCompanies = companies
                     .Where(c =>
                         !c.Orders.Any() ||
@@ -593,15 +598,37 @@ namespace BusinessLogicLayer.Services
                     .ToList();
 
                 var responses = _mapper.Map<List<CompanyExpiryResponse>>(filteredCompanies);
+
+                // Log for debugging
+                foreach (var company in filteredCompanies)
+                {
+                    _logger.LogDebug($"Company {company.CompanyName} has {company.Orders?.Count ?? 0} orders");
+
+                    if (company.Orders != null)
+                    {
+                        foreach (var order in company.Orders)
+                        {
+                            _logger.LogDebug(
+                                $"Order ID: {order.Id}, Status: {order.OrderStatus}, Subscription Count: {order.OrderSubscriptions?.Count ?? 0}");
+                        }
+                    }
+                }
+
+                foreach (var response in responses)
+                {
+                    _logger.LogDebug(
+                        $"Response company {response.CompanyName} has {response.Orders?.Count ?? 0} mapped orders");
+                }
+
                 return BaseResponse<List<CompanyExpiryResponse>>.SuccessResult(responses);
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "Error in GetCompanyByOrganizationIdWithExpiryAsync: {Message}", ex.Message);
                 return BaseResponse<List<CompanyExpiryResponse>>.ErrorResult(
                     $"Lỗi khi lấy danh sách Company: {ex.Message}");
             }
         }
-
 
         #region Helper Methods
 

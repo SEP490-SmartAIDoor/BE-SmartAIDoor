@@ -123,7 +123,7 @@ public class EmailService : IEmailService
         }
 
         template = await File.ReadAllTextAsync(templatePath);
-
+        
         var cacheOptions = new DistributedCacheEntryOptions
         {
             AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1)

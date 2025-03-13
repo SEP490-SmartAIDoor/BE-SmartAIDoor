@@ -238,7 +238,7 @@ public class NotificationService : INotificationService
                 var roundedDays = (int)Math.Round(daysLeft);
                 // Check if we've already sent a notification for this timeframe in the last 24 hours
                 var notificationAlreadySent = await notificationRepo.GetQueryable()
-                    .AnyAsync(n => n.UserId == order.UserID
+                    .AnyAsync(n => n.UserId == order.UserID 
                                    && n.NotificationType == NotificationType.SubscriptionExpiringSoon
                                    && n.OrderId == order.Id
                                    && n.CreatedDate > now.AddHours(-24));

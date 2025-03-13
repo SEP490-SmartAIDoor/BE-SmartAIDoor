@@ -12,25 +12,24 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
     [Route("api/[controller]")]
     [Authorize]
     public class OrganizationController
-        : BaseController<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest, IOrganizationService>
+        : BaseController<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>
     {
-        private readonly IOrganizationService _organizationService;
+        private readonly IOrganizationService _service;
         private readonly CreateOrUpdateOrganizationValidator _validator;
 
         public OrganizationController(
-            IOrganizationService organizationService,
+            IOrganizationService service,
             ILogger<
                 BaseController<
                     Organization,
                     OrganizationResponse,
-                    CreateOrUpdateOrganizationRequest,
-                    IOrganizationService
+                    CreateOrUpdateOrganizationRequest
                 >
             > logger
         )
-            : base(organizationService, logger)
+            : base(service, logger)
         {
-            _organizationService = organizationService;
+            _service = service;
             _validator = new CreateOrUpdateOrganizationValidator();
         }
 
@@ -42,7 +41,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         {
             try
             {
-                var response = await _organizationService.GetAllAsync(cancellationToken);
+                var response = await _service.GetAllAsync(cancellationToken);
                 if (!response.Success)
                     return BadRequest(response);
 
@@ -70,7 +69,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         {
             try
             {
-                var response = await _organizationService.GetPagedListAsync(
+                var response = await _service.GetPagedListAsync(
                     pageIndex: pageIndex,
                     pageSize: pageSize,
                     orderBy: orderBy,
@@ -108,7 +107,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                     );
                 }
 
-                var response = await _organizationService.CreateAsync(request);
+                var response = await _service.CreateAsync(request);
                 if (!response.Success)
                     return response;
 
@@ -146,7 +145,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                     );
                 }
 
-                var response = await _organizationService.UpdateAsync(id, request);
+                var response = await _service.UpdateAsync(id, request);
                 if (!response.Success)
                 {
                     if (response.Message == "Organization not found")
@@ -172,7 +171,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         {
             try
             {
-                var response = await _organizationService.DeleteAsync(id);
+                var response = await _service.DeleteAsync(id);
                 if (!response.Success)
                 {
                     return response.Message == "Organization not found"
@@ -197,7 +196,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         {
             try
             {
-                var response = await _organizationService.DeleteRangeAsync(ids);
+                var response = await _service.DeleteRangeAsync(ids);
                 if (!response.Success)
                 {
                     return response.Message == "No organizations found"

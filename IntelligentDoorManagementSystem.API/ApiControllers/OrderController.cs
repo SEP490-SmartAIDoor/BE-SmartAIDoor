@@ -11,7 +11,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class OrderController : BaseController<Order, OrderResponse, OrderRequest, IOrderService>
+    public class OrderController : BaseController<Order, OrderResponse, OrderRequest>
     {
         private readonly IOrderService _orderService;
         private readonly ILogger<OrderController> _logger;

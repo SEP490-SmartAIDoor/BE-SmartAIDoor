@@ -349,6 +349,7 @@ public class EmployeeService : IEmployeeService
             {
                 Id = Guid.NewGuid(),
                 EmployeeID = employeeId,
+                EmployeeFaceID = employeeFace.Id,
                 GateID = gateId,
                 AccessGranted = accessGranted,
                 AccessType = accessType,

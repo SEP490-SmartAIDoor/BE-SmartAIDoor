@@ -66,7 +66,7 @@ public class NotificationController : ControllerBase
             ));
         }
     }
-
+    
     [HttpPost("{id}/read")]
     public async Task<IActionResult> IsReadNotification(Guid id)
     {

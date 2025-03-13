@@ -57,7 +57,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 .Where(o => o.OrderStatus == OrderStatus.COMPLETED && o.EndDate > DateTime.UtcNow)
                 .OrderByDescending(o => o.EndDate)
                 .ToList();
-
+            
             var subscriptions = await _unitOfWork
                 .GetRepositoryByEntity<Subscription>()
                 .GetQueryable()
@@ -75,9 +75,9 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             var totalMinEmployees = subscriptions.Sum(s => s.MinEmployees);
             var totalMaxEmployees = subscriptions.Sum(s => s.MaxEmployees);
             var totalDevices = subscriptions.Sum(s => s.DeviceCount);
-
+            
             var orderCode = await GenerateOrderCodeAsync("ORD");
-
+            
             // 1) Trường hợp *KHÔNG* có order cũ => Tạo mới (NEW)
             if (!activeOrders.Any())
             {
@@ -138,10 +138,10 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                     );
                 }
 
-                // 2.2) Ngược lại, <= 3 ngày => *Renew* (gia hạn)
+                // 2.2) Ngược lại, <= 3 ngày => *Renew* (gia hạn) 
                 latestOrder.OrderStatus = OrderStatus.CANCELLED;
                 _unitOfWork.GetRepositoryByEntity<Order>().Update(latestOrder);
-
+                
                 var startDateRenew = DateTime.UtcNow;
 
                 var endDateRenew = startDateRenew.AddMonths(subscriptions.Max(s => s.DurationMonths));
@@ -172,10 +172,10 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                     OrderId = renewOrder.Id,
                     SubscriptionId = s.Id
                 }).ToList();
-
+                
                 await _unitOfWork.GetRepositoryByEntity<Order>().AddAsync(renewOrder);
                 await _unitOfWork.SaveChangesAsync();
-
+                
                 await _deviceService.EnableDevicesAndGatesAsync(company);
 
                 var responseRenew = _mapper.Map<OrderResponse>(renewOrder);
@@ -191,7 +191,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             return BaseResponse<OrderResponse>.ErrorResult("Lỗi trong quá trình tạo/renew đơn hàng.");
         }
     }
-
+    
     public async Task<BaseResponse<OrderResponse>> GetOrderByIdAsync(Guid orderId)
     {
         try

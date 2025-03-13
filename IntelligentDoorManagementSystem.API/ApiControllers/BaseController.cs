@@ -6,18 +6,17 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public abstract class BaseController<TEntity, TResponse, T, TService> : ControllerBase
+public abstract class BaseController<TEntity, TResponse, T> : ControllerBase
     where TEntity : BaseEntity
     where TResponse : class
     where T : class
-    where TService : IBaseService<TEntity, TResponse, T>
 {
-    protected readonly TService _service;
-    protected readonly ILogger<BaseController<TEntity, TResponse, T, TService>> _logger;
+    protected readonly IBaseService<TEntity, TResponse, T> _service;
+    protected readonly ILogger<BaseController<TEntity, TResponse, T>> _logger;
 
     protected BaseController(
-        TService service,
-        ILogger<BaseController<TEntity, TResponse, T, TService>> logger
+        IBaseService<TEntity, TResponse, T> service,
+        ILogger<BaseController<TEntity, TResponse, T>> logger
     )
     {
         _service = service;

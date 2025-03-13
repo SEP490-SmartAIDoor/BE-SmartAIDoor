@@ -11,7 +11,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
     [ApiController]
     [Route("api/[controller]")]
     public class CompanyTypeController
-        : BaseController<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest, ICompanyTypeService>
+        : BaseController<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest>
     {
         private readonly ICompanyTypeService _service;
         private readonly CreateOrUpdateCompanyTypeValidator _validator;
@@ -19,7 +19,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         public CompanyTypeController(
             ICompanyTypeService service,
             ILogger<
-                BaseController<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest, ICompanyTypeService>
+                BaseController<CompanyType, CompanyTypeResponse, CreateOrUpdateCompanyTypeRequest>
             > logger
         )
             : base(service, logger)

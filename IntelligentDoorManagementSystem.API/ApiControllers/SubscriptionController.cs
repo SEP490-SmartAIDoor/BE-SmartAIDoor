@@ -203,5 +203,50 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 );
             }
         }
+        
+        [HttpGet("child")]
+        [Authorize(Roles = "ADMIN")]
+        public async Task<ActionResult<BaseResponse<List<SubscriptionResponse>>>> GetSubscriptionsByParentsubscription(
+            [FromQuery] Guid id)
+        {
+            try
+            {
+                var response = await _service.GetSubscriptionsByParentSubscription(id);
+                if (!response.Success)
+                    return BadRequest(response);
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(
+                    500,
+                    BaseResponse<List<SubscriptionResponse>>.ErrorResult(
+                        "Lỗi máy chủ khi lấy danh sách gói Subscription.")
+                );
+            }
+        }
+        
+        [HttpGet("parent")]
+        [Authorize(Roles = "ADMIN")]
+        public async Task<ActionResult<BaseResponse<List<SubscriptionResponse>>>> GetSubscriptionsByParentsubscription()
+        {
+            try
+            {
+                var response = await _service.GetParentSubscriptions();
+                if (!response.Success)
+                    return BadRequest(response);
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(
+                    500,
+                    BaseResponse<List<SubscriptionResponse>>.ErrorResult(
+                        "Lỗi máy chủ khi lấy danh sách gói Subscription.")
+                );
+            }
+        }
     }
 }

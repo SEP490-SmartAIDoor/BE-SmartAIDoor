@@ -4,5 +4,6 @@ public enum DeviceStatus
 {
     AVAILABLE,
     INSTALLED,
-    MAINTENANCE
+    MAINTENANCE,
+    INACTIVE
 }

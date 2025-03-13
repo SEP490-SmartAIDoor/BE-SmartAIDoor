@@ -64,6 +64,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<DeviceAssignment> DeviceAssignments { get; set; }
     public DbSet<GateAssignment> GateAssignments { get; set; }
     public DbSet<CompanyModel> CompanyModels { get; set; }
+    public DbSet<Notification> Notifications { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -129,6 +130,9 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<PaymentTransactionStatus>());
         modelBuilder.Entity<Device>().Property(dv => dv.Status)
             .HasConversion(new EnumToStringConverter<DeviceStatus>());
+        modelBuilder.Entity<Notification>()
+            .Property(n => n.NotificationType)
+            .HasConversion(new EnumToStringConverter<NotificationType>());
         modelBuilder.Entity<Employee>().Property(dv => dv.LoginType)
             .HasConversion(new EnumToStringConverter<LoginType>());
     }
@@ -219,11 +223,6 @@ public class ApplicationDbContext : DbContext
 
         modelBuilder.Entity<EmployeeSchedule>()
             .HasIndex(es => new { es.EmployeeID, es.Timestamp, es.IsDeleted });
-
-        modelBuilder.Entity<AccessLog>()
-            .HasOne(al => al.EmployeeFace)
-            .WithMany(ef => ef.AccessLogs)
-            .HasForeignKey(al => al.EmployeeFaceID);
 
         modelBuilder.Entity<AccessLog>()
             .HasOne(al => al.Gate)
@@ -321,5 +320,10 @@ public class ApplicationDbContext : DbContext
             .WithMany(c => c.CompanyModels)
             .HasForeignKey(cm => cm.CompanyID)
             .OnDelete(DeleteBehavior.Cascade);
+        
+        modelBuilder.Entity<Notification>()
+            .HasOne(n => n.User)
+            .WithMany(u => u.Notifications)
+            .HasForeignKey(n => n.UserId);
     }
 }

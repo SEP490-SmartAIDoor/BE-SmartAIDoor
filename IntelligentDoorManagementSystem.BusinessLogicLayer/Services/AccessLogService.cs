@@ -39,7 +39,7 @@ public class AccessLogService : IAccessLogService
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             query = query.Where(a =>
-                a.EmployeeFace.FaceImageURL.Contains(searchTerm) ||
+                (a.Employee != null && a.Employee.EmployeeEmail.Contains(searchTerm)) ||
                 (a.Employee != null && a.Employee.EmployeeName.Contains(searchTerm)));
         }
 
@@ -82,7 +82,7 @@ public class AccessLogService : IAccessLogService
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             query = query.Where(a =>
-                a.EmployeeFace.FaceImageURL.Contains(searchTerm) ||
+                (a.Employee != null && a.Employee.EmployeeEmail.Contains(searchTerm)) ||
                 (a.Employee != null && a.Employee.EmployeeName.Contains(searchTerm)));
         }
 
@@ -185,7 +185,7 @@ public class AccessLogService : IAccessLogService
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             query = query.Where(a =>
-                a.EmployeeFace.FaceImageURL.Contains(searchTerm) ||
+                (a.Employee != null && a.Employee.EmployeeEmail.Contains(searchTerm)) ||
                 (a.Employee != null && a.Employee.EmployeeName.Contains(searchTerm)));
         }
 

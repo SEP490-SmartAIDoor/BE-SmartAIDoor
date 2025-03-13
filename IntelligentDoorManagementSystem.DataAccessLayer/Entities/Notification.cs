@@ -6,6 +6,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 public class Notification : BaseEntity
 {
     public Guid UserId { get; set; }               
+    public Guid? OrderId { get; set; }
     public NotificationType NotificationType { get; set; }
     public string Title { get; set; }              
     public string Message { get; set; }           

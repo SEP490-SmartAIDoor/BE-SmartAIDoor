@@ -238,10 +238,10 @@ public class NotificationService : INotificationService
                 var roundedDays = (int)Math.Round(daysLeft);
                 // Check if we've already sent a notification for this timeframe in the last 24 hours
                 var notificationAlreadySent = await notificationRepo.GetQueryable()
-                    .AnyAsync(n => n.UserId == order.UserID &&
-                                   n.NotificationType == NotificationType.SubscriptionExpiringSoon &&
-                                   n.Message.Contains($"{roundedDays}") &&
-                                   n.CreatedDate > now.AddHours(-24));
+                    .AnyAsync(n => n.UserId == order.UserID 
+                                   && n.NotificationType == NotificationType.SubscriptionExpiringSoon
+                                   && n.OrderId == order.Id
+                                   && n.CreatedDate > now.AddHours(-24));
 
                 if (!notificationAlreadySent)
                 {
@@ -252,7 +252,8 @@ public class NotificationService : INotificationService
                         order.ApplicationUser,
                         NotificationType.SubscriptionExpiringSoon,
                         $"Subscription sẽ hết hạn trong {roundedDays} ngày",
-                        $"Gói dịch vụ {subscriptionNames} của bạn cho công ty {companyName} sẽ hết hạn vào {order.EndDate.Value:dd/MM/yyyy}. Vui lòng gia hạn để tránh gián đoạn dịch vụ."
+                        $"Gói dịch vụ {subscriptionNames} của bạn cho công ty {companyName} sẽ hết hạn vào {order.EndDate.Value:dd/MM/yyyy}. Vui lòng gia hạn để tránh gián đoạn dịch vụ.",
+                        order.Id
                     );
 
                     var emailSubject =
@@ -282,9 +283,10 @@ public class NotificationService : INotificationService
             {
                 // Check if we've already sent an expiration notification in the last 24 hours
                 var expirationNotificationSent = await notificationRepo.GetQueryable()
-                    .AnyAsync(n => n.UserId == order.UserID &&
-                                   n.NotificationType == NotificationType.SubscriptionExpired &&
-                                   n.CreatedDate > now.AddHours(-24));
+                    .AnyAsync(n => n.UserId == order.UserID
+                                   && n.NotificationType == NotificationType.SubscriptionExpired
+                                   && n.OrderId == order.Id
+                                   && n.CreatedDate > now.AddHours(-24));
 
                 if (!expirationNotificationSent)
                 {
@@ -295,7 +297,8 @@ public class NotificationService : INotificationService
                         order.ApplicationUser,
                         NotificationType.SubscriptionExpired,
                         "Subscription đã hết hạn",
-                        $"Gói dịch vụ {subscriptionNames} cho công ty {companyName} đã hết hạn. Các thiết bị và cửa sẽ bị vô hiệu hóa. Vui lòng gia hạn để tiếp tục sử dụng dịch vụ."
+                        $"Gói dịch vụ {subscriptionNames} cho công ty {companyName} đã hết hạn. Các thiết bị và cửa sẽ bị vô hiệu hóa. Vui lòng gia hạn để tiếp tục sử dụng dịch vụ.",
+                        order.Id
                     );
 
                     var emailSubject = "THÔNG BÁO QUAN TRỌNG: Subscription của bạn đã hết hạn";
@@ -330,14 +333,14 @@ public class NotificationService : INotificationService
         }
     }
 
-    private async Task CreateNotificationAsync(ApplicationUser user, NotificationType notificationType, string title,
-        string message)
+    private async Task CreateNotificationAsync(ApplicationUser user, NotificationType notificationType, string title, string message, Guid? orderId = null)
     {
         var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
 
         var notification = new Notification
         {
             UserId = user.Id,
+            OrderId = orderId,
             NotificationType = notificationType,
             Title = title,
             Message = message,

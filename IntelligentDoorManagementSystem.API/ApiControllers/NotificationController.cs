@@ -83,11 +83,4 @@ public class NotificationController : ControllerBase
             ));
         }
     }
-    
-    [HttpPost("check-subscriptions")]
-    public async Task<IActionResult> CheckSubscriptionExpirations()
-    {
-        await _notificationService.CheckSubscriptionExpirationsAsync();
-        return Ok(new { message = "Subscription expiration check initiated successfully." });
-    }
 }

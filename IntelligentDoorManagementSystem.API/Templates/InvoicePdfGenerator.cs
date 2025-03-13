@@ -101,7 +101,7 @@ public static class InvoicePdfGenerator
                         .Bold()
                         .Underline();
 
-// Table với khoảng cách được điều chỉnh
+                    // Table với khoảng cách được điều chỉnh
                     col.Item().MinimalBox().Table(table =>
                     {
                         // Định nghĩa cột với khoảng cách tốt hơn

@@ -214,6 +214,7 @@ public class AuthService : IAuthService
 
         var user = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>()
             .GetQueryable()
+            .Where((u => u.IsDeleted == false))
             .SingleOrDefaultAsync(u => u.Email == loginRequest.Email);
 
         if (user == null)
@@ -283,6 +284,7 @@ public class AuthService : IAuthService
 
         var employee = await _unitOfWork.GetRepositoryByEntity<Employee>()
             .GetQueryable()
+            .Where(e => e.IsDeleted == false)
             .Include(e => e.Customer)
             .Include(e => e.Company)
             .FirstOrDefaultAsync(e =>

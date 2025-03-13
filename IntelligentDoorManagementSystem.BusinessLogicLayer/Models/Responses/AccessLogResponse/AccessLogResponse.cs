@@ -8,7 +8,6 @@ public class AccessLogResponse
     public Guid Id { get; set; }
     public Guid GateID { get; set; }
     public Guid CompanyId { get; set; }
-    public Guid EmployeeFaceID { get; set; }
     public Guid? EmployeeID { get; set; }
     public Guid? TimeSlotID { get; set; }
     public bool AccessGranted { get; set; }

@@ -10,4 +10,6 @@ public interface IDeviceService : IBaseService<Device, DeviceDetailResponse, Cre
 {
     Task<BaseResponse<DeviceDetailResponse>> AssignBatchToGateAsync(Guid id, List<AssignDeviceBatchRequest> batchRequest);
     Task<BaseResponse<List<GateDetailResponse>>> GetAllActiveGatesAsync(CancellationToken cancellationToken = default);
+    Task EnableDevicesAndGatesAsync(Company company);
+    Task DisableDevicesAndGatesAsync(Order order);
 }

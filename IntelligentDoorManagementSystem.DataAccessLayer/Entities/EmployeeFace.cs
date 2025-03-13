@@ -14,7 +14,5 @@ public class EmployeeFace : BaseEntity
     public FaceStatus Status { get; set; }
     public DateTime ValidFrom { get; set; }
     public DateTime ValidTo { get; set; }
-
-    public virtual ICollection<AccessLog> AccessLogs { get; set; }
     public virtual Employee Employee { get; set; }
 }

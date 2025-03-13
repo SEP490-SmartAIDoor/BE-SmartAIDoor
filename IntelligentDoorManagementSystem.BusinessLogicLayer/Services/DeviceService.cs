@@ -195,6 +195,119 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         }
     }
 
+    public async Task EnableDevicesAndGatesAsync(Company company)
+    {
+        var deviceRepo = _unitOfWork.GetRepositoryByEntity<Device>();
+        var devices = await deviceRepo.GetQueryable()
+            .Where(d => d.DeviceAssignments.Any(da =>
+                da.Gate.GateAssignments.Any(ga => ga.Room.Location.Company.Id == company.Id)))
+            .ToListAsync();
+
+        foreach (var device in devices)
+        {
+            if (device.Status != DeviceStatus.AVAILABLE)
+            {
+                device.Status = DeviceStatus.AVAILABLE;
+                deviceRepo.Update(device);
+            }
+        }
+
+        var gateAssignmentRepo = _unitOfWork.GetRepositoryByEntity<GateAssignment>();
+        var roomRepo = _unitOfWork.GetRepositoryByEntity<Room>();
+        var rooms = await roomRepo.GetQueryable()
+            .Include(r => r.GateAssignments)
+            .Where(r => r.Location.Company.Id == company.Id)
+            .ToListAsync();
+
+        foreach (var room in rooms)
+        {
+            foreach (var gateAssignment in room.GateAssignments)
+            {
+                if (gateAssignment.IsDeleted)
+                {
+                    gateAssignment.IsDeleted = false;
+                    gateAssignmentRepo.Update(gateAssignment);
+                }
+            }
+        }
+
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task DisableDevicesAndGatesAsync(Order order)
+    {
+        try
+        {
+            await _unitOfWork.ExecuteInTransactionAsync(async () =>
+            {
+                var companyRepo = _unitOfWork.GetRepositoryByEntity<Company>();
+                var roomRepo = _unitOfWork.GetRepositoryByEntity<Room>();
+                var gateAssignmentRepo = _unitOfWork.GetRepositoryByEntity<GateAssignment>();
+                var deviceRepo = _unitOfWork.GetRepositoryByEntity<Device>();
+
+                var company = await companyRepo.GetQueryable()
+                    .Include(c => c.Location)
+                    .FirstOrDefaultAsync(c => c.Id == order.CompanyId);
+
+                if (company == null)
+                {
+                    _logger.LogWarning("Company not found for Order {OrderId}", order.Id);
+                    return;
+                }
+
+                var location = company.Location;
+                if (location == null)
+                {
+                    _logger.LogWarning("Location not found for Company {CompanyId}", company.Id);
+                    return;
+                }
+
+                var rooms = await roomRepo.GetQueryable()
+                    .Include(r => r.GateAssignments)
+                    .Where(r => r.LocationID == location.Id)
+                    .ToListAsync();
+
+                var gateIds = rooms.SelectMany(r => r.GateAssignments)
+                    .Select(ga => ga.GateID)
+                    .Distinct()
+                    .ToList();
+
+                foreach (var room in rooms)
+                {
+                    foreach (var gateAssignment in room.GateAssignments.ToList())
+                    {
+                        await gateAssignmentRepo.DeleteAsync(gateAssignment.Id);
+                        _logger.LogInformation("Deleted Gate Assignment {GateAssignmentId} for Room {RoomId}",
+                            gateAssignment.Id, room.Id);
+                    }
+                }
+
+                await _unitOfWork.SaveChangesAsync();
+
+                var devices = await deviceRepo.GetQueryable()
+                    .Where(d => d.DeviceAssignments.Any(da => gateIds.Contains(da.GateID)))
+                    .ToListAsync();
+
+                foreach (var device in devices)
+                {
+                    device.Status = DeviceStatus.INACTIVE;
+                    await deviceRepo.UpdateAsync(device);
+                    _logger.LogInformation("Deactivated Device {DeviceId}", device.Id);
+                }
+
+                await _unitOfWork.SaveChangesAsync();
+
+                _logger.LogInformation("Successfully disabled gate assignments and devices for Company {CompanyId}",
+                    company.Id);
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error disabling devices and gate assignments for Order {OrderId}", order.Id);
+            throw;
+        }
+    }
+
     public override async Task<BaseListResponse<DeviceDetailResponse>> GetPagedListAsync(
         Expression<Func<Device, bool>> filter = null,
         string searchTerm = null,

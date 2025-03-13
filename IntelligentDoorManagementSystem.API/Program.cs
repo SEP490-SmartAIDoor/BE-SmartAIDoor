@@ -1,6 +1,9 @@
 ﻿using System.Text;
 using System.Text.Json.Serialization;
+using BusinessLogicLayer.ServiceContracts;
 using FluentValidation.AspNetCore;
+using Hangfire;
+using Hangfire.MemoryStorage;
 using IntelligentDoorManagementSystem.API.Middlewares;
 using IntelligentDoorManagementSystem.API.OperationFilters;
 using IntelligentDoorManagementSystem.API.SignalR;
@@ -25,15 +28,14 @@ QuestPDF.Settings.License = LicenseType.Community;
 builder.Services.AddStackExchangeRedisCache(options =>
 {
     options.Configuration = builder.Configuration["RedisServer"];
-    options.ConfigurationOptions = new StackExchange.Redis.ConfigurationOptions
-    {
-        ConnectTimeout = 500,
-        SyncTimeout = 1000,
-        ResponseTimeout = 1000,
-        ConnectRetry = 1,
-        AbortOnConnectFail = false
-    };
 });
+
+// HangFire
+builder.Services.AddHangfire(config =>
+{
+    config.UseMemoryStorage();
+});
+builder.Services.AddHangfireServer();
 
 // Add DAL and BLL services
 builder.Services.AddDataAccessLayer(builder.Configuration);
@@ -184,6 +186,14 @@ catch (Exception ex)
 }
 
 var app = builder.Build();
+
+app.UseHangfireDashboard();
+
+RecurringJob.AddOrUpdate<INotificationService>(
+    "check-subscription-expirations", 
+    service => service.CheckSubscriptionExpirationsAsync(), 
+    Cron.Daily(1, 0) 
+);
 
 app.UseExceptionHandlingMiddleware();
 

@@ -9,13 +9,13 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class GateController : BaseController<Gate, GateDetailResponse, CreateOrUpdateGateRequest>
+public class GateController : BaseController<Gate, GateDetailResponse, CreateOrUpdateGateRequest, IGateService>
 {
     private readonly IGateService _gateService;
 
     public GateController(
         IGateService gateService,
-        ILogger<BaseController<Gate, GateDetailResponse, CreateOrUpdateGateRequest>> logger) :
+        ILogger<BaseController<Gate, GateDetailResponse, CreateOrUpdateGateRequest, IGateService>> logger) :
         base(gateService, logger)
     {
         _gateService = gateService;

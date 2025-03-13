@@ -11,13 +11,13 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = "ADMIN")]
-public class DeviceController : BaseController<Device, DeviceDetailResponse, CreateOrUpdateDeviceRequest>
+public class DeviceController : BaseController<Device, DeviceDetailResponse, CreateOrUpdateDeviceRequest, IDeviceService>
 {
     private readonly IDeviceService _deviceService;
 
     public DeviceController(
         IDeviceService deviceService,
-        ILogger<BaseController<Device, DeviceDetailResponse, CreateOrUpdateDeviceRequest>> logger) :
+        ILogger<BaseController<Device, DeviceDetailResponse, CreateOrUpdateDeviceRequest, IDeviceService>> logger) :
         base(deviceService, logger)
     {
         _deviceService = deviceService;

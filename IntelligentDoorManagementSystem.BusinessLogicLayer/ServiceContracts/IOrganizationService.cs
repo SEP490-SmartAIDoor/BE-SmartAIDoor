@@ -12,5 +12,6 @@ namespace BusinessLogicLayer.ServiceContracts
 {
     public interface IOrganizationService
         : IBaseService<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>
-    { }
+    {
+    }
 }

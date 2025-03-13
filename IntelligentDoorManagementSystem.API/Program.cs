@@ -190,9 +190,9 @@ var app = builder.Build();
 app.UseHangfireDashboard();
 
 RecurringJob.AddOrUpdate<INotificationService>(
-    "check-subscription-expirations", 
-    service => service.CheckSubscriptionExpirationsAsync(), 
-    Cron.Daily(1, 0) 
+    "check-subscription-expirations",
+    service => service.CheckSubscriptionExpirationsAsync(),
+    Cron.Daily(1, 0)
 );
 
 app.UseExceptionHandlingMiddleware();

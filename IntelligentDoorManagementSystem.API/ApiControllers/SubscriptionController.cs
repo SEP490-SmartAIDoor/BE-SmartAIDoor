@@ -12,7 +12,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
     [ApiController]
     [Route("api/[controller]")]
     public class SubscriptionController
-        : BaseController<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>
+        : BaseController<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest, ISubscriptionService>
     {
         private readonly ISubscriptionService _service;
         private readonly CreateOrUpdateSubscriptionValidator _validator;
@@ -23,7 +23,8 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 BaseController<
                     Subscription,
                     SubscriptionResponse,
-                    CreateOrUpdateSubscriptionRequest
+                    CreateOrUpdateSubscriptionRequest,
+                    ISubscriptionService
                 >
             > logger
         )

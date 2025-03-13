@@ -14,18 +14,18 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
     [ApiController]
     [Route("api/companies")]
     public class CompanyController
-        : BaseController<Company, CompanyResponse, CreateOrUpdateCompanyRequest>
+        : BaseController<Company, CompanyResponse, CreateOrUpdateCompanyRequest, ICompanyService>
     {
-        private readonly ICompanyService _service;
+        private readonly ICompanyService _companyService;
         private readonly CreateOrUpdateCompanyValidator _validator;
 
         public CompanyController(
-            ICompanyService service,
-            ILogger<BaseController<Company, CompanyResponse, CreateOrUpdateCompanyRequest>> logger
+            ICompanyService companyService,
+            ILogger<BaseController<Company, CompanyResponse, CreateOrUpdateCompanyRequest, ICompanyService>> logger
         )
-            : base(service, logger)
+            : base(companyService, logger)
         {
-            _service = service;
+            _companyService = companyService;
             _validator = new CreateOrUpdateCompanyValidator();
         }
 
@@ -48,7 +48,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                     );
                 }
 
-                var response = await _service.CreateAsync(request);
+                var response = await _companyService.CreateAsync(request);
                 if (!response.Success)
                     return BadRequest(response);
 
@@ -84,7 +84,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                     );
                 }
 
-                var response = await _service.UpdateAsync(id, request);
+                var response = await _companyService.UpdateAsync(id, request);
                 if (!response.Success)
                     return BadRequest(response);
 
@@ -108,7 +108,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         {
             try
             {
-                var response = await _service.GetAllAsync(cancellationToken);
+                var response = await _companyService.GetAllAsync(cancellationToken);
                 if (!response.Success)
                     return BadRequest(response);
 
@@ -132,7 +132,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         {
             try
             {
-                var response = await _service.GetCompaniesByOrganizationIdAsync(organizationId);
+                var response = await _companyService.GetCompaniesByOrganizationIdAsync(organizationId);
                 if (!response.Success)
                     return BadRequest(response);
 
@@ -158,7 +158,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         {
             try
             {
-                var response = await _service.DeleteAsync(id);
+                var response = await _companyService.DeleteAsync(id);
                 if (!response.Success)
                     return BadRequest(response);
 
@@ -182,7 +182,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         {
             try
             {
-                var response = await _service.GetPagedListAsync(
+                var response = await _companyService.GetPagedListAsync(
                     searchTerm: searchTerm,
                     orderBy: orderBy,
                     pageIndex: pageIndex,
@@ -214,7 +214,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         {
             try
             {
-                var response = await _service.GetPagedListAsync(
+                var response = await _companyService.GetPagedListAsync(
                     filter: c => c.OrganizationID == organizationId,
                     searchTerm: searchTerm,
                     orderBy: orderBy,
@@ -241,7 +241,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         {
             try
             {
-                var response = await _service.GetCompanyByOrganizationIdWithExpiryAsync(organizationId);
+                var response = await _companyService.GetCompanyByOrganizationIdWithExpiryAsync(organizationId);
                 if (!response.Success)
                     return BadRequest(response);
 

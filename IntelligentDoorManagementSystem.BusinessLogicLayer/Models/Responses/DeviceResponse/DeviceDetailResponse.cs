@@ -12,7 +12,6 @@ public record DeviceDetailResponse(
     DeviceStatus Status,
     double Price,
     DateTime ManufactureDate,
-    DateTime? LastMaintenanceDate,
     int TotalQuantity,
     int TotalAssigned,
     List<DeviceAssignmentResponse>? DeviceAssignments
@@ -20,7 +19,7 @@ public record DeviceDetailResponse(
 {
     public DeviceDetailResponse() : this(
         default, default, default, default, default, default
-        , default, default, default, default, default, default)
+        , default, default, default, default, default)
     {
     }
 }

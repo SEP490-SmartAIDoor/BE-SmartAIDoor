@@ -51,7 +51,7 @@ public class GateMappingProfile : Profile
             .ForMember(dest => dest.GateAssignments,
                 opt => opt.MapFrom(src => src.GateAssignments));
 
-        CreateMap<GateAssignment, GateAssignmentResponse>()
+        CreateMap<RoomGate, GateAssignmentResponse>()
             .ForMember(dest => dest.RoomID,
                 opt => opt.MapFrom(src => src.RoomID))
             .ForMember(dest => dest.RoomNumber,

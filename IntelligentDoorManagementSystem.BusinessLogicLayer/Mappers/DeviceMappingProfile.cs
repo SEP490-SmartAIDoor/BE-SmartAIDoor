@@ -43,8 +43,6 @@ public class DeviceMappingProfile : Profile
                 opt => opt.MapFrom(src => src.Price))
             .ForMember(dest => dest.ManufactureDate,
                 opt => opt.MapFrom(src => src.ManufactureDate))
-            .ForMember(dest => dest.LastMaintenanceDate,
-                opt => opt.MapFrom(src => src.LastMaintenanceDate))
             .ForMember(dest => dest.TotalQuantity,
                 opt => opt.MapFrom(src => src.TotalQuantity))
             .ForMember(dest => dest.TotalAssigned,
@@ -52,7 +50,7 @@ public class DeviceMappingProfile : Profile
             .ForMember(dest => dest.DeviceAssignments,
                 opt => opt.MapFrom(src => src.DeviceAssignments));
 
-        CreateMap<DeviceAssignment, DeviceAssignmentResponse>()
+        CreateMap<GateDevice, DeviceAssignmentResponse>()
             .ForMember(dest => dest.GateID,
                 opt => opt.MapFrom(src => src.Gate.Id))
             .ForMember(dest => dest.GateName,
@@ -64,11 +62,12 @@ public class DeviceMappingProfile : Profile
             .ForMember(dest => dest.CompanyName,
                 opt => opt.MapFrom(src => src.Gate.GateAssignments.SingleOrDefault().Room.Location.Company.CompanyName))
             .ForMember(dest => dest.OrganizationName,
-                opt => opt.MapFrom(src =>
-                    src.Gate.GateAssignments.SingleOrDefault().Room.Location.Company.Organization.OrganizationName))
+                opt => opt.MapFrom(src => src.Gate.GateAssignments.SingleOrDefault().Room.Location.Company.Organization.OrganizationName))
             .ForMember(dest => dest.AssignedQuantity,
                 opt => opt.MapFrom(src => src.AssignedQuantity))
-            .ForMember(dest => dest.InstallDate,
-                opt => opt.MapFrom(src => src.InstallDate));
+            .ForMember(dest => dest.StartDate,
+                opt => opt.MapFrom(src => src.StartDate))
+            .ForMember(dest => dest.EndDate,
+                opt => opt.MapFrom(src => src.EndDate));
     }
 }

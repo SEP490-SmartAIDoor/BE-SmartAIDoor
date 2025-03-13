@@ -2,7 +2,7 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
-public class GateAssignment : BaseEntity
+public class RoomGate : BaseEntity
 {
     public Guid GateID { get; set; }
     public Guid RoomID { get; set; }

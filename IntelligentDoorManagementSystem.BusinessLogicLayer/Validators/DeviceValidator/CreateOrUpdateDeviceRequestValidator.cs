@@ -43,11 +43,5 @@ public class CreateOrUpdateDeviceRequestValidator : AbstractValidator<CreateOrUp
                                                  || status.Value == DeviceStatus.MAINTENANCE)))
             .WithMessage("Trạng thái phải là AVAILABLE, INSTALLED, hoặc MAINTENANCE")
             .When(x => x.Status.HasValue);
-
-        RuleFor(x => x.LastMaintenanceDate)
-            .LessThanOrEqualTo(DateTime.UtcNow).WithMessage("Ngày bảo trì cuối cùng không thể ở tương lai")
-            .GreaterThanOrEqualTo(x => x.ManufactureDate)
-            .WithMessage("Ngày bảo trì cuối cùng không thể sớm hơn ngày sản xuất")
-            .When(x => x.LastMaintenanceDate.HasValue);
     }
 }

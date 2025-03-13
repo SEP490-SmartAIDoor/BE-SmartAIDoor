@@ -29,6 +29,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
     private readonly IValidator<AssignDeviceBatchRequest> _assignDeviceValidator;
     private readonly IBaseRepository<Gate> _gateRepository;
     private readonly IBaseRepository<Role> _roleRepository;
+    private readonly IBaseRepository<ApplicationUser> _userRepository;
 
     public DeviceService(
         IUnitOfWork unitOfWork,
@@ -47,6 +48,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         _assignDeviceValidator = assignDeviceValidator;
         _gateRepository = _unitOfWork.GetRepositoryByEntity<Gate>();
         _roleRepository = _unitOfWork.GetRepositoryByEntity<Role>();
+        _userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
     }
 
     public override async Task<BaseResponse<List<DeviceDetailResponse>>> GetAllAsync(
@@ -71,7 +73,6 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             d.Status,
                             d.Price,
                             d.ManufactureDate,
-                            d.LastMaintenanceDate,
                             d.TotalQuantity,
                             d.DeviceAssignments.Sum(da => da.AssignedQuantity),
                             d.DeviceAssignments.Select(da => new DeviceAssignmentResponse(
@@ -83,7 +84,8 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                                 da.Gate.GateAssignments.SingleOrDefault().Room.Location.Company.Organization
                                     .OrganizationName,
                                 da.AssignedQuantity,
-                                da.InstallDate
+                                da.StartDate,
+                                da.EndDate
                             )).ToList()
                         ))
                         .ToListAsync(cancellationToken);
@@ -119,7 +121,6 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             d.Status,
                             d.Price,
                             d.ManufactureDate,
-                            d.LastMaintenanceDate,
                             d.TotalQuantity,
                             d.DeviceAssignments.Sum(da => da.AssignedQuantity),
                             d.DeviceAssignments.Select(da => new DeviceAssignmentResponse(
@@ -131,7 +132,8 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                                 da.Gate.GateAssignments.SingleOrDefault().Room.Location.Company.Organization
                                     .OrganizationName,
                                 da.AssignedQuantity,
-                                da.InstallDate
+                                da.StartDate,
+                                da.EndDate
                             )).ToList()
                         ))
                         .SingleOrDefaultAsync();
@@ -212,7 +214,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             }
         }
 
-        var gateAssignmentRepo = _unitOfWork.GetRepositoryByEntity<GateAssignment>();
+        var gateAssignmentRepo = _unitOfWork.GetRepositoryByEntity<RoomGate>();
         var roomRepo = _unitOfWork.GetRepositoryByEntity<Room>();
         var rooms = await roomRepo.GetQueryable()
             .Include(r => r.GateAssignments)
@@ -242,7 +244,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             {
                 var companyRepo = _unitOfWork.GetRepositoryByEntity<Company>();
                 var roomRepo = _unitOfWork.GetRepositoryByEntity<Room>();
-                var gateAssignmentRepo = _unitOfWork.GetRepositoryByEntity<GateAssignment>();
+                var gateAssignmentRepo = _unitOfWork.GetRepositoryByEntity<RoomGate>();
                 var deviceRepo = _unitOfWork.GetRepositoryByEntity<Device>();
 
                 var company = await companyRepo.GetQueryable()
@@ -358,7 +360,6 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             d.Status,
                             d.Price,
                             d.ManufactureDate,
-                            d.LastMaintenanceDate,
                             d.TotalQuantity,
                             d.DeviceAssignments.Sum(da => da.AssignedQuantity),
                             d.DeviceAssignments.Select(da => new DeviceAssignmentResponse(
@@ -370,7 +371,8 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                                 da.Gate.GateAssignments.SingleOrDefault().Room.Location.Company.Organization
                                     .OrganizationName,
                                 da.AssignedQuantity,
-                                da.InstallDate
+                                da.StartDate,
+                                da.EndDate
                             )).ToList()
                         ))
                         .ToListAsync(cancellationToken);
@@ -421,11 +423,18 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 return BaseResponse<DeviceDetailResponse>.ErrorResult(
                     $"Thiết bị với số sê-ri {request.SerialNumber} đã tồn tại");
             }
+            
+            var adminUser = await GetAdminUser();
+            if (adminUser == null)
+            {
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Không tìm thấy người dùng ADMIN");
+            }
 
             var device = _mapper.Map<Device>(request);
             device.Code = GenerateCode(typeof(Device).Name.ToUpper());
             device.CreatedDate = GetLocalTime();
             device.CreatedBy = await GetAdminRoleName();
+            device.UserID = adminUser.Id;
 
             await _repository.AddAsync(device);
             var result = await _unitOfWork.SaveChangesAsync();
@@ -491,6 +500,12 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 return BaseResponse<DeviceDetailResponse>.ErrorResult(
                     $"Không thể giảm số lượng xuống dưới số thiết bị đã được phân công ({totalAssigned})");
             }
+            
+            var adminUser = await GetAdminUser();
+            if (adminUser == null)
+            {
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Không tìm thấy người dùng ADMIN");
+            }
 
             _mapper.Map(request, device);
 
@@ -507,6 +522,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
 
             device.LastUpdatedDate = GetLocalTime();
             device.LastUpdatedBy = await GetAdminRoleName();
+            device.UserID = adminUser.Id;
 
             await _repository.UpdateAsync(device);
             var result = await _unitOfWork.SaveChangesAsync();
@@ -597,7 +613,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             if (gates.Count != gateIds.Count)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Không tìm thấy một hoặc nhiều cổng");
 
-            var deviceAssignmentRepo = _unitOfWork.GetRepositoryByEntity<DeviceAssignment>();
+            var deviceAssignmentRepo = _unitOfWork.GetRepositoryByEntity<GateDevice>();
             var now = GetLocalTime();
             var userId = await GetAdminRoleName();
 
@@ -635,15 +651,18 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                         existingAssignment.AssignedQuantity += request.Quantity;
                         existingAssignment.LastUpdatedDate = now;
                         existingAssignment.LastUpdatedBy = userId;
+                        existingAssignment.StartDate = request.StartDate;
+                        existingAssignment.EndDate = request.EndDate;
                     }
                     else
                     {
-                        var newAssignment = new DeviceAssignment
+                        var newAssignment = new GateDevice
                         {
                             DeviceID = device.Id,
                             GateID = request.GateID,
                             AssignedQuantity = request.Quantity,
-                            InstallDate = request.InstallDate,
+                            StartDate = request.StartDate,
+                            EndDate = request.EndDate,
                             InstalledBy = userId,
                             CreatedDate = now,
                             CreatedBy = userId
@@ -748,6 +767,31 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
     {
         await InvalidateCache(GetAllItemsCacheKey());
         await InvalidatePagedCache();
+    }
+    
+    private async Task<ApplicationUser> GetAdminUser()
+    {
+        try
+        {
+            var adminRole = await _roleRepository.GetQueryable()
+                .FirstOrDefaultAsync(r => r.RoleName == "ADMIN");
+
+            if (adminRole == null)
+            {
+                _logger.LogError("Admin role not found");
+                return null;
+            }
+
+            var adminUser = await _userRepository.GetQueryable()
+                .FirstOrDefaultAsync(u => u.UserRoles.Any(ur => ur.RoleID == adminRole.Id));
+
+            return adminUser;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting admin user");
+            return null;
+        }
     }
 
     private async Task<string> GetAdminRoleName()

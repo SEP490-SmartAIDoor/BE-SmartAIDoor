@@ -30,7 +30,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
     private readonly IValidator<AssignGateBatchRequest> _assignGateValidator;
     private readonly IBaseRepository<Room> _roomRepository;
     private readonly IBaseRepository<Role> _roleRepository;
-    private readonly IBaseRepository<GateAssignment> _gateAssignmentRepository;
+    private readonly IBaseRepository<RoomGate> _gateAssignmentRepository;
 
     public GateService(
         IUnitOfWork unitOfWork,
@@ -49,7 +49,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         _assignGateValidator = assignGateValidator;
         _roomRepository = _unitOfWork.GetRepositoryByEntity<Room>();
         _roleRepository = _unitOfWork.GetRepositoryByEntity<Role>();
-        _gateAssignmentRepository = _unitOfWork.GetRepositoryByEntity<GateAssignment>();
+        _gateAssignmentRepository = _unitOfWork.GetRepositoryByEntity<RoomGate>();
     }
 
     public override async Task<BaseResponse<GateDetailResponse>> GetByIdAsync(Guid id)
@@ -428,7 +428,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                     }
                     else
                     {
-                        var newAssignment = new GateAssignment
+                        var newAssignment = new RoomGate
                         {
                             GateID = gate.Id,
                             RoomID = request.RoomID,

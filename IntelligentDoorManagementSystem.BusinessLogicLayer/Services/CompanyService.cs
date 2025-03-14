@@ -570,6 +570,9 @@ namespace BusinessLogicLayer.Services
                     .Include(c => c.Location)
                     .Include(c => c.Orders)
                     .ThenInclude(o => o.OrderSubscriptions)
+                    .ThenInclude(os => os.Subscription)
+                    .Include(c => c.Orders)
+                    .ThenInclude(o => o.Payment)
                     .Where(c => c.OrganizationID == organizationId && !c.IsDeleted)
                     .ToListAsync();
 
@@ -601,7 +604,6 @@ namespace BusinessLogicLayer.Services
                     $"Lỗi khi lấy danh sách Company: {ex.Message}");
             }
         }
-
 
         #region Helper Methods
 

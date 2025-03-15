@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IAccessLogService, AccessLogService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ICompanyAIService, CompanyAIService>();
+        services.AddScoped<IRoomService, RoomService>();
 
         // HttpContextAccessor
         services.AddHttpContextAccessor();

@@ -109,31 +109,15 @@ public class EmailService : IEmailService
 
     private async Task<string> GetEmailTemplateAsync(string templateFileName)
     {
-        string cacheKey = $"EmailTemplate_{templateFileName}";
-        var template = await _cache.GetStringAsync(cacheKey);
-        if (!string.IsNullOrEmpty(template))
-        {
-            return template;
-        }
-
         var templatePath = Path.Combine(Directory.GetCurrentDirectory(), "Templates", templateFileName);
         if (!File.Exists(templatePath))
         {
             throw new FileNotFoundException("Không tìm thấy email template.", templatePath);
         }
-
-        template = await File.ReadAllTextAsync(templatePath);
-
-        var cacheOptions = new DistributedCacheEntryOptions
-        {
-            AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1)
-        };
-
-        await _cache.SetStringAsync(cacheKey, template, cacheOptions);
-
+        var template = await File.ReadAllTextAsync(templatePath);
         return template;
     }
-
+    
     public async Task<string> GenerateExpirationEmailContentAsync(string userName, string subscriptionNames,
         int daysRemaining,
         DateTime expirationDate, string companyName, Guid companyId, Guid organizationId)

@@ -43,7 +43,7 @@ namespace BusinessLogicLayer.Services
                         return existingJobId;
                     }
 
-                    _logger.LogInformation($"Lên lịch job training mới cho công ty {companyId} để chạy sau 30 phút");
+                    _logger.LogInformation($"Lên lịch job training mới cho công ty {companyId} để chạy sau 60 phút");
 
                     // Lên lịch job sử dụng Hangfire
                     var jobId = BackgroundJob.Schedule(

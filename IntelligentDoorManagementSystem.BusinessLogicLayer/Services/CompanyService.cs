@@ -63,6 +63,7 @@ namespace BusinessLogicLayer.Services
                     async () =>
                     {
                         var query = _repository.GetQueryable()
+                            .AsSplitQuery()
                             .Include(c => c.Organization)
                             .Include(c => c.CompanyType)
                             .Include(c => c.Location)
@@ -101,6 +102,8 @@ namespace BusinessLogicLayer.Services
                     async () =>
                     {
                         var query = _repository.GetQueryable()
+                            .AsSplitQuery()
+                            .AsNoTracking()
                             .Include(c => c.Organization)
                             .Include(c => c.CompanyType)
                             .Include(c => c.Location)
@@ -149,6 +152,8 @@ namespace BusinessLogicLayer.Services
                     async () =>
                     {
                         var query = _repository.GetQueryable()
+                            .AsSplitQuery()
+                            .AsNoTracking()
                             .Include(c => c.Organization)
                             .Include(c => c.CompanyType)
                             .Include(c => c.Location)
@@ -339,6 +344,8 @@ namespace BusinessLogicLayer.Services
                 }
 
                 var company = await _repository.GetQueryable()
+                    .AsSplitQuery()
+                    .AsNoTracking()
                     .Include(c => c.Organization)
                     .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
@@ -499,6 +506,8 @@ namespace BusinessLogicLayer.Services
                 }
 
                 var company = await _repository.GetQueryable()
+                    .AsSplitQuery()
+                    .AsNoTracking()
                     .Include(c => c.Organization)
                     .Include(c => c.Location)
                     .FirstOrDefaultAsync(c => c.Id == companyId && !c.IsDeleted);
@@ -565,6 +574,8 @@ namespace BusinessLogicLayer.Services
                 var thresholdDate = today.AddDays(3);
 
                 var companies = await _repository.GetQueryable()
+                    .AsSplitQuery()
+                    .AsNoTracking()
                     .Include(c => c.Organization)
                     .Include(c => c.CompanyType)
                     .Include(c => c.Location)

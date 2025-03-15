@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using BusinessLogicLayer.ServiceContracts;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Configuration;
+using BusinessLogicLayer.Events;
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers
 {
@@ -19,6 +20,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         private readonly IHubContext<AITrainingHub> _trainingHubContext;
         private readonly IHubContext<ModelUpdateHub> _modelUpdateHubContext;
         private readonly ICompanyAIService _companyAIService;
+        private readonly ITrainingEventService _trainingEventService;
         private readonly ILogger<CompanyAIController> _logger;
         private readonly IConfiguration _configuration;
 
@@ -26,6 +28,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             IHubContext<AITrainingHub> trainingHubContext,
             IHubContext<ModelUpdateHub> modelUpdateHubContext,
             ICompanyAIService companyAIService,
+            ITrainingEventService trainingEventService,
             ILogger<CompanyAIController> logger,
             IConfiguration configuration)
         {
@@ -34,10 +37,15 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             _companyAIService = companyAIService;
             _logger = logger;
             _configuration = configuration;
+            _trainingEventService = trainingEventService;
+
+            _trainingEventService.TrainingStarted += OnTrainingStarted;
+            _trainingEventService.TrainingCompleted += OnTrainingCompleted;
+            _trainingEventService.ModelDeployed += OnModelDeployed;
         }
 
         [HttpPost("{companyId}/train")]
-        [Authorize(Roles = "CUSTOMER")]
+        [Authorize(Roles = "CUSTOMER,ADMIN")]
         public async Task<IActionResult> StartTraining(Guid companyId, [FromBody] TrainingRequestDto request)
         {
             try
@@ -52,8 +60,8 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                     return BadRequest(new { success = false, message = result.Message });
                 }
 
-                await _trainingHubContext.Clients.All.SendAsync("StartTraining", companyId.ToString(), request.ModelVersion, result.CompanyModelId);
-                _logger.LogInformation($"Sent StartTraining notification via SignalR for company {companyId} with model ID {result.CompanyModelId}");
+                // await _trainingHubContext.Clients.All.SendAsync("StartTraining", companyId.ToString(), request.ModelVersion, result.CompanyModelId);
+                // _logger.LogInformation($"Sent StartTraining notification via SignalR for company {companyId} with model ID {result.CompanyModelId}");
 
                 return Ok(new
                 {
@@ -70,7 +78,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpGet("{companyId}/models")]
-        [Authorize(Roles = "CUSTOMER")]
+        [Authorize(Roles = "CUSTOMER,ADMIN")]
         public async Task<IActionResult> GetCompanyModels(Guid companyId)
         {
             try
@@ -95,7 +103,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpGet("{companyId}/training-status")]
-        [Authorize(Roles = "CUSTOMER")]
+        [Authorize(Roles = "CUSTOMER,ADMIN")]
         public async Task<IActionResult> GetTrainingStatus(Guid companyId)
         {
             try
@@ -120,7 +128,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpPost("{companyId}/models/{modelId}/deploy")]
-        [Authorize(Roles = "CUSTOMER")]
+        [Authorize(Roles = "CUSTOMER,ADMIN")]
         public async Task<IActionResult> DeployModel(Guid companyId, Guid modelId)
         {
             try
@@ -136,8 +144,8 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 }
 
                 // Send SignalR notification to devices to update their model
-                await _modelUpdateHubContext.Clients.All.SendAsync("ModelDeployment", companyId.ToString(), modelId.ToString());
-                _logger.LogInformation($"Sent ModelDeployment notification via SignalR for company {companyId}, model {modelId}");
+                // await _modelUpdateHubContext.Clients.All.SendAsync("ModelDeployment", companyId.ToString(), modelId.ToString());
+                // _logger.LogInformation($"Sent ModelDeployment notification via SignalR for company {companyId}, model {modelId}");
 
                 return Ok(new
                 {
@@ -211,6 +219,78 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 return StatusCode(500, new { success = false, message = $"An error occurred: {ex.Message}" });
             }
         }
+
+        #region Event Handler
+        // Xử lý sự kiện training bắt đầu
+        private async void OnTrainingStarted(object sender, TrainingStartedEventArgs e)
+        {
+            try
+            {
+                _logger.LogInformation($"Received TrainingStarted event for company {e.CompanyId}, model ID {e.ModelId}");
+
+                if (e.ModelId.HasValue)
+                {
+                    // Gửi thông báo đến tất cả clients qua SignalR
+                    await _trainingHubContext.Clients.All.SendAsync(
+                        "StartTraining",
+                        e.CompanyId.ToString(),
+                        e.ModelVersion,
+                        e.ModelId.Value.ToString()
+                    );
+
+                    _logger.LogInformation($"Sent StartTraining notification via SignalR for company {e.CompanyId}, model ID {e.ModelId}");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error handling TrainingStarted event for company {e.CompanyId}");
+            }
+        }
+
+        // Xử lý sự kiện training hoàn thành
+        private async void OnTrainingCompleted(object sender, TrainingCompletedEventArgs e)
+        {
+            try
+            {
+                _logger.LogInformation($"Received TrainingCompleted event for company {e.CompanyId}, model ID {e.ModelId}");
+
+                // Gửi thông báo đến tất cả clients qua SignalR
+                await _trainingHubContext.Clients.All.SendAsync(
+                    "TrainingCompleted",
+                    e.CompanyId.ToString(),
+                    e.ModelId.ToString()
+                );
+
+                _logger.LogInformation($"Sent TrainingCompleted notification via SignalR for company {e.CompanyId}, model ID {e.ModelId}");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error handling TrainingCompleted event for company {e.CompanyId}");
+            }
+        }
+
+        // Xử lý sự kiện model được triển khai
+        private async void OnModelDeployed(object sender, ModelDeployedEventArgs e)
+        {
+            try
+            {
+                _logger.LogInformation($"Received ModelDeployed event for company {e.CompanyId}, model ID {e.ModelId}");
+
+                // Gửi thông báo đến tất cả clients qua SignalR
+                await _modelUpdateHubContext.Clients.All.SendAsync(
+                    "ModelDeployment",
+                    e.CompanyId.ToString(),
+                    e.ModelId.ToString()
+                );
+
+                _logger.LogInformation($"Sent ModelDeployment notification via SignalR for company {e.CompanyId}, model ID {e.ModelId}");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error handling ModelDeployed event for company {e.CompanyId}");
+            }
+        }
+        #endregion
     }
 
     public class TrainingRequestDto

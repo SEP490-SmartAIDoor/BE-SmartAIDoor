@@ -51,7 +51,7 @@ namespace BusinessLogicLayer.Services
                     cacheKey,
                     async () =>
                     {
-                        var query = _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable().Include(s => s.Companies)
+                        var query = _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable().AsSplitQuery().Include(s => s.Companies)
                             .Where(o => !o.IsDeleted);
 
                         if (!IsUserAdmin())
@@ -86,7 +86,7 @@ namespace BusinessLogicLayer.Services
                     cacheKey,
                     async () =>
                     {
-                        var query = _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable().Include(o => o.Companies)
+                        var query = _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable().AsSplitQuery().Include(o => o.Companies)
                             .Where(o => o.Id == id && !o.IsDeleted);
 
                         if (!IsUserAdmin())
@@ -131,7 +131,7 @@ namespace BusinessLogicLayer.Services
                     cacheKey,
                     async () =>
                     {
-                        var query = _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable().Include(o => o.Companies)
+                        var query = _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable().AsSplitQuery().Include(o => o.Companies)
                             .Where(o => !o.IsDeleted);
 
                         if (!IsUserAdmin())
@@ -292,6 +292,7 @@ namespace BusinessLogicLayer.Services
             try
             {
                 var organization = await _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable()
+                    .AsSplitQuery()
                     .Include(c => c.Companies)
                     .FirstOrDefaultAsync(o => o.Id == id && !o.IsDeleted);
 

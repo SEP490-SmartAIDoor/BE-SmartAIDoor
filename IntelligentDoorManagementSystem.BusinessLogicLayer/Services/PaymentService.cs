@@ -149,7 +149,7 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
             var invoiceRepo = _unitOfWork.GetRepositoryByEntity<Invoice>();
             var existingInvoice = await invoiceRepo.GetQueryable()
                 .FirstOrDefaultAsync(i => i.OrderID == order.Id);
-            if(existingInvoice == null)
+            if (existingInvoice == null)
             {
                 var invoice = new Invoice
                 {

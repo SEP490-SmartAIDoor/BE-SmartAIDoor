@@ -33,7 +33,7 @@ public class AccessLogController : ControllerBase
     {
         try
         {
-            var response = await _accessLogService.GetAccessLogsByGateId(gateId ,pageNumber, pageSize, sortBy,
+            var response = await _accessLogService.GetAccessLogsByGateId(gateId, pageNumber, pageSize, sortBy,
                 sortDirection, searchTerm);
             return Ok(response);
         }
@@ -73,7 +73,7 @@ public class AccessLogController : ControllerBase
         try
         {
             var response = await _accessLogService.CreateAccessLogAsync(request);
-            if(response.Success)
+            if (response.Success)
             {
                 await _hubContext.Clients.All.SendAsync("ReceiveAccessLog", response.Data);
             }
@@ -99,7 +99,7 @@ public class AccessLogController : ControllerBase
     {
         try
         {
-            var response = await _accessLogService.GetAccessLogsByCompanyId(companyId ,pageNumber, pageSize, sortBy,
+            var response = await _accessLogService.GetAccessLogsByCompanyId(companyId, pageNumber, pageSize, sortBy,
                 sortDirection, searchTerm);
             return Ok(response);
         }

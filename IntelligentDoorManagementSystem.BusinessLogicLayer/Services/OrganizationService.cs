@@ -25,7 +25,6 @@ namespace BusinessLogicLayer.Services
         private readonly ILogger<BaseService<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>> _logger;
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IValidator<CreateOrUpdateOrganizationRequest> _organizationValidator;
-        private readonly IBaseRepository<ApplicationUser> _userRepository;
 
         public OrganizationService(
             IUnitOfWork unitOfWork,
@@ -40,7 +39,6 @@ namespace BusinessLogicLayer.Services
             _logger = logger;
             _httpContextAccessor = httpContextAccessor;
             _organizationValidator = organizationValidator;
-            _userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
         }
 
         public override async Task<BaseResponse<List<OrganizationResponse>>> GetAllAsync(
@@ -53,7 +51,7 @@ namespace BusinessLogicLayer.Services
                     cacheKey,
                     async () =>
                     {
-                        var query = _repository.GetQueryable().Include(s => s.Companies)
+                        var query = _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable().AsSplitQuery().Include(s => s.Companies)
                             .Where(o => !o.IsDeleted);
 
                         if (!IsUserAdmin())
@@ -88,7 +86,7 @@ namespace BusinessLogicLayer.Services
                     cacheKey,
                     async () =>
                     {
-                        var query = _repository.GetQueryable().Include(o => o.Companies)
+                        var query = _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable().AsSplitQuery().Include(o => o.Companies)
                             .Where(o => o.Id == id && !o.IsDeleted);
 
                         if (!IsUserAdmin())
@@ -133,7 +131,7 @@ namespace BusinessLogicLayer.Services
                     cacheKey,
                     async () =>
                     {
-                        var query = _repository.GetQueryable().Include(o => o.Companies)
+                        var query = _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable().AsSplitQuery().Include(o => o.Companies)
                             .Where(o => !o.IsDeleted);
 
                         if (!IsUserAdmin())
@@ -209,7 +207,7 @@ namespace BusinessLogicLayer.Services
                 organization.LastUpdatedDate = GetLocalTime();
                 organization.LastUpdatedBy = userPersonName;
 
-                await _repository.AddAsync(organization);
+                await _unitOfWork.GetRepositoryByEntity<Organization>().AddAsync(organization);
                 var result = await _unitOfWork.SaveChangesAsync();
 
                 if (!result)
@@ -246,7 +244,7 @@ namespace BusinessLogicLayer.Services
                     return BaseResponse<OrganizationResponse>.ErrorResult(errors);
                 }
 
-                var organization = await _repository.GetQueryable()
+                var organization = await _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable()
                     .FirstOrDefaultAsync(o => o.Id == id && !o.IsDeleted);
 
                 if (organization == null)
@@ -268,7 +266,7 @@ namespace BusinessLogicLayer.Services
                 organization.LastUpdatedDate = GetLocalTime();
                 organization.LastUpdatedBy = userPersonName;
 
-                await _repository.UpdateAsync(organization);
+                await _unitOfWork.GetRepositoryByEntity<Organization>().UpdateAsync(organization);
                 var result = await _unitOfWork.SaveChangesAsync();
 
                 if (!result)
@@ -293,7 +291,8 @@ namespace BusinessLogicLayer.Services
         {
             try
             {
-                var organization = await _repository.GetQueryable()
+                var organization = await _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable()
+                    .AsSplitQuery()
                     .Include(c => c.Companies)
                     .FirstOrDefaultAsync(o => o.Id == id && !o.IsDeleted);
 
@@ -326,7 +325,7 @@ namespace BusinessLogicLayer.Services
                 organization.LastUpdatedDate = GetLocalTime();
                 organization.LastUpdatedBy = userPersonName;
 
-                await _repository.UpdateAsync(organization);
+                await _unitOfWork.GetRepositoryByEntity<Organization>().UpdateAsync(organization);
                 var result = await _unitOfWork.SaveChangesAsync();
 
                 if (!result)
@@ -376,7 +375,7 @@ namespace BusinessLogicLayer.Services
 
         private async Task<string> GetUserPersonName(Guid userId)
         {
-            var user = await _userRepository.GetQueryable()
+            var user = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>().GetQueryable()
                 .FirstOrDefaultAsync(u => u.Id == userId);
 
             if (user == null)

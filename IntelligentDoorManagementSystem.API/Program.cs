@@ -21,6 +21,7 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using StackExchange.Redis;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
 using IntelligentDoorManagementSystem.API.Hubs;
+using Hangfire.Dashboard;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,6 +29,14 @@ QuestPDF.Settings.License = LicenseType.Community;
 builder.Services.AddStackExchangeRedisCache(options =>
 {
     options.Configuration = builder.Configuration["RedisServer"];
+    options.ConfigurationOptions = new StackExchange.Redis.ConfigurationOptions
+    {
+        ConnectTimeout = 500,
+        SyncTimeout = 1000,
+        ResponseTimeout = 1000,
+        ConnectRetry = 1,
+        AbortOnConnectFail = false
+    };
 });
 
 // HangFire
@@ -145,6 +154,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 maxRetryCount: 10,
                 maxRetryDelay: TimeSpan.FromSeconds(30),
                 errorNumbersToAdd: null)
+            .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)
     )
 );
 
@@ -187,12 +197,15 @@ catch (Exception ex)
 
 var app = builder.Build();
 
-app.UseHangfireDashboard();
+app.UseHangfireDashboard("/hangfire", new DashboardOptions
+{
+    Authorization = new[] { new AllowAllConnectionsFilter() }
+});
 
 RecurringJob.AddOrUpdate<INotificationService>(
-    "check-subscription-expirations", 
-    service => service.CheckSubscriptionExpirationsAsync(), 
-    Cron.Daily(1, 0) 
+    "check-subscription-expirations",
+    service => service.CheckSubscriptionExpirationsAsync(),
+    Cron.Daily(1, 0)
 );
 
 app.UseExceptionHandlingMiddleware();
@@ -219,3 +232,14 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+#region AllowAllConnectionsFilter
+public class AllowAllConnectionsFilter : IDashboardAuthorizationFilter
+{
+    public bool Authorize(DashboardContext context)
+    {
+        // In production, restrict access to admins only
+        return true;
+    }
+}
+#endregion

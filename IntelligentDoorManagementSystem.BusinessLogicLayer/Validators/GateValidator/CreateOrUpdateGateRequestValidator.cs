@@ -26,10 +26,6 @@ public class CreateOrUpdateGateRequestValidator : AbstractValidator<CreateOrUpda
                 .IsInEnum().WithMessage("Invalid gate status");
         });
 
-        RuleFor(x => x.LastMaintenanceDate)
-            .LessThanOrEqualTo(DateTime.UtcNow).WithMessage("Last maintenance date cannot be in the future")
-            .When(x => x.LastMaintenanceDate.HasValue);
-
         RuleFor(x => x.Quantity)
             .GreaterThan(0).WithMessage("Quantity must be greater than 0")
             .LessThanOrEqualTo(1000).WithMessage("Quantity cannot exceed 1000 units");

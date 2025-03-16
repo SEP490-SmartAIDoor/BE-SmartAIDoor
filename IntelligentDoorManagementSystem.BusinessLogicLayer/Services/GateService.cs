@@ -31,6 +31,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
     private readonly IBaseRepository<Room> _roomRepository;
     private readonly IBaseRepository<Role> _roleRepository;
     private readonly IBaseRepository<RoomGate> _gateAssignmentRepository;
+    private readonly IBaseRepository<Organization> _organizationRepository;
 
     public GateService(
         IUnitOfWork unitOfWork,
@@ -50,428 +51,11 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         _roomRepository = _unitOfWork.GetRepositoryByEntity<Room>();
         _roleRepository = _unitOfWork.GetRepositoryByEntity<Role>();
         _gateAssignmentRepository = _unitOfWork.GetRepositoryByEntity<RoomGate>();
+        _organizationRepository = _unitOfWork.GetRepositoryByEntity<Organization>();
     }
 
-    public override async Task<BaseResponse<GateDetailResponse>> GetByIdAsync(Guid id)
-    {
-        try
-        {
-            var cacheKey = GetItemCacheKey(id);
-            var gate = await GetFromCacheOrDatabase<GateDetailResponse>(
-                cacheKey,
-                async () =>
-                {
-                    var gateFromDb = await _repository.GetQueryable()
-                        .Where(g => g.Id == id && !g.IsDeleted)
-                        .Select(g => new GateDetailResponse(
-                            g.Id,
-                            g.GateName,
-                            g.Status,
-                            g.Price,
-                            g.Model,
-                            g.LastMaintenanceDate,
-                            g.TotalQuantity,
-                            g.GateAssignments.Sum(ga => ga.AssignedQuantity),
-                            g.GateAssignments.Select(ga => new GateAssignmentResponse(
-                                ga.Room.Id,
-                                ga.Room.RoomNumber,
-                                ga.Room.Floor,
-                                ga.Room.Location.Address,
-                                ga.Room.Location.Company.CompanyName,
-                                ga.Room.Location.Company.Organization.OrganizationName,
-                                ga.InstallDate,
-                                ga.AssignedQuantity,
-                                ga.AssignedPermissionLevel,
-                                ga.AssignedGateDirection
-                            )).ToList()
-                        ))
-                        .SingleOrDefaultAsync();
-
-                    if (gateFromDb == null)
-                        return null;
-
-                    return gateFromDb;
-                });
-
-            if (gate == null)
-                return BaseResponse<GateDetailResponse>.ErrorResult($"Gate not found");
-
-            return BaseResponse<GateDetailResponse>.SuccessResult(gate);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error in GetByIdAsync for Gate with ID {Id}", id);
-            return BaseResponse<GateDetailResponse>.ErrorResult($"Error retrieving gate");
-        }
-    }
-
-    public override async Task<BaseListResponse<GateDetailResponse>> GetPagedListAsync(
-        Expression<Func<Gate, bool>> filter = null,
-        string searchTerm = null,
-        string orderBy = null,
-        string includeProperties = null,
-        int pageIndex = 1,
-        int pageSize = 10,
-        CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            var cacheKey = GetPagedCacheKey(pageIndex, pageSize, filter?.ToString(), orderBy, searchTerm);
-
-            var pagedResult = await GetFromCacheOrDatabase<BaseListResponse<GateDetailResponse>>(
-                cacheKey,
-                async () =>
-                {
-                    var query = _repository.GetQueryable()
-                        .Where(g => !g.IsDeleted);
-
-                    if (!string.IsNullOrWhiteSpace(searchTerm))
-                    {
-                        searchTerm = searchTerm.Trim().ToLower();
-                        var searchFilter = BuildSearchTermFilter(searchTerm);
-                        if (searchFilter != null)
-                        {
-                            query = query.Where(searchFilter);
-                        }
-                    }
-
-                    if (filter != null)
-                    {
-                        query = query.Where(filter);
-                    }
-
-                    var totalCount = await query.CountAsync(cancellationToken);
-
-                    var gates = await query
-                        .OrderByDescending(g => g.CreatedDate)
-                        .Skip((pageIndex - 1) * pageSize)
-                        .Take(pageSize)
-                        .Select(g => new GateDetailResponse(
-                            g.Id,
-                            g.GateName,
-                            g.Status,
-                            g.Price,
-                            g.Model,
-                            g.LastMaintenanceDate,
-                            g.TotalQuantity,
-                            g.GateAssignments.Sum(ga => ga.AssignedQuantity),
-                            g.GateAssignments.Select(ga => new GateAssignmentResponse(
-                                ga.Room.Id,
-                                ga.Room.RoomNumber,
-                                ga.Room.Floor,
-                                ga.Room.Location.Address,
-                                ga.Room.Location.Company.CompanyName,
-                                ga.Room.Location.Company.Organization.OrganizationName,
-                                ga.InstallDate,
-                                ga.AssignedQuantity,
-                                ga.AssignedPermissionLevel,
-                                ga.AssignedGateDirection
-                            )).ToList()
-                        ))
-                        .ToListAsync(cancellationToken);
-
-                    return BaseListResponse<GateDetailResponse>.SuccessResult(
-                        data: gates,
-                        totalCount: totalCount,
-                        pageSize: pageSize,
-                        currentPage: pageIndex
-                    );
-                });
-
-            return pagedResult;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error in GetPagedListAsync for Gate");
-            return BaseListResponse<GateDetailResponse>.ErrorResult("Error retrieving paged gate list");
-        }
-    }
-
-    public override async Task<BaseResponse<GateDetailResponse>> CreateAsync(CreateOrUpdateGateRequest request)
-    {
-        try
-        {
-            if (!IsUserAdmin())
-            {
-                return BaseResponse<GateDetailResponse>.ErrorResult("Only ADMIN can create gates");
-            }
-
-            if (request == null)
-                throw new ArgumentNullException(nameof(request));
-
-            ValidationResult createOrUpdateGateRequestValidationResult =
-                await _createOrUpdateGateValidator.ValidateAsync(request);
-            if (!createOrUpdateGateRequestValidationResult.IsValid)
-            {
-                string errors = string.Join(", ",
-                    createOrUpdateGateRequestValidationResult.Errors
-                        .Select(temp => temp.ErrorMessage));
-                throw new ArgumentException(errors);
-            }
-
-            // Check if gate with same name exists
-            if (await _repository.GetQueryable()
-                    .AnyAsync(g => g.GateName == request.GateName && !g.IsDeleted))
-            {
-                return BaseResponse<GateDetailResponse>.ErrorResult(
-                    $"Gate with name {request.GateName} already exists");
-            }
-
-            var gate = _mapper.Map<Gate>(request);
-            // if (gate.PermissionLevel == default)
-            // {
-            //     gate.PermissionLevel = PermissionLevel.BASIC;
-            // }
-
-            gate.Code = GenerateCode(typeof(Gate).Name.ToUpper());
-            gate.CreatedDate = GetLocalTime();
-            gate.CreatedBy = await GetAdminRoleName();
-
-            await _repository.AddAsync(gate);
-            var result = await _unitOfWork.SaveChangesAsync();
-            if (!result)
-                return BaseResponse<GateDetailResponse>.ErrorResult("Error saving gate");
-
-            await InvalidateAllGateCache();
-
-            return BaseResponse<GateDetailResponse>.SuccessResult(
-                null,
-                $"Gate {gate.GateName} has been successfully created"
-            );
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error creating gate");
-            return BaseResponse<GateDetailResponse>.ErrorResult("Error creating gate");
-        }
-    }
-
-    public override async Task<BaseResponse<GateDetailResponse>> UpdateAsync(
-        Guid id,
-        CreateOrUpdateGateRequest request)
-    {
-        try
-        {
-            if (!IsUserAdmin())
-            {
-                return BaseResponse<GateDetailResponse>.ErrorResult("Only ADMIN can update gates");
-            }
-
-            if (request == null)
-                throw new ArgumentNullException(nameof(request));
-
-            ValidationResult createOrUpdateGateRequestValidationResult =
-                await _createOrUpdateGateValidator.ValidateAsync(request);
-            if (!createOrUpdateGateRequestValidationResult.IsValid)
-            {
-                string errors = string.Join(", ",
-                    createOrUpdateGateRequestValidationResult.Errors
-                        .Select(temp => temp.ErrorMessage));
-                throw new ArgumentException(errors);
-            }
-
-            var gate = await _repository.GetQueryable()
-                .Include(g => g.GateAssignments)
-                .FirstOrDefaultAsync(g => g.Id == id);
-
-            if (gate == null)
-                return BaseResponse<GateDetailResponse>.ErrorResult("Gate not found");
-
-            if (gate.GateName != request.GateName &&
-                await _repository.GetQueryable()
-                    .AnyAsync(g => g.GateName == request.GateName && !g.IsDeleted))
-            {
-                return BaseResponse<GateDetailResponse>.ErrorResult(
-                    $"Gate with name {request.GateName} already exists");
-            }
-
-            int totalAssigned = gate.GateAssignments.Sum(ga => ga.AssignedQuantity);
-            if (request.Quantity < totalAssigned)
-            {
-                return BaseResponse<GateDetailResponse>.ErrorResult(
-                    $"Cannot reduce quantity below number of assigned gates ({totalAssigned})");
-            }
-
-            _mapper.Map(request, gate);
-
-            if (request.GateStatus.HasValue)
-            {
-                if (request.GateStatus == GateStatus.MAINTENANCE && totalAssigned > 0)
-                {
-                    return BaseResponse<GateDetailResponse>.ErrorResult(
-                        "Cannot set gate to maintenance while it has assigned units");
-                }
-
-                gate.Status = request.GateStatus.Value;
-            }
-
-            gate.LastUpdatedDate = GetLocalTime();
-            gate.LastUpdatedBy = await GetAdminRoleName();
-
-            await _repository.UpdateAsync(gate);
-            var result = await _unitOfWork.SaveChangesAsync();
-            if (!result)
-                return BaseResponse<GateDetailResponse>.ErrorResult("Error updating gate");
-
-            await InvalidateAllGateCache();
-
-            return BaseResponse<GateDetailResponse>.SuccessResult(
-                null,
-                "Gate updated successfully"
-            );
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error updating gate with ID {Id}", id);
-            return BaseResponse<GateDetailResponse>.ErrorResult("Error updating gate");
-        }
-    }
-
-    public async Task<BaseResponse<GateDetailResponse>> AssignBatchToRoomAsync(
-        Guid id,
-        List<AssignGateBatchRequest> batchRequest)
-    {
-        try
-        {
-            if (!IsUserAdmin())
-            {
-                return BaseResponse<GateDetailResponse>.ErrorResult("Only ADMIN can assign gates");
-            }
-
-            if (batchRequest == null)
-                throw new ArgumentNullException(nameof(batchRequest));
-
-            foreach (var request in batchRequest)
-            {
-                ValidationResult assignGateRequestValidationResult =
-                    await _assignGateValidator.ValidateAsync(request);
-                if (!assignGateRequestValidationResult.IsValid)
-                {
-                    string errors = string.Join(", ",
-                        assignGateRequestValidationResult.Errors
-                            .Select(temp => temp.ErrorMessage));
-                    throw new ArgumentException(errors);
-                }
-            }
-
-            var gate = await _repository.GetQueryable()
-                .Include(g => g.GateAssignments)
-                .FirstOrDefaultAsync(g => g.Id == id && !g.IsDeleted);
-
-            if (gate == null)
-                return BaseResponse<GateDetailResponse>.ErrorResult("Gate not found");
-
-            // Check if enough gates are available
-            int totalCurrentlyAssigned = gate.GateAssignments.Sum(ga => ga.AssignedQuantity);
-            int totalNewRequested = batchRequest.Sum(r => r.Quantity);
-            int availableQuantity = gate.TotalQuantity - totalCurrentlyAssigned;
-
-            if (availableQuantity < totalNewRequested)
-                return BaseResponse<GateDetailResponse>.ErrorResult(
-                    $"Not enough available gates. Requested: {totalNewRequested}, Available: {availableQuantity}");
-
-            if (gate.Status != GateStatus.ACTIVE)
-                return BaseResponse<GateDetailResponse>.ErrorResult(
-                    $"Gate {gate.GateName} is not active and cannot be installed");
-
-            var roomIds = batchRequest.Select(r => r.RoomID).Distinct().ToList();
-            var rooms = await _roomRepository.GetQueryable()
-                .Where(r => roomIds.Contains(r.Id) && !r.IsDeleted)
-                .Select(r => new
-                {
-                    Room = r,
-                    LocationInfo = new
-                    {
-                        Location = r.Location,
-                        Company = r.Location.Company,
-                        Organization = r.Location.Company.Organization
-                    },
-                    GateAssignments = r.GateAssignments.Where(ga => !ga.IsDeleted)
-                })
-                .ToListAsync();
-
-            if (rooms.Count != roomIds.Count)
-                return BaseResponse<GateDetailResponse>.ErrorResult("One or more rooms not found");
-
-            var now = GetLocalTime();
-            var userId = await GetAdminRoleName();
-
-            foreach (var roomInfo in rooms)
-            {
-                var room = roomInfo.Room;
-
-                if (roomInfo.LocationInfo?.Company == null)
-                    return BaseResponse<GateDetailResponse>.ErrorResult(
-                        $"Room {room.RoomNumber} must belong to a valid company location");
-
-                // Get all requests for this room
-                var requestsForRoom = batchRequest.Where(r => r.RoomID == room.Id).ToList();
-                foreach (var request in requestsForRoom)
-                {
-                    var existingAssignment = gate.GateAssignments.FirstOrDefault(ga => ga.RoomID == room.Id);
-
-                    if (existingAssignment != null)
-                    {
-                        // Nếu đã có assignment, kiểm tra cấu hình có khớp với request không
-                        if (existingAssignment.AssignedPermissionLevel != request.PermissionLevel ||
-                            existingAssignment.AssignedGateDirection != request.Direction)
-                        {
-                            return BaseResponse<GateDetailResponse>.ErrorResult(
-                                $"Configuration mismatch for room {room.RoomNumber}. " +
-                                $"Existing assignment uses PermissionLevel '{existingAssignment.AssignedPermissionLevel}' and GateDirection '{existingAssignment.AssignedGateDirection}', " +
-                                $"but request has PermissionLevel '{request.PermissionLevel}' and GateDirection '{request.Direction}'.");
-                        }
-
-                        existingAssignment.AssignedQuantity += request.Quantity;
-                        existingAssignment.LastUpdatedDate = now;
-                        existingAssignment.LastUpdatedBy = userId;
-                    }
-                    else
-                    {
-                        var newAssignment = new RoomGate
-                        {
-                            GateID = gate.Id,
-                            RoomID = request.RoomID,
-                            AssignedQuantity = request.Quantity,
-                            InstallDate = request.InstallDate,
-                            InstalledBy = userId,
-                            CreatedDate = now,
-                            CreatedBy = await GetAdminRoleName(),
-                            AssignedPermissionLevel = request.PermissionLevel,
-                            AssignedGateDirection = request.Direction
-                        };
-                        await _gateAssignmentRepository.AddAsync(newAssignment);
-                        gate.GateAssignments.Add(newAssignment);
-                    }
-                }
-            }
-
-            int totalFinalAssigned = gate.GateAssignments.Sum(ga => ga.AssignedQuantity);
-
-            gate.LastUpdatedDate = now;
-            gate.LastUpdatedBy = userId;
-
-            await _repository.UpdateAsync(gate);
-            var result = await _unitOfWork.SaveChangesAsync();
-            if (!result)
-                return BaseResponse<GateDetailResponse>.ErrorResult("Error assigning gates");
-
-            await InvalidateCache(GetAllItemsCacheKey(), GetItemCacheKey(id));
-
-            return BaseResponse<GateDetailResponse>.SuccessResult(
-                null,
-                $"Successfully assigned gates. Total assigned: {totalFinalAssigned}. " +
-                $"Remaining available: {gate.TotalQuantity - totalFinalAssigned}."
-            );
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error in AssignToRoomAsync for Gate with ID {Id}", id);
-            return BaseResponse<GateDetailResponse>.ErrorResult("Error assigning gate to room");
-        }
-    }
-
-    public async Task<BaseListResponse<GateDetailResponse>> GetGatesByRoom(Guid roomId, int pageNumber, int pageSize, string sortBy, string sortDirection, string searchTerm)
+    public async Task<BaseListResponse<GateDetailResponse>> GetGatesByRoom(Guid roomId, int pageNumber, int pageSize,
+        string sortBy, string sortDirection, string searchTerm)
     {
         var gateRepository = _unitOfWork.GetRepositoryByEntity<Gate>();
         var currentUserId = GetCurrentUserId();
@@ -521,16 +105,452 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         );
     }
 
+    public override async Task<BaseResponse<GateDetailResponse>> GetByIdAsync(Guid id)
+    {
+        try
+        {
+            var currentUserId = GetCurrentUserId();
+            var cacheKey = GetItemCacheKey(id);
+            var gate = await GetFromCacheOrDatabase<GateDetailResponse>(
+                cacheKey,
+                async () =>
+                {
+                    var gateFromDb = await _repository.GetQueryable()
+                        .Where(g => g.Id == id && !g.IsDeleted &&
+                                    (g.CreatedBy == currentUserId.ToString() ||
+                                     g.GateAssignments.Any(ga =>
+                                         ga.Room.Location.Company.Organization.UserID == currentUserId)))
+                        .Select(g => new GateDetailResponse(
+                            g.Id,
+                            g.GateName,
+                            g.Status,
+                            g.Price,
+                            g.Model,
+                            g.TotalQuantity,
+                            g.GateAssignments.Sum(ga => ga.AssignedQuantity),
+                            g.GateAssignments.Select(ga => new GateAssignmentResponse(
+                                ga.Room.Id,
+                                ga.Room.RoomNumber,
+                                ga.Room.Floor,
+                                ga.Room.Location.Address,
+                                ga.Room.Location.Company.CompanyName,
+                                ga.Room.Location.Company.Organization.OrganizationName,
+                                ga.InstallDate,
+                                ga.AssignedQuantity,
+                                ga.AssignedPermissionLevel,
+                                ga.AssignedGateDirection
+                            )).ToList()
+                        ))
+                        .SingleOrDefaultAsync();
+
+                    return gateFromDb;
+                });
+
+            if (gate == null)
+                return BaseResponse<GateDetailResponse>.ErrorResult("Gate not found or unauthorized");
+
+            return BaseResponse<GateDetailResponse>.SuccessResult(gate);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in GetByIdAsync for Gate with ID {Id}", id);
+            return BaseResponse<GateDetailResponse>.ErrorResult("Error retrieving gate");
+        }
+    }
+
+    public override async Task<BaseListResponse<GateDetailResponse>> GetPagedListAsync(
+        Expression<Func<Gate, bool>> filter = null,
+        string searchTerm = null,
+        string orderBy = null,
+        string includeProperties = null,
+        int pageIndex = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var cacheKey = GetPagedCacheKey(pageIndex, pageSize, filter?.ToString(), orderBy, searchTerm);
+
+            var pagedResult = await GetFromCacheOrDatabase<BaseListResponse<GateDetailResponse>>(
+                cacheKey,
+                async () =>
+                {
+                    var query = _repository.GetQueryable()
+                        .Where(g => !g.IsDeleted);
+
+                    if (!string.IsNullOrWhiteSpace(searchTerm))
+                    {
+                        searchTerm = searchTerm.Trim().ToLower();
+                        var searchFilter = BuildSearchTermFilter(searchTerm);
+                        if (searchFilter != null)
+                        {
+                            query = query.Where(searchFilter);
+                        }
+                    }
+
+                    if (filter != null)
+                    {
+                        query = query.Where(filter);
+                    }
+
+                    if (IsUserCustomer())
+                    {
+                        var currentUserId = GetCurrentUserId();
+                        var userPersonName = await GetUserPersonName(currentUserId.ToString());
+
+                        query = query.Where(g =>
+                            g.CreatedBy == userPersonName ||
+                            g.GateAssignments.Any(ga =>
+                                ga.Room.Location.Company.Organization.UserID == currentUserId));
+                    }
+
+                    var totalCount = await query.CountAsync(cancellationToken);
+
+                    var gates = await query
+                        .OrderByDescending(g => g.CreatedDate)
+                        .Skip((pageIndex - 1) * pageSize)
+                        .Take(pageSize)
+                        .Select(g => new GateDetailResponse(
+                            g.Id,
+                            g.GateName,
+                            g.Status,
+                            g.Price,
+                            g.Model,
+                            g.TotalQuantity,
+                            g.GateAssignments.Sum(ga => ga.AssignedQuantity),
+                            g.GateAssignments.Select(ga => new GateAssignmentResponse(
+                                ga.Room.Id,
+                                ga.Room.RoomNumber,
+                                ga.Room.Floor,
+                                ga.Room.Location.Address,
+                                ga.Room.Location.Company.CompanyName,
+                                ga.Room.Location.Company.Organization.OrganizationName,
+                                ga.InstallDate,
+                                ga.AssignedQuantity,
+                                ga.AssignedPermissionLevel,
+                                ga.AssignedGateDirection
+                            )).ToList()
+                        ))
+                        .ToListAsync(cancellationToken);
+
+                    return BaseListResponse<GateDetailResponse>.SuccessResult(
+                        data: gates,
+                        totalCount: totalCount,
+                        pageSize: pageSize,
+                        currentPage: pageIndex
+                    );
+                });
+
+            return pagedResult;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in GetPagedListAsync for Gate");
+            return BaseListResponse<GateDetailResponse>.ErrorResult("Error retrieving paged gate list");
+        }
+    }
+
+    public override async Task<BaseResponse<GateDetailResponse>> CreateAsync(CreateOrUpdateGateRequest request)
+    {
+        try
+        {
+            if (!IsUserCustomer())
+            {
+                return BaseResponse<GateDetailResponse>.ErrorResult("Only CUSTOMER can create gates");
+            }
+
+            if (request == null)
+                throw new ArgumentNullException(nameof(request));
+
+            ValidationResult createOrUpdateGateRequestValidationResult =
+                await _createOrUpdateGateValidator.ValidateAsync(request);
+            if (!createOrUpdateGateRequestValidationResult.IsValid)
+            {
+                string errors = string.Join(", ",
+                    createOrUpdateGateRequestValidationResult.Errors.Select(e => e.ErrorMessage));
+                throw new ArgumentException(errors);
+            }
+
+            var currentUserId = GetCurrentUserId();
+            var userPersonName = await GetUserPersonName(currentUserId.ToString());
+
+            if (await _repository.GetQueryable()
+                    .AnyAsync(g => g.GateName == request.GateName && !g.IsDeleted &&
+                                   g.CreatedBy == userPersonName))
+            {
+                return BaseResponse<GateDetailResponse>.ErrorResult(
+                    $"Gate with name {request.GateName} already exists");
+            }
+
+            var gate = _mapper.Map<Gate>(request);
+            gate.Code = GenerateCode(typeof(Gate).Name.ToUpper());
+            gate.CreatedDate = GetLocalTime();
+            gate.CreatedBy = userPersonName;
+
+            await _repository.AddAsync(gate);
+            var result = await _unitOfWork.SaveChangesAsync();
+            if (!result)
+                return BaseResponse<GateDetailResponse>.ErrorResult("Error saving gate");
+
+            await InvalidateAllGateCache();
+
+            return BaseResponse<GateDetailResponse>.SuccessResult(
+                null,
+                $"Gate {gate.GateName} has been successfully created"
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error creating gate");
+            return BaseResponse<GateDetailResponse>.ErrorResult("Error creating gate");
+        }
+    }
+
+    public override async Task<BaseResponse<GateDetailResponse>> UpdateAsync(
+        Guid id,
+        CreateOrUpdateGateRequest request)
+    {
+        try
+        {
+            if (!IsUserCustomer())
+            {
+                return BaseResponse<GateDetailResponse>.ErrorResult("Only CUSTOMER can update gates");
+            }
+
+            if (request == null)
+                throw new ArgumentNullException(nameof(request));
+
+            ValidationResult createOrUpdateGateRequestValidationResult =
+                await _createOrUpdateGateValidator.ValidateAsync(request);
+            if (!createOrUpdateGateRequestValidationResult.IsValid)
+            {
+                string errors = string.Join(", ",
+                    createOrUpdateGateRequestValidationResult.Errors.Select(e => e.ErrorMessage));
+                throw new ArgumentException(errors);
+            }
+
+            var currentUserId = GetCurrentUserId();
+            var userPersonName = await GetUserPersonName(currentUserId.ToString());
+            var gate = await _repository.GetQueryable()
+                .Include(g => g.GateAssignments)
+                .FirstOrDefaultAsync(g => g.Id == id && !g.IsDeleted &&
+                                          (g.CreatedBy == userPersonName ||
+                                           g.GateAssignments.Any(ga =>
+                                               ga.Room.Location.Company.Organization.UserID == currentUserId)));
+
+            if (gate == null)
+                return BaseResponse<GateDetailResponse>.ErrorResult("Gate not found or unauthorized");
+
+            if (gate.GateName != request.GateName &&
+                await _repository.GetQueryable()
+                    .AnyAsync(g => g.GateName == request.GateName && !g.IsDeleted &&
+                                   g.CreatedBy == userPersonName))
+            {
+                return BaseResponse<GateDetailResponse>.ErrorResult(
+                    $"Gate with name {request.GateName} already exists");
+            }
+
+            int totalAssigned = gate.GateAssignments.Sum(ga => ga.AssignedQuantity);
+            if (request.Quantity < totalAssigned)
+            {
+                return BaseResponse<GateDetailResponse>.ErrorResult(
+                    $"Cannot reduce quantity below number of assigned gates ({totalAssigned})");
+            }
+
+            _mapper.Map(request, gate);
+
+            if (request.GateStatus.HasValue)
+            {
+                if (request.GateStatus == GateStatus.MAINTENANCE && totalAssigned > 0)
+                {
+                    return BaseResponse<GateDetailResponse>.ErrorResult(
+                        "Cannot set gate to maintenance while it has assigned units");
+                }
+
+                gate.Status = request.GateStatus.Value;
+            }
+
+            gate.LastUpdatedDate = GetLocalTime();
+            gate.LastUpdatedBy = userPersonName;
+
+            await _repository.UpdateAsync(gate);
+            var result = await _unitOfWork.SaveChangesAsync();
+            if (!result)
+                return BaseResponse<GateDetailResponse>.ErrorResult("Error updating gate");
+
+            await InvalidateAllGateCache();
+
+            return BaseResponse<GateDetailResponse>.SuccessResult(
+                null,
+                "Gate updated successfully"
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating gate with ID {Id}", id);
+            return BaseResponse<GateDetailResponse>.ErrorResult("Error updating gate");
+        }
+    }
+
+    public async Task<BaseResponse<GateDetailResponse>> AssignBatchToRoomAsync(
+        Guid id,
+        List<AssignGateBatchRequest> batchRequest)
+    {
+        try
+        {
+            if (!IsUserCustomer())
+            {
+                return BaseResponse<GateDetailResponse>.ErrorResult("Only CUSTOMER can assign gates");
+            }
+
+            if (batchRequest == null)
+                throw new ArgumentNullException(nameof(batchRequest));
+
+            foreach (var request in batchRequest)
+            {
+                ValidationResult assignGateRequestValidationResult =
+                    await _assignGateValidator.ValidateAsync(request);
+                if (!assignGateRequestValidationResult.IsValid)
+                {
+                    string errors = string.Join(", ",
+                        assignGateRequestValidationResult.Errors.Select(e => e.ErrorMessage));
+                    throw new ArgumentException(errors);
+                }
+            }
+
+            var currentUserId = GetCurrentUserId();
+            var userPersonName = await GetUserPersonName(currentUserId.ToString());
+            var gate = await _repository.GetQueryable()
+                .Include(g => g.GateAssignments)
+                .FirstOrDefaultAsync(g => g.Id == id && !g.IsDeleted &&
+                                          (g.CreatedBy == userPersonName ||
+                                           g.GateAssignments.Any(ga =>
+                                               ga.Room.Location.Company.Organization.UserID == currentUserId)));
+
+            if (gate == null)
+                return BaseResponse<GateDetailResponse>.ErrorResult("Gate not found or unauthorized");
+
+            int totalCurrentlyAssigned = gate.GateAssignments.Sum(ga => ga.AssignedQuantity);
+            int totalNewRequested = batchRequest.Sum(r => r.Quantity);
+            int availableQuantity = gate.TotalQuantity - totalCurrentlyAssigned;
+
+            if (availableQuantity < totalNewRequested)
+                return BaseResponse<GateDetailResponse>.ErrorResult(
+                    $"Not enough available gates. Requested: {totalNewRequested}, Available: {availableQuantity}");
+
+            if (gate.Status != GateStatus.ACTIVE)
+                return BaseResponse<GateDetailResponse>.ErrorResult(
+                    $"Gate {gate.GateName} is not active and cannot be installed");
+
+            var roomIds = batchRequest.Select(r => r.RoomID).Distinct().ToList();
+            var rooms = await _roomRepository.GetQueryable()
+                .Where(r => roomIds.Contains(r.Id) && !r.IsDeleted &&
+                            r.Location.Company.Organization.UserID == currentUserId)
+                .Select(r => new
+                {
+                    Room = r,
+                    LocationInfo = new
+                    {
+                        Location = r.Location,
+                        Company = r.Location.Company,
+                        Organization = r.Location.Company.Organization
+                    },
+                    GateAssignments = r.GateAssignments.Where(ga => !ga.IsDeleted)
+                })
+                .ToListAsync();
+
+            if (rooms.Count != roomIds.Count)
+                return BaseResponse<GateDetailResponse>.ErrorResult("One or more rooms not found or unauthorized");
+
+            var now = GetLocalTime();
+
+            foreach (var roomInfo in rooms)
+            {
+                var room = roomInfo.Room;
+
+                if (roomInfo.LocationInfo?.Company == null)
+                    return BaseResponse<GateDetailResponse>.ErrorResult(
+                        $"Room {room.RoomNumber} must belong to a valid company location");
+
+                var requestsForRoom = batchRequest.Where(r => r.RoomID == room.Id).ToList();
+                foreach (var request in requestsForRoom)
+                {
+                    var existingAssignment = gate.GateAssignments.FirstOrDefault(ga => ga.RoomID == room.Id);
+                    if (existingAssignment != null)
+                    {
+                        if (existingAssignment.AssignedPermissionLevel != request.PermissionLevel ||
+                            existingAssignment.AssignedGateDirection != request.Direction)
+                        {
+                            return BaseResponse<GateDetailResponse>.ErrorResult(
+                                $"Configuration mismatch for room {room.RoomNumber}. " +
+                                $"Existing assignment uses PermissionLevel '{existingAssignment.AssignedPermissionLevel}' and GateDirection '{existingAssignment.AssignedGateDirection}', " +
+                                $"but request has PermissionLevel '{request.PermissionLevel}' and GateDirection '{request.Direction}'.");
+                        }
+
+                        existingAssignment.AssignedQuantity += request.Quantity;
+                        existingAssignment.LastUpdatedDate = now;
+                        existingAssignment.LastUpdatedBy = userPersonName;
+                    }
+                    else
+                    {
+                        var newAssignment = new RoomGate
+                        {
+                            GateID = gate.Id,
+                            RoomID = request.RoomID,
+                            AssignedQuantity = request.Quantity,
+                            InstallDate = request.InstallDate,
+                            InstalledBy = userPersonName,
+                            CreatedDate = now,
+                            CreatedBy = userPersonName,
+                            AssignedPermissionLevel = request.PermissionLevel,
+                            AssignedGateDirection = request.Direction
+                        };
+                        await _gateAssignmentRepository.AddAsync(newAssignment);
+                        gate.GateAssignments.Add(newAssignment);
+                    }
+                }
+            }
+
+            int totalFinalAssigned = gate.GateAssignments.Sum(ga => ga.AssignedQuantity);
+
+            gate.LastUpdatedDate = now;
+            gate.LastUpdatedBy = userPersonName;
+
+            await _repository.UpdateAsync(gate);
+            var result = await _unitOfWork.SaveChangesAsync();
+            if (!result)
+                return BaseResponse<GateDetailResponse>.ErrorResult("Error assigning gates");
+
+            await InvalidateCache(GetAllItemsCacheKey(), GetItemCacheKey(id));
+
+            return BaseResponse<GateDetailResponse>.SuccessResult(
+                null,
+                $"Successfully assigned gates. Total assigned: {totalFinalAssigned}. " +
+                $"Remaining available: {gate.TotalQuantity - totalFinalAssigned}."
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in AssignBatchToRoomAsync for Gate with ID {Id}", id);
+            return BaseResponse<GateDetailResponse>.ErrorResult("Error assigning gate to room");
+        }
+    }
+
     public override async Task<BaseResponse<bool>> DeleteAsync(Guid id)
     {
         try
         {
+            var currentUserId = GetCurrentUserId();
+            var userPersonName = await GetUserPersonName(currentUserId.ToString());
             var gate = await _repository.GetQueryable()
                 .Include(g => g.GateAssignments)
-                .FirstOrDefaultAsync(g => g.Id == id);
+                .FirstOrDefaultAsync(g => g.Id == id && !g.IsDeleted &&
+                                          (g.CreatedBy == userPersonName ||
+                                           g.GateAssignments.Any(ga =>
+                                               ga.Room.Location.Company.Organization.UserID == currentUserId)));
 
             if (gate == null)
-                return BaseResponse<bool>.ErrorResult("Gate not found");
+                return BaseResponse<bool>.ErrorResult("Gate not found or unauthorized");
 
             if (gate.GateAssignments.Any())
                 return BaseResponse<bool>.ErrorResult("Cannot delete gate that has assigned units");
@@ -558,27 +578,19 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         var user = _httpContextAccessor.HttpContext?.User;
         if (user == null || !user.Identity.IsAuthenticated)
         {
-            _logger.LogWarning("User is null or not authenticated");
-            throw new UnauthorizedAccessException("User not authenticated");
+            _logger.LogWarning("Người dùng là null hoặc chưa xác thực");
+            throw new UnauthorizedAccessException("Người dùng chưa xác thực");
         }
 
         return user;
     }
 
-    private Guid GetCurrentUserId()
-    {
-        return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
-    }
-
-    private bool IsUserAdmin()
+    private bool IsUserCustomer()
     {
         try
         {
             var user = GetAuthenticatedUser();
-            var isAdmin = user.IsInRole("ADMIN");
-            _logger.LogInformation("User roles: {Roles}",
-                string.Join(", ", user.Claims.Where(c => c.Type == ClaimTypes.Role).Select(c => c.Value)));
-            return isAdmin;
+            return user.IsInRole("CUSTOMER");
         }
         catch (UnauthorizedAccessException)
         {
@@ -586,41 +598,94 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         }
     }
 
-    private async Task<string> GetAdminRoleName()
+    private Guid GetCurrentUserId()
     {
-        try
-        {
-            var adminRole = await _roleRepository.GetQueryable()
-                .FirstOrDefaultAsync(r => r.RoleName == "ADMIN");
+        return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
+    }
 
-            return adminRole?.RoleName ?? "ADMIN";
-        }
-        catch (Exception ex)
+    private async Task<string> GetUserPersonName(string userId)
+    {
+        var user = await _unitOfWork
+            .GetRepositoryByEntity<ApplicationUser>()
+            .GetQueryable()
+            .FirstOrDefaultAsync(u => u.Id.ToString() == userId);
+
+        if (user == null)
         {
-            _logger.LogError(ex, "Error getting admin role name");
-            return "ADMIN";
+            throw new UnauthorizedAccessException("Không tìm thấy người dùng.");
         }
+
+        return user.PersonName;
     }
 
     private async Task InvalidateAllGateCache()
     {
-        await InvalidateCache(GetAllItemsCacheKey());
-        await InvalidatePagedCache();
+        try
+        {
+            await InvalidateCache(GetAllItemsCacheKey());
+            await InvalidateAllPagedCache();
+
+            _logger.LogInformation("Gate cache invalidated successfully");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error invalidating gate cache");
+        }
+    }
+
+    private async Task InvalidateAllPagedCache()
+    {
+        try
+        {
+            var keysToDelete = new List<string>();
+            for (int i = 1; i <= 10; i++)
+            {
+                keysToDelete.Add(GetPagedCacheKey(i, 10, null, null, null));
+            }
+
+            foreach (var key in keysToDelete)
+            {
+                await _cache.RemoveAsync(key);
+                _logger.LogInformation($"Removed cache key: {key}");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error invalidating paged cache");
+        }
     }
 
     protected override Expression<Func<Gate, bool>> BuildSearchTermFilter(string searchTerm)
     {
         return g => EF.Functions.Like(g.GateName ?? "", $"%{searchTerm}%") ||
-                    EF.Functions.Like(g.Model ?? "", $"%{searchTerm}%") ||
-                    g.GateAssignments.Any(ga =>
-                        EF.Functions.Like(ga.Room.RoomNumber ?? "", $"%{searchTerm}%")) ||
-                    g.GateAssignments.Any(ga =>
-                        EF.Functions.Like(ga.Room.Floor ?? "", $"%{searchTerm}%")) ||
-                    g.GateAssignments.Any(ga =>
-                        EF.Functions.Like(ga.Room.Location.Company.CompanyName ?? "", $"%{searchTerm}%")) ||
-                    g.GateAssignments.Any(ga =>
-                        EF.Functions.Like(ga.Room.Location.Company.Organization.OrganizationName ?? "",
-                            $"%{searchTerm}%"));
+                    EF.Functions.Like(g.Model ?? "", $"%{searchTerm}%");
+    }
+
+    private IQueryable<Gate> ApplyOrdering(IQueryable<Gate> query, string propertyName, bool isDescending)
+    {
+        switch (propertyName.ToLower())
+        {
+            case "gatename":
+                query = isDescending ? query.OrderByDescending(g => g.GateName) : query.OrderBy(g => g.GateName);
+                break;
+            case "price":
+                query = isDescending ? query.OrderByDescending(g => g.Price) : query.OrderBy(g => g.Price);
+                break;
+            case "status":
+                query = isDescending ? query.OrderByDescending(g => g.Status) : query.OrderBy(g => g.Status);
+                break;
+            case "model":
+                query = isDescending ? query.OrderByDescending(g => g.Model) : query.OrderBy(g => g.Model);
+                break;
+            case "createddate":
+                query = isDescending ? query.OrderByDescending(g => g.CreatedDate) : query.OrderBy(g => g.CreatedDate);
+                break;
+            default:
+                query = query.OrderByDescending(g => g.CreatedDate);
+                break;
+        }
+
+        return query;
     }
 
     #endregion

@@ -170,7 +170,6 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     g.Status,
                     g.Price,
                     g.Model,
-                    g.LastMaintenanceDate,
                     g.TotalQuantity,
                     g.GateAssignments.Sum(ga => ga.AssignedQuantity),
                     g.GateAssignments.Select(ga => new GateAssignmentResponse(

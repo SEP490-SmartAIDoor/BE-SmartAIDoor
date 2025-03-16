@@ -8,6 +8,5 @@ public class CreateOrUpdateGateRequest : BaseRequest
     public double Price { get; set; }
     public string Model { get; set; }
     public GateStatus? GateStatus { get; set; }
-    public DateTime? LastMaintenanceDate { get; set; }
     public int Quantity { get; set; }
 }

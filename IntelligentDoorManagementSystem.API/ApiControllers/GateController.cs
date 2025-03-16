@@ -9,6 +9,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = "CUSTOMER")]
 public class GateController : BaseController<Gate, GateDetailResponse, CreateOrUpdateGateRequest>
 {
     private readonly IGateService _gateService;
@@ -22,7 +23,6 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
     }
 
     [HttpPost]
-    [Authorize(Roles = "ADMIN")]
     public override async Task<ActionResult<BaseResponse<GateDetailResponse>>> Create(
         [FromBody] CreateOrUpdateGateRequest request)
     {
@@ -42,7 +42,6 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
     }
 
     [HttpPut("{id}")]
-    [Authorize(Roles = "ADMIN")]
     public override async Task<ActionResult<BaseResponse<GateDetailResponse>>> Update(
         Guid id,
         [FromBody] CreateOrUpdateGateRequest request)
@@ -63,7 +62,6 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
     }
 
     [HttpPost("{id}/batch")]
-    [Authorize(Roles = "ADMIN")]
     public async Task<ActionResult<BaseResponse<GateDetailResponse>>> AssignDeviceBatchToGate(
         Guid id,
         [FromBody] List<AssignGateBatchRequest> batchRequest)
@@ -82,9 +80,39 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
             return StatusCode(500, BaseResponse<GateDetailResponse>.ErrorResult("Internal server error"));
         }
     }
+    
+    [HttpGet("paged")]
+    [Authorize]
+    public override async Task<ActionResult<BaseListResponse<GateDetailResponse>>> GetPaged(
+        [FromQuery] int pageIndex = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] string searchTerm = "",
+        [FromQuery] string orderBy = "",
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var response = await _service.GetPagedListAsync(
+                searchTerm: searchTerm,
+                orderBy: orderBy,
+                pageIndex: pageIndex,
+                pageSize: pageSize,
+                cancellationToken: cancellationToken
+            );
+
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error retrieving paged gates");
+            return StatusCode(500, BaseListResponse<GateDetailResponse>.ErrorResult("Internal server error"));
+        }
+    }
 
     [HttpGet("room/{roomId}")]
-    [Authorize(Roles = "CUSTOMER")]
     public async Task<IActionResult> GetGates(
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 10,

@@ -42,8 +42,6 @@ public class GateMappingProfile : Profile
                 opt => opt.MapFrom(src => src.Price))
             .ForMember(dest => dest.Model,
                 opt => opt.MapFrom(src => src.Model))
-            .ForMember(dest => dest.LastMaintenanceDate,
-                opt => opt.MapFrom(src => src.LastMaintenanceDate))
             .ForMember(dest => dest.TotalQuantity,
                 opt => opt.MapFrom(src => src.TotalQuantity))
             .ForMember(dest => dest.TotalAssigned,

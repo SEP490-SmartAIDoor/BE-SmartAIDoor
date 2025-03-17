@@ -1,19 +1,21 @@
 ﻿using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription;
 
-namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.InvoiceResponse;
-
-public class InvoiceResponse
+namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.InvoiceResponse
 {
-    public string InvoiceCode { get; set; }
-    public DateTime InvoiceDate { get; set; }
-    public string PaymentMethod { get; set; }
-    public string PaymentStatus { get; set; }
-    public string OrderCode { get; set; }
-    public string OrderStatus { get; set; }
-    public string Description { get; set; }
-    public int TotalMaxEmployees { get; set; }
-    public int TotalDevices { get; set; }
-    public int TotalPrice { get; set; }
-    public List<SubscriptionResponse> Subscriptions { get; set; } = new();
-    public string TeamLogoUrl { get; set; }
+    public class InvoiceResponse
+    {
+        public string InvoiceCode { get; set; }
+        public DateTime InvoiceDate { get; set; }
+        public string PaymentMethod { get; set; }
+        public string PaymentStatus { get; set; }
+        public string OrderCode { get; set; }
+        public string OrderStatus { get; set; }
+        public string Description { get; set; }
+        public int TotalMaxEmployees { get; set; }
+        public int TotalDevices { get; set; }
+        public double TotalPrice { get; set; }
+        public List<SubscriptionResponse> Subscriptions { get; set; } = new();
+        public string CompanyName { get; set; }
+        public string OrganizationName { get; set; }
+    }
 }

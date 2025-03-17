@@ -31,8 +31,11 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             {
                 var invoice = await _unitOfWork.InvoiceRepository.GetQueryable()
                     .Include(i => i.Order)
-                    .ThenInclude(o => o.OrderSubscriptions)
+                    .ThenInclude(o => o.Company)
+                    .ThenInclude(c => c.Organization)
+                    .Include(i => i.Order.OrderSubscriptions)
                     .ThenInclude(os => os.Subscription)
+                    .Include(i => i.Payment)
                     .FirstOrDefaultAsync(i => i.OrderID == orderId);
 
                 if (invoice == null)
@@ -88,7 +91,8 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             throw new NotImplementedException();
         }
 
-        public Task<BaseListResponse<InvoiceResponse>> GetPagedListAsync(Expression<Func<Invoice, bool>> filter = null, string searchTerm = "", string orderBy = null,
+        public Task<BaseListResponse<InvoiceResponse>> GetPagedListAsync(Expression<Func<Invoice, bool>> filter = null,
+            string searchTerm = "", string orderBy = null,
             string includeProperties = null, int pageIndex = 1, int pageSize = 10,
             CancellationToken cancellationToken = default)
         {
@@ -96,4 +100,3 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
         }
     }
 }
-

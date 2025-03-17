@@ -20,6 +20,6 @@ public class Order : BaseEntity
     public virtual ICollection<OrderSubscription> OrderSubscriptions { get; set; }
     public virtual Payment Payment { get; set; }
     public virtual ApplicationUser ApplicationUser { get; set; }
-    public virtual ICollection<Invoice> Invoices { get; set; }
+    public virtual ICollection<Invoice> Invoices { get; set; } = new List<Invoice>();
     public virtual Company Company { get; set; }
 }

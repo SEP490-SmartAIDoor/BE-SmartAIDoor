@@ -13,4 +13,5 @@ public class Payment : BaseEntity
     public string OrderInfo { get; set; } = string.Empty;
     public virtual Order Order { get; set; }
     public virtual ApplicationUser ApplicationUser { get; set; }
+    public virtual ICollection<Invoice> Invoices { get; set; } = new List<Invoice>();
 }

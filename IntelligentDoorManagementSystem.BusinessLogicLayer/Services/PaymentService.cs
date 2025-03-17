@@ -162,19 +162,13 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
                 {
                     Id = Guid.NewGuid(),
                     OrderID = order.Id,
+                    PaymentID = payment.Id,
                     InvoiceCode = GenerateInvoiceCode(),
                     InvoiceDate = DateTime.Now,
-                    PaymentMethod = paymentMethod.ToString(),
-                    PaymentStatus = paymentStatus,
-                    OrderStatus = orderStatus,
-                    OrderCode = order.Code,
-                    TotalPrice = order.TotalPrice,
-                    TotalMaxEmployees = order.TotalMaxEmployees,
-                    TotalDevices = order.TotalDevices,
                     Description = $"Hóa đơn cho đơn hàng {order.Code}",
-                    Order = order
+                    Order = order,
+                    Payment = payment
                 };
-
                 await invoiceRepo.AddAsync(invoice);
             }
 

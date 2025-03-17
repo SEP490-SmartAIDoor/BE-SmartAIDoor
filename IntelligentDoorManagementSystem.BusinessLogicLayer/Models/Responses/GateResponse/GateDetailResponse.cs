@@ -8,13 +8,14 @@ public record GateDetailResponse(
     GateStatus GateStatus,
     double Price,
     string Model,
+    DateTime? CreatedDate,
     int TotalQuantity,
     int TotalAssigned,
     List<GateAssignmentResponse>? GateAssignments
 )
 {
     public GateDetailResponse() : this(default, default, default, default, default
-        , default, default, default)
+        , default, default, default, default)
     {
     }
 }

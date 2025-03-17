@@ -33,7 +33,7 @@ public class AccessLogService : IAccessLogService
         var query = accessLogRepository.GetQueryable()
             .AsNoTracking()
             .Where(a => a.GateID == gateId && !a.IsDeleted)
-            .Where(a => a.Gate.GateAssignments.Any(ga =>
+            .Where(a => a.Gate.RoomGates.Any(ga =>
                 ga.Room.Location.Company.Organization.UserID == currentUserId));
 
         if (!string.IsNullOrWhiteSpace(searchTerm))

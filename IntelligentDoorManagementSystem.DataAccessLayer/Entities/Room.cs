@@ -12,6 +12,5 @@ public class Room : BaseEntity
     public string Floor { get; set; }
 
     public virtual Location Location { get; set; }
-    public virtual ICollection<RoomGate> GateAssignments { get; set; }
-    public virtual ICollection<Gate> Gates { get; set; }
+    public virtual ICollection<RoomGate> RoomGates { get; set; }
 }

@@ -61,8 +61,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<Subscription> Subscriptions { get; set; }
     public DbSet<SupportTicket> SupportTickets { get; set; }
     public DbSet<UserRole> UserRoles { get; set; }
-    public DbSet<GateDevice> DeviceAssignments { get; set; }
-    public DbSet<RoomGate> GateAssignments { get; set; }
+    public DbSet<GateDevice> GateDevices { get; set; }
+    public DbSet<RoomGate> RoomGates { get; set; }
     public DbSet<CompanyModel> CompanyModels { get; set; }
     public DbSet<Notification> Notifications { get; set; }
 
@@ -171,12 +171,12 @@ public class ApplicationDbContext : DbContext
 
         modelBuilder.Entity<GateDevice>()
             .HasOne(da => da.Device)
-            .WithMany(d => d.DeviceAssignments)
+            .WithMany(d => d.GateDevices)
             .HasForeignKey(da => da.DeviceID);
 
         modelBuilder.Entity<GateDevice>()
             .HasOne(da => da.Gate)
-            .WithMany(g => g.DeviceAssignments)
+            .WithMany(g => g.GateDevices)
             .HasForeignKey(da => da.GateID);
 
         modelBuilder.Entity<Device>()
@@ -186,12 +186,12 @@ public class ApplicationDbContext : DbContext
 
         modelBuilder.Entity<RoomGate>()
             .HasOne(ga => ga.Gate)
-            .WithMany(g => g.GateAssignments)
+            .WithMany(g => g.RoomGates)
             .HasForeignKey(da => da.GateID);
 
         modelBuilder.Entity<RoomGate>()
             .HasOne(ga => ga.Room)
-            .WithMany(g => g.GateAssignments)
+            .WithMany(g => g.RoomGates)
             .HasForeignKey(da => da.RoomID);
 
         modelBuilder.Entity<MaintenanceGate>()

@@ -14,6 +14,6 @@ public class Device : BaseEntity
     public double Price { get; set; }
     public int TotalQuantity { get; set; }
 
-    public virtual ICollection<GateDevice> DeviceAssignments { get; set; }
+    public virtual ICollection<GateDevice> GateDevices { get; set; }
     public virtual ApplicationUser User { get; set; }
 }

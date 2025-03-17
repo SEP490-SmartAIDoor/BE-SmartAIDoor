@@ -1,4 +1,5 @@
 ﻿using System.Linq.Dynamic.Core;
+using System.Linq.Expressions;
 using AutoMapper;
 using AutoMapper.QueryableExtensions;
 using BusinessLogicLayer.Helpers;
@@ -35,6 +36,97 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
         _logger = logger;
         _httpContextAccessor = httpContextAccessor;
         _validator = validator;
+    }
+
+    public override async Task<BaseListResponse<RoomResponse>> GetPagedListAsync(
+        Expression<Func<Room, bool>> filter = null,
+        string searchTerm = null,
+        string orderBy = null,
+        string includeProperties = null,
+        int pageIndex = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var cacheKey = GetPagedCacheKey(pageIndex, pageSize, filter?.ToString(), orderBy, searchTerm);
+
+            var pagedResult = await GetFromCacheOrDatabase<BaseListResponse<RoomResponse>>(
+                cacheKey,
+                async () =>
+                {
+                    var query = _repository.GetQueryable()
+                        .Where(r => !r.IsDeleted);
+
+                    if (!string.IsNullOrWhiteSpace(searchTerm))
+                    {
+                        searchTerm = searchTerm.Trim().ToLower();
+                        query = query.Where(r => r.RoomNumber.ToLower().Contains(searchTerm) ||
+                                                 r.Description.ToLower().Contains(searchTerm) ||
+                                                 r.Floor.ToLower().Contains(searchTerm));
+                    }
+
+                    if (filter != null)
+                    {
+                        query = query.Where(filter);
+                    }
+
+                    query = query.Include(r => r.Location)
+                        .ThenInclude(l => l.Company)
+                        .ThenInclude(c => c.Organization);
+
+                    var currentUserId = GetCurrentUserId();
+                    query = query.Where(r => r.Location.Company.Organization.UserID == currentUserId);
+
+                    if (!string.IsNullOrWhiteSpace(orderBy))
+                    {
+                        var sortDirection = "asc";
+                        if (orderBy.Contains(" "))
+                        {
+                            var parts = orderBy.Split(' ');
+                            orderBy = parts[0];
+                            sortDirection = parts[1].ToLower() == "desc" ? "desc" : "asc";
+                        }
+
+                        query = query.OrderBy($"{orderBy} {sortDirection}");
+                    }
+                    else
+                    {
+                        query = query.OrderByDescending(r => r.CreatedDate);
+                    }
+
+                    var totalCount = await query.CountAsync(cancellationToken);
+
+                    var items = await query
+                        .Skip((pageIndex - 1) * pageSize)
+                        .Take(pageSize)
+                        .ToListAsync(cancellationToken);
+
+                    var roomResponses = _mapper.Map<List<RoomResponse>>(items);
+
+                    foreach (var response in roomResponses)
+                    {
+                        var room = items.First(r => r.Id == response.Id);
+                        response.CompanyID = room.Location.CompanyID;
+                        response.OrganizationID = room.Location.Company.OrganizationID;
+                    }
+
+                    return BaseListResponse<RoomResponse>.SuccessResult(
+                        data: roomResponses,
+                        totalCount: totalCount,
+                        pageSize: pageSize,
+                        currentPage: pageIndex,
+                        message: "Lấy danh sách phòng thành công"
+                    );
+                });
+
+            return pagedResult;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi lấy danh sách phòng phân trang");
+            return BaseListResponse<RoomResponse>.ErrorResult("Lỗi khi lấy danh sách phòng phân trang");
+        }
     }
 
     public async Task<BaseListResponse<RoomResponse>> GetListRoom(int pageNumber, int pageSize, string sortBy,
@@ -261,7 +353,7 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
         {
             var room = await _repository.GetQueryable()
                 .AsNoTracking()
-                .Include(r => r.GateAssignments)
+                .Include(r => r.RoomGates)
                 .ThenInclude(ga => ga.Gate)
                 .Include(r => r.Location)
                 .ThenInclude(l => l.Company)
@@ -277,7 +369,7 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
                 return BaseResponse<bool>.ErrorResult("Bạn không có quyền xóa phòng này");
             }
 
-            var activeGateAssignments = room.GateAssignments
+            var activeGateAssignments = room.RoomGates
                 .Where(ga =>
                     !ga.IsDeleted &&
                     ga.Gate != null &&
@@ -334,5 +426,16 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
         }
 
         return await query.AnyAsync();
+    }
+
+    protected override Expression<Func<Room, bool>> BuildSearchTermFilter(string searchTerm)
+    {
+        if (string.IsNullOrWhiteSpace(searchTerm))
+            return null;
+
+        searchTerm = searchTerm.Trim().ToLower();
+        return r => r.RoomNumber.ToLower().Contains(searchTerm) ||
+                    r.Description.ToLower().Contains(searchTerm) ||
+                    r.Floor.ToLower().Contains(searchTerm);
     }
 }

@@ -50,53 +50,5 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                 return BaseResponse<InvoiceResponse>.ErrorResult("Đã có lỗi xảy ra khi lấy hóa đơn.");
             }
         }
-
-        public Task<BaseResponse<List<InvoiceResponse>>> GetAllAsync(CancellationToken cancellationToken = default)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<BaseResponse<InvoiceResponse>> GetByIdAsync(Guid id)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<BaseResponse<List<InvoiceResponse>>> GetByIdsAsync(List<Guid> ids)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<BaseResponse<InvoiceResponse>> CreateAsync(InvoiceRequest entity)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<BaseResponse<List<InvoiceResponse>>> CreateRangeAsync(List<InvoiceRequest> entities)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<BaseResponse<InvoiceResponse>> UpdateAsync(Guid id, InvoiceRequest entity)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<BaseResponse<bool>> DeleteAsync(Guid id)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<BaseResponse<bool>> DeleteRangeAsync(List<Guid> ids)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<BaseListResponse<InvoiceResponse>> GetPagedListAsync(Expression<Func<Invoice, bool>> filter = null,
-            string searchTerm = "", string orderBy = null,
-            string includeProperties = null, int pageIndex = 1, int pageSize = 10,
-            CancellationToken cancellationToken = default)
-        {
-            throw new NotImplementedException();
-        }
     }
 }

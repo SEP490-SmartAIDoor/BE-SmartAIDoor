@@ -368,6 +368,41 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             "Đơn hàng được lấy thành công!");
     }
 
+    public async Task<BaseListResponse<Models.Responses.UserResponse.OrderResponse>> GetOrdersbyUser(int pageNumber, int pageSize, string sortBy, string sortDirection, string searchTerm)
+    {
+        var userId = GetCurrentUserId();
+        var orderRepository = _unitOfWork.GetRepositoryByEntity<Order>();
+        var query = orderRepository.GetQueryable();
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+            query = query.Where(o =>
+                o.Code.Contains(searchTerm) || o.ApplicationUser.PersonName.Contains(searchTerm) ||
+                o.OrderSubscriptions.Any(os => os.Subscription.SubscriptionName.Contains(searchTerm)));
+        query = query.Where(o => o.IsDeleted == false && o.UserID == userId);
+        query = query.OrderByDescending(o => o.CreatedDate);
+        query = query.Include(o => o.OrderSubscriptions)
+            .ThenInclude(os => os.Subscription)
+            .Include(o => o.Payment)
+            .Include(o => o.Company);
+        var totalCount = await query.CountAsync();
+        if (!string.IsNullOrWhiteSpace(sortBy))
+        {
+            sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
+            query = query.OrderBy($"{sortBy} {sortDirection}");
+        }
+
+        query = query.Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize);
+        var orders = await query.ToListAsync();
+        var mapOrders = _mapper.Map<IEnumerable<Models.Responses.UserResponse.OrderResponse>>(orders);
+        return BaseListResponse<Models.Responses.UserResponse.OrderResponse>.SuccessResult(
+            mapOrders.ToList(),
+            totalCount,
+            pageSize,
+            pageNumber,
+            "Lấy đơn hàng thành công!"
+        );
+    }
+
     private async Task<string> GetUserPersonName(string userId)
     {
         var user = await _unitOfWork
@@ -393,5 +428,10 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         var sequence = (orderCount + 1).ToString("D6");
 
         return $"{entityPrefix}-{now:ddMMyyyy}-{sequence}";
+    }
+    
+    private Guid GetCurrentUserId()
+    {
+        return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
     }
 }

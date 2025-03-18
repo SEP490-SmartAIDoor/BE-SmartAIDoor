@@ -9,7 +9,8 @@ using System.Collections.Generic;
 using System.Linq;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse;
 using OrderResponse = BusinessLogicLayer.Models.Responses.OrderResponse.OrderResponse;
-using SubscriptionResponse = SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription.SubscriptionResponse;
+using SubscriptionResponse =
+    SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription.SubscriptionResponse;
 
 namespace BusinessLogicLayer.Mappers
 {
@@ -64,7 +65,8 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.CreatedDate, opt => opt.MapFrom(src => src.CreatedDate ?? DateTime.UtcNow))
                 .ForMember(dest => dest.CreatedBy, opt => opt.MapFrom(src => src.CreatedBy ?? string.Empty))
                 .ForMember(dest => dest.IsDeleted, opt => opt.MapFrom(src => src.IsDeleted))
-                .ForMember(dest => dest.LastUpdatedDate, opt => opt.MapFrom(src => src.LastUpdatedDate ?? DateTime.UtcNow))
+                .ForMember(dest => dest.LastUpdatedDate,
+                    opt => opt.MapFrom(src => src.LastUpdatedDate ?? DateTime.UtcNow))
                 .ForMember(dest => dest.LastUpdatedBy, opt => opt.MapFrom(src => src.LastUpdatedBy ?? string.Empty))
                 .ForMember(dest => dest.Orders, opt => opt.MapFrom(src => src.Orders ?? new List<Order>()));
 
@@ -78,26 +80,27 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.CompanyId, opt => opt.MapFrom(src => src.CompanyId))
                 .ForMember(dest => dest.StartDate, opt => opt.MapFrom(src => src.StartDate))
                 .ForMember(dest => dest.EndDate, opt => opt.MapFrom(src => src.EndDate))
-                .ForMember(dest => dest.CompanyName, opt => opt.MapFrom(src => 
+                .ForMember(dest => dest.CompanyName, opt => opt.MapFrom(src =>
                     src.Company != null ? src.Company.CompanyName : string.Empty))
-                .ForMember(dest => dest.OrganizationId, opt => opt.MapFrom(src => 
+                .ForMember(dest => dest.OrganizationId, opt => opt.MapFrom(src =>
                     src.Company != null ? src.Company.OrganizationID : Guid.Empty))
-                .ForMember(dest => dest.OrganizationName, opt => opt.MapFrom(src => 
-                    src.Company != null && src.Company.Organization != null ? 
-                    src.Company.Organization.OrganizationName : string.Empty))
+                .ForMember(dest => dest.OrganizationName, opt => opt.MapFrom(src =>
+                    src.Company != null && src.Company.Organization != null
+                        ? src.Company.Organization.OrganizationName
+                        : string.Empty))
                 .ForMember(dest => dest.TotalMinEmployees, opt => opt.MapFrom(src => src.TotalMinEmployees))
                 .ForMember(dest => dest.TotalMaxEmployees, opt => opt.MapFrom(src => src.TotalMaxEmployees))
                 .ForMember(dest => dest.TotalDevices, opt => opt.MapFrom(src => src.TotalDevices))
-                .ForMember(dest => dest.SubscriptionIDs, opt => opt.MapFrom(src => 
-                    src.OrderSubscriptions != null ?
-                    src.OrderSubscriptions.Where(os => os.Subscription != null)
-                        .Select(os => os.Subscription.Id).ToList() :
-                    new List<Guid>()))
-                .ForMember(dest => dest.Subscriptions, opt => opt.MapFrom(src => 
-                    src.OrderSubscriptions != null ?
-                    src.OrderSubscriptions.Where(os => os.Subscription != null)
-                        .Select(os => os.Subscription).ToList() :
-                    new List<Subscription>()))
+                .ForMember(dest => dest.SubscriptionIDs, opt => opt.MapFrom(src =>
+                    src.OrderSubscriptions != null
+                        ? src.OrderSubscriptions.Where(os => os.Subscription != null)
+                            .Select(os => os.Subscription.Id).ToList()
+                        : new List<Guid>()))
+                .ForMember(dest => dest.Subscriptions, opt => opt.MapFrom(src =>
+                    src.OrderSubscriptions != null
+                        ? src.OrderSubscriptions.Where(os => os.Subscription != null)
+                            .Select(os => os.Subscription).ToList()
+                        : new List<Subscription>()))
                 .ForMember(dest => dest.Payment, opt => opt.MapFrom(src => src.Payment));
         }
     }

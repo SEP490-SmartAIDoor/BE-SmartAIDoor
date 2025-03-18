@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using BusinessLogicLayer.ServiceContracts;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.InvoiceResponse;
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers
 {
@@ -30,18 +31,35 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 if (!invoiceResult.Success || invoiceResult.Data == null)
                     return NotFound(invoiceResult.Message);
 
-                // Gọi hàm tạo PDF, không cần TeamLogoUrl
                 byte[] pdfBytes = InvoicePdfGenerator.GenerateInvoicePdf(invoiceResult.Data, _env);
 
-                // Trả về file PDF
                 return File(pdfBytes, "application/pdf", $"invoice_{invoiceResult.Data.InvoiceCode}.pdf");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Lỗi khi download hóa đơn cho OrderId: {OrderId}", orderId);
                 return StatusCode(500, "Đã xảy ra lỗi khi tải hóa đơn.");
             }
         }
-    }
 
+        [HttpGet("company")]
+        public async Task<IActionResult> GetInvoicesByCompanyId([FromQuery] Guid companyId)
+        {
+            try
+            {
+                var invoicesResult = await _invoiceService.GetInvoicesByCompanyIdAsync(companyId);
+                if (!invoicesResult.Success)
+                {
+                    return BadRequest(invoicesResult);
+                }
+                return Ok(invoicesResult);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(BaseResponse<List<InvoiceResponse>>.ErrorResult(
+                    ex.Message,
+                    new List<string> { ex.ToString() }
+                ));
+            }
+        }
+    }
 }

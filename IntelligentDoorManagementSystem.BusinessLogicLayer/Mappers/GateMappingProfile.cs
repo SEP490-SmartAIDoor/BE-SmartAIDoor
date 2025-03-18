@@ -40,8 +40,6 @@ public class GateMappingProfile : Profile
                 opt => opt.MapFrom(src => src.GateName))
             .ForMember(dest => dest.GateStatus,
                 opt => opt.MapFrom(src => src.Status))
-            .ForMember(dest => dest.Price,
-                opt => opt.MapFrom(src => src.Price))
             .ForMember(dest => dest.Model,
                 opt => opt.MapFrom(src => src.Model))
             .ForMember(dest => dest.CreatedDate, opt => opt.MapFrom(src => src.CreatedDate))

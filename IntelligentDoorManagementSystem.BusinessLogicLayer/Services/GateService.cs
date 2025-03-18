@@ -126,7 +126,6 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                             g.Id,
                             g.GateName,
                             g.Status,
-                            g.Price,
                             g.Model,
                             g.CreatedDate,
                             g.TotalQuantity,
@@ -231,7 +230,6 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                             g.Id,
                             g.GateName,
                             g.Status,
-                            g.Price,
                             g.Model,
                             g.CreatedDate,
                             g.TotalQuantity,
@@ -701,9 +699,6 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
             "model" => isDescending
                 ? query.OrderByDescending(g => g.Model)
                 : query.OrderBy(g => g.Model),
-            "price" => isDescending
-                ? query.OrderByDescending(g => g.Price)
-                : query.OrderBy(g => g.Price),
             "totalquantity" => isDescending
                 ? query.OrderByDescending(g => g.TotalQuantity)
                 : query.OrderBy(g => g.TotalQuantity),

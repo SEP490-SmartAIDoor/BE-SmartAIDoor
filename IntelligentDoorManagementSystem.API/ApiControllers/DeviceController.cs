@@ -10,7 +10,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "ADMIN")]
 public class DeviceController : BaseController<Device, DeviceDetailResponse, CreateOrUpdateDeviceRequest>
 {
     private readonly IDeviceService _deviceService;
@@ -22,8 +21,105 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
     {
         _deviceService = deviceService;
     }
+    
+    [HttpGet("customer")]
+    [Authorize(Roles = "CUSTOMER")]
+    public async Task<ActionResult<BaseResponse<List<DeviceDetailResponse>>>> GetCustomerDevices()
+    {
+        try
+        {
+            var response = await _deviceService.GetCustomerDevicesAsync();
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error retrieving customer's devices");
+            return StatusCode(500, BaseResponse<List<DeviceDetailResponse>>.ErrorResult("Internal server error"));
+        }
+    }
+
+    [HttpGet]
+    [Authorize(Roles = "ADMIN")]
+    public override async Task<ActionResult<BaseResponse<List<DeviceDetailResponse>>>> GetAll(
+        CancellationToken cancellationToken = default
+    )
+    {
+        try
+        {
+            var response = await _service.GetAllAsync(cancellationToken);
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error retrieving devices");
+            return StatusCode(
+                500,
+                BaseResponse<List<DeviceDetailResponse>>.ErrorResult("Internal server error")
+            );
+        }
+    }
+
+    [HttpGet("{id}")]
+    [Authorize(Roles = "ADMIN")]
+    public override async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> GetById(Guid id)
+    {
+        try
+        {
+            var response = await _service.GetByIdAsync(id);
+            if (!response.Success)
+                return NotFound(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error retrieving devices");
+            return StatusCode(
+                500,
+                BaseResponse<List<DeviceDetailResponse>>.ErrorResult("Internal server error")
+            );
+        }
+    }
+
+    [HttpGet("paged")]
+    [Authorize(Roles = "ADMIN")]
+    public override async Task<ActionResult<BaseListResponse<DeviceDetailResponse>>> GetPaged(
+        [FromQuery] int pageIndex = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] string searchTerm = "",
+        [FromQuery] string orderBy = "",
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var response = await _service.GetPagedListAsync(
+                searchTerm: searchTerm,
+                orderBy: orderBy,
+                pageIndex: pageIndex,
+                pageSize: pageSize,
+                cancellationToken: cancellationToken
+            );
+
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error retrieving paged devices");
+            return StatusCode(500, BaseListResponse<DeviceDetailResponse>.ErrorResult("Internal server error"));
+        }
+    }
 
     [HttpGet("gate")]
+    [Authorize(Roles = "ADMIN")]
     public async Task<ActionResult<BaseResponse<List<DeviceAssignmentResponse>>>> GetAvailableGates()
     {
         try
@@ -42,6 +138,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
     }
 
     [HttpPost]
+    [Authorize(Roles = "ADMIN")]
     public override async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> Create(
         [FromBody] CreateOrUpdateDeviceRequest request)
     {
@@ -61,6 +158,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
     }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = "ADMIN")]
     public override async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> Update(
         Guid id,
         [FromBody] CreateOrUpdateDeviceRequest request)
@@ -81,6 +179,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
     }
 
     [HttpPost("{id}/batch")]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> AssignDeviceBatchToGate(
         Guid id,
         [FromBody] List<AssignDeviceBatchRequest> batchRequest)
@@ -96,6 +195,27 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error assigning device with ID {Id} to gate", id);
+            return StatusCode(500, BaseResponse<DeviceDetailResponse>.ErrorResult("Internal server error"));
+        }
+    }
+    
+    [HttpPost("batch/customer")]
+    [Authorize(Roles = "ADMIN")]
+    public async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> AssignDevicesToCustomer(
+        [FromBody] List<AssignDeviceToCustomerRequest> requests)
+    {
+        try
+        {
+            var response = await _deviceService.AssignDevicesToCustomerAsync(requests);
+            
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error assigning devices to customer");
             return StatusCode(500, BaseResponse<DeviceDetailResponse>.ErrorResult("Internal server error"));
         }
     }

@@ -33,9 +33,6 @@ public class CreateOrUpdateDeviceRequestValidator : AbstractValidator<CreateOrUp
             .NotEmpty().WithMessage("Model là bắt buộc")
             .MaximumLength(50).WithMessage("Model không được vượt quá 50 ký tự");
 
-        RuleFor(x => x.Price)
-            .GreaterThan(0).WithMessage("Giá phải lớn hơn 0");
-
         RuleFor(x => x.Status)
             .Must(status => !status.HasValue ||
                             (status.HasValue && (status.Value == DeviceStatus.AVAILABLE

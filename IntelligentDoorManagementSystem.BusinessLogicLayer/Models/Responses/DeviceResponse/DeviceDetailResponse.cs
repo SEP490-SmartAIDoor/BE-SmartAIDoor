@@ -10,7 +10,6 @@ public record DeviceDetailResponse(
     string Manufacturer,
     string Model,
     DeviceStatus Status,
-    double Price,
     DateTime ManufactureDate,
     int TotalQuantity,
     int TotalAssigned,
@@ -19,7 +18,7 @@ public record DeviceDetailResponse(
 {
     public DeviceDetailResponse() : this(
         default, default, default, default, default, default
-        , default, default, default, default, default)
+        , default, default, default, default)
     {
     }
 }

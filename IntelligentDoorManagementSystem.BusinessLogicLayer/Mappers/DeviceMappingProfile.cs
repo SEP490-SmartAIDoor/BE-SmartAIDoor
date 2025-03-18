@@ -39,8 +39,6 @@ public class DeviceMappingProfile : Profile
                 opt => opt.MapFrom(src => src.Model))
             .ForMember(dest => dest.Status,
                 opt => opt.MapFrom(src => src.Status))
-            .ForMember(dest => dest.Price,
-                opt => opt.MapFrom(src => src.Price))
             .ForMember(dest => dest.ManufactureDate,
                 opt => opt.MapFrom(src => src.ManufactureDate))
             .ForMember(dest => dest.TotalQuantity,

@@ -6,7 +6,6 @@ public record GateDetailResponse(
     Guid GateID,
     string GateName,
     GateStatus GateStatus,
-    double Price,
     string Model,
     DateTime? CreatedDate,
     int TotalQuantity,
@@ -15,7 +14,7 @@ public record GateDetailResponse(
 )
 {
     public GateDetailResponse() : this(default, default, default, default, default
-        , default, default, default, default)
+        , default, default, default)
     {
     }
 }

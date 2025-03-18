@@ -13,9 +13,6 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.GateVali
                 .Matches("^[a-zA-Z0-9 -_]*$")
                 .WithMessage("Tên cổng chỉ được chứa chữ cái, số, khoảng trắng, dấu gạch ngang và dấu gạch dưới");
 
-            RuleFor(x => x.Price)
-                .GreaterThanOrEqualTo(0).WithMessage("Giá phải lớn hơn hoặc bằng 0");
-
             RuleFor(x => x.Model)
                 .NotEmpty().WithMessage("Model là bắt buộc")
                 .MaximumLength(50).WithMessage("Model không được vượt quá 50 ký tự");

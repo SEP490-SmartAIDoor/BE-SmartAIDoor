@@ -1,4 +1,5 @@
 using BusinessLogicLayer.Models.Requests.DeviceRequest;
+using BusinessLogicLayer.Models.Responses.DeviceResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.DeviceResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.GateResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
@@ -8,6 +9,9 @@ namespace BusinessLogicLayer.ServiceContracts;
 
 public interface IDeviceService : IBaseService<Device, DeviceDetailResponse, CreateOrUpdateDeviceRequest>
 {
+    Task<BaseResponse<List<DeviceDetailResponse>>> GetCustomerDevicesAsync();
+    Task<BaseResponse<DeviceDetailResponse>> AssignDevicesToCustomerAsync(
+        List<AssignDeviceToCustomerRequest> requests);
     Task<BaseResponse<DeviceDetailResponse>> AssignBatchToGateAsync(Guid id, List<AssignDeviceBatchRequest> batchRequest);
     Task<BaseResponse<List<GateDetailResponse>>> GetAllActiveGatesAsync(CancellationToken cancellationToken = default);
     Task EnableDevicesAndGatesAsync(Company company);

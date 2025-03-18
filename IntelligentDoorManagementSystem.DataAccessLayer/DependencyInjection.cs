@@ -6,6 +6,7 @@ using DataAccessLayer.Repositories.EmployeeFaceRepo;
 using DataAccessLayer.Repositories.InvoiceRepo;
 using DataAccessLayer.Repositories.LocationRepo;
 using DataAccessLayer.Repositories.OrderRepo;
+using DataAccessLayer.Repositories.OrganizationMemberRepo;
 using DataAccessLayer.Repositories.OrganizationRepo;
 using DataAccessLayer.Repositories.PaymentRepo;
 using DataAccessLayer.Repositories.SubscriptionRepo;
@@ -51,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeFaceRepository, EmployeeFaceRepository>();
         services.AddScoped<ICompanyModelRepository, CompanyModelRepository>();
         services.AddScoped<IInvoiceRepository, InvoiceRepository>();
+        services.AddScoped<IOrganizationMemberRepository, OrganizationMemberRepository>();
         return services;
     }
 }

@@ -65,6 +65,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<GateAssignment> GateAssignments { get; set; }
     public DbSet<CompanyModel> CompanyModels { get; set; }
     public DbSet<Notification> Notifications { get; set; }
+    public DbSet<OrganizationMember> OrganizationMembers { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -135,6 +136,8 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<NotificationType>());
         modelBuilder.Entity<Employee>().Property(dv => dv.LoginType)
             .HasConversion(new EnumToStringConverter<LoginType>());
+        modelBuilder.Entity<OrganizationMember>().Property(om => om.MemberRole)
+        .HasConversion(new EnumToStringConverter<OrganizationMemberRole>());
     }
 
     private void ConfigureRelationships(ModelBuilder modelBuilder)
@@ -325,5 +328,15 @@ public class ApplicationDbContext : DbContext
             .HasOne(n => n.User)
             .WithMany(u => u.Notifications)
             .HasForeignKey(n => n.UserId);
+
+        modelBuilder.Entity<OrganizationMember>()
+            .HasOne(om => om.Organization)
+            .WithMany(o => o.Members)
+            .HasForeignKey(om => om.OrganizationId);
+
+        modelBuilder.Entity<OrganizationMember>()
+            .HasOne(om => om.User)
+            .WithMany(u => u.OrganizationMemberships)
+            .HasForeignKey(om => om.UserId);
     }
 }

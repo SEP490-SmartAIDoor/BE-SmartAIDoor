@@ -22,6 +22,7 @@ using StackExchange.Redis;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
 using IntelligentDoorManagementSystem.API.Hubs;
 using Hangfire.Dashboard;
+using IntelligentDoorManagementSystem.API.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -38,7 +39,9 @@ builder.Services.AddStackExchangeRedisCache(options =>
         AbortOnConnectFail = false
     };
 });
-
+#region Register Background Service
+builder.Services.AddHostedService<TrainingNotificationService>();
+#endregion
 // HangFire
 builder.Services.AddHangfire(config =>
 {

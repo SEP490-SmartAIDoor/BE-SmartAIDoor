@@ -52,7 +52,9 @@ public static class DependencyInjection
         services.AddScoped<ICompanyAIService, CompanyAIService>();
         services.AddScoped<IScheduledTrainingService, ScheduledTrainingService>();
         services.AddScoped<AutoDeploymentService>();
+        services.AddScoped<IOrganizationMemberService, OrganizationMemberService>();
         services.AddSingleton<ITrainingEventService, TrainingEventService>();
+        services.AddScoped<IRoomService, RoomService>();
 
         // HttpContextAccessor
         services.AddHttpContextAccessor();

@@ -65,6 +65,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<GateAssignment> GateAssignments { get; set; }
     public DbSet<CompanyModel> CompanyModels { get; set; }
     public DbSet<OrderSubscription> OrderSubscription { get; set; }
+    public DbSet<Notification> Notifications { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -220,11 +221,6 @@ public class ApplicationDbContext : DbContext
 
         modelBuilder.Entity<EmployeeSchedule>()
             .HasIndex(es => new { es.EmployeeID, es.Timestamp, es.IsDeleted });
-
-        modelBuilder.Entity<AccessLog>()
-            .HasOne(al => al.EmployeeFace)
-            .WithMany(ef => ef.AccessLogs)
-            .HasForeignKey(al => al.EmployeeFaceID);
 
         modelBuilder.Entity<AccessLog>()
             .HasOne(al => al.Gate)

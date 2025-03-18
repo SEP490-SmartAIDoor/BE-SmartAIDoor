@@ -49,10 +49,10 @@ public class CreateEmployeeScheduleRequestValidator : AbstractValidator<CreateEm
                 .WithMessage("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc");
 
             RuleFor(x => x.Timestamp)
-                .Must((request, timestamp) => 
-                    timestamp.Date >= request.StartDate!.Value.Date && 
+                .Must((request, timestamp) =>
+                    timestamp.Date >= request.StartDate!.Value.Date &&
                     timestamp.Date <= request.EndDate!.Value.Date)
-                .WithMessage((request, _) => 
+                .WithMessage((request, _) =>
                     $"Ngày làm việc phải nằm trong khoảng từ {request.StartDate!.Value:dd/MM/yyyy} đến {request.EndDate!.Value:dd/MM/yyyy}");
         });
     }
@@ -61,9 +61,9 @@ public class CreateEmployeeScheduleRequestValidator : AbstractValidator<CreateEm
     {
         var existingSchedule = await _unitOfWork.GetRepositoryByEntity<DataAccessLayer.Entities.EmployeeSchedule>()
             .GetQueryable()
-            .FirstOrDefaultAsync(s => 
-                s.EmployeeID == request.EmployeeID && 
-                s.Timestamp.Date == request.Timestamp.Date && 
+            .FirstOrDefaultAsync(s =>
+                s.EmployeeID == request.EmployeeID &&
+                s.Timestamp.Date == request.Timestamp.Date &&
                 !s.IsDeleted,
                 cancellationToken);
 

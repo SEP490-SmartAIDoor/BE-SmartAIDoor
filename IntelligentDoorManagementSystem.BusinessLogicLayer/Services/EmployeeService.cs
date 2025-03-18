@@ -2,13 +2,16 @@
 using System.Text;
 using AutoMapper;
 using BusinessLogicLayer.Models.Requests;
+using BusinessLogicLayer.Models.Responses.EmployeeResponse;
 using BusinessLogicLayer.ServiceContracts;
+using DataAccessLayer.Enums;
 using FluentValidation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
 namespace BusinessLogicLayer.Services;
@@ -35,7 +38,7 @@ public class EmployeeService : IEmployeeService
         _emailService = emailService;
     }
 
-    public async Task<BaseListResponse<EmployeeResponse>> GetEmployeesByCompanyIdAsync(int pageNumber, int pageSize,
+    public async Task<BaseListResponse<EmployeeResponseModel>> GetEmployeesByCompanyIdAsync(int pageNumber, int pageSize,
         string sortBy,
         string sortDirection, string searchTerm, Guid companyId)
     {
@@ -56,8 +59,8 @@ public class EmployeeService : IEmployeeService
         query = query.Skip((pageNumber - 1) * pageSize)
             .Take(pageSize);
         var employees = await query.ToListAsync();
-        var mappedEmployee = _mapper.Map<IEnumerable<EmployeeResponse>>(employees);
-        return BaseListResponse<EmployeeResponse>.SuccessResult(
+        var mappedEmployee = _mapper.Map<IEnumerable<EmployeeResponseModel>>(employees);
+        return BaseListResponse<EmployeeResponseModel>.SuccessResult(
             mappedEmployee.ToList(),
             totalCount,
             pageSize,
@@ -207,6 +210,162 @@ public class EmployeeService : IEmployeeService
         employeeRepository.Delete(employee);
         await _unitOfWork.SaveChangesAsync();
         return BaseResponse<bool>.SuccessResult(true, "Xóa nhân viên thành công");
+    }
+
+    public async Task<BaseResponse<EmployeeAccessResponse>> CheckEmployeeAccessAsync(Guid employeeId, Guid gateId, SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums.AccessType accessType)
+    {
+        try
+        {
+            // Get employee with their face data
+            var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+            var employee = await employeeRepository.GetQueryable()
+                .Include(e => e.EmployeeFaces.Where(ef => ef.Status == FaceStatus.Active))
+                .Include(e => e.EmployeeSchedules.Where(es => es.IsDeleted == false))
+                .FirstOrDefaultAsync(e => e.Id == employeeId && !e.IsDeleted);
+
+            if (employee == null)
+            {
+                return BaseResponse<EmployeeAccessResponse>.ErrorResult("Không tìm thấy nhân viên hoặc nhân viên đã bị xóa!");
+            }
+
+            // Check if employee status is active
+            if (employee.Status != EmployeeStatus.ACTIVE)
+            {
+                var statusAccessLog = await CreateAccessLog(employeeId, gateId, accessType, false, "Nhân viên không hoạt động");
+                return BaseResponse<EmployeeAccessResponse>.ErrorResult("Nhân viên không hoạt động",
+                    new List<string> { "Employee status is not active" });
+            }
+
+            //// Check if the employee has at least one active face
+            //if (employee.EmployeeFaces == null || !employee.EmployeeFaces.Any())
+            //{
+            //    var faceAccessLog = await CreateAccessLog(employeeId, gateId, accessType, false, "Nhân viên chưa có dữ liệu khuôn mặt");
+            //    return BaseResponse<EmployeeAccessResponse>.ErrorResult("Nhân viên chưa có dữ liệu khuôn mặt",
+            //        new List<string> { "No face data registered" });
+            //}
+
+            // Get gate details
+            var gateRepository = _unitOfWork.GetRepositoryByEntity<Gate>();
+            var gate = await gateRepository.GetById(gateId);
+            if (gate == null)
+            {
+                return BaseResponse<EmployeeAccessResponse>.ErrorResult("Không tìm thấy thông tin cửa!");
+            }
+
+            // Check employee schedule for today
+            var today = DateTime.Today;
+            var currentTime = DateTime.Now.TimeOfDay;
+
+            var todaySchedule = employee.EmployeeSchedules
+                .Where(es => es.Timestamp.Date == today && es.IsDeleted == false)
+                .OrderBy(es => es.StartTime)
+                .FirstOrDefault();
+
+            var hasScheduleToday = todaySchedule != null;
+            bool hasAccessPermission = false;
+            string accessDeniedReason = "";
+
+            // Create response model
+            var accessResponse = new EmployeeAccessResponse
+            {
+                EmployeeId = employee.Id,
+                EmployeeName = employee.EmployeeName,
+                EmployeeEmail = employee.EmployeeEmail,
+                Status = employee.Status,
+                Position = employee.Position,
+                HasScheduleToday = hasScheduleToday
+            };
+
+            if (hasScheduleToday)
+            {
+                accessResponse.ScheduleStartTime = today.Add(todaySchedule.StartTime);
+                accessResponse.ScheduleEndTime = today.Add(todaySchedule.EndTime);
+
+                // Check if current time is within the schedule time range with a 30 min buffer before start time
+                var bufferStartTime = todaySchedule.StartTime.Add(TimeSpan.FromMinutes(-30));
+
+                if (currentTime >= bufferStartTime && currentTime <= todaySchedule.EndTime.Add(TimeSpan.FromMinutes(30)))
+                {
+                    hasAccessPermission = true;
+                }
+                else
+                {
+                    accessDeniedReason = "Nhân viên không trong giờ làm việc";
+                }
+            }
+            else
+            {
+                accessDeniedReason = "Nhân viên không có lịch làm việc hôm nay";
+            }
+
+            // Create access log
+            var accessLog = await CreateAccessLog(employeeId, gateId, accessType, hasAccessPermission, accessDeniedReason);
+
+            // Update response
+            accessResponse.HasAccessPermission = hasAccessPermission;
+            accessResponse.AccessDeniedReason = accessDeniedReason;
+            accessResponse.AccessLogId = accessLog?.Id;
+
+            if (hasAccessPermission)
+            {
+                return BaseResponse<EmployeeAccessResponse>.SuccessResult(accessResponse, "Nhân viên có quyền truy cập cửa");
+            }
+            else
+            {
+                return BaseResponse<EmployeeAccessResponse>.ErrorResult(accessDeniedReason, new List<string> { accessDeniedReason });
+            }
+        }
+        catch (Exception ex)
+        {
+            return BaseResponse<EmployeeAccessResponse>.ErrorResult(
+                $"Lỗi kiểm tra quyền truy cập: {ex.Message}",
+                new List<string> { ex.ToString() });
+        }
+    }
+
+    private async Task<AccessLog> CreateAccessLog(Guid employeeId, Guid gateId, AccessType accessType, bool accessGranted, string reason = "")
+    {
+        try
+        {
+            var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+            var employee = await employeeRepository.GetQueryable()
+                .Include(e => e.EmployeeFaces.Where(ef => ef.Status == FaceStatus.Active))
+                .FirstOrDefaultAsync(e => e.Id == employeeId);
+
+            if (employee == null || !employee.EmployeeFaces.Any())
+            {
+                return null;
+            }
+
+            // Get the primary/first face to associate with this access log
+            var employeeFace = employee.EmployeeFaces.FirstOrDefault();
+            if (employeeFace == null)
+            {
+                return null;
+            }
+
+            var accessLogRepository = _unitOfWork.GetRepositoryByEntity<AccessLog>();
+            var accessLog = new AccessLog
+            {
+                Id = Guid.NewGuid(),
+                EmployeeID = employeeId,
+                GateID = gateId,
+                AccessGranted = accessGranted,
+                AccessType = accessType,
+                Timestamp = DateTime.UtcNow,
+                CreatedDate = DateTime.UtcNow
+            };
+
+            await accessLogRepository.AddAsync(accessLog);
+            await _unitOfWork.SaveChangesAsync();
+
+            return accessLog;
+        }
+        catch (Exception)
+        {
+            // Log the error but continue, as access log creation should not block access decision
+            return null;
+        }
     }
 
     private string GenerateEmployeeLoginCode()

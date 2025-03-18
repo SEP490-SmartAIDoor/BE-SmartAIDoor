@@ -9,6 +9,7 @@ using BusinessLogicLayer.Validators.Location;
 using BusinessLogicLayer.Validators.Organization;
 using BusinessLogicLayer.Validators.Subscription;
 using FluentValidation;
+using Hangfire;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
@@ -47,11 +48,19 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeFaceService, EmployeeFaceService>();
         services.AddScoped<IInvoiceService, InvoiceService>();
         services.AddScoped<IAccessLogService, AccessLogService>();
+        services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ICompanyAIService, CompanyAIService>();
         services.AddScoped<IDashboardService, DashboardService>();
         
+        services.AddScoped<IScheduledTrainingService, ScheduledTrainingService>();
+        services.AddScoped<AutoDeploymentService>();
+        services.AddSingleton<ITrainingEventService, TrainingEventService>();
+
         // HttpContextAccessor
         services.AddHttpContextAccessor();
+
+        // Register CompanyAIService with Hangfire
+        services.AddHangfireServer();
 
         // Validators
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateSubscriptionValidator>();

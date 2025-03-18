@@ -1,6 +1,9 @@
 ﻿using System.Text;
 using System.Text.Json.Serialization;
+using BusinessLogicLayer.ServiceContracts;
 using FluentValidation.AspNetCore;
+using Hangfire;
+using Hangfire.MemoryStorage;
 using IntelligentDoorManagementSystem.API.Middlewares;
 using IntelligentDoorManagementSystem.API.OperationFilters;
 using IntelligentDoorManagementSystem.API.SignalR;
@@ -18,6 +21,7 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using StackExchange.Redis;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
 using IntelligentDoorManagementSystem.API.Hubs;
+using Hangfire.Dashboard;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,6 +38,13 @@ builder.Services.AddStackExchangeRedisCache(options =>
         AbortOnConnectFail = false
     };
 });
+
+// HangFire
+builder.Services.AddHangfire(config =>
+{
+    config.UseMemoryStorage();
+});
+builder.Services.AddHangfireServer();
 
 // Add DAL and BLL services
 builder.Services.AddDataAccessLayer(builder.Configuration);
@@ -143,6 +154,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 maxRetryCount: 10,
                 maxRetryDelay: TimeSpan.FromSeconds(30),
                 errorNumbersToAdd: null)
+            .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)
     )
 );
 
@@ -185,6 +197,17 @@ catch (Exception ex)
 
 var app = builder.Build();
 
+app.UseHangfireDashboard("/hangfire", new DashboardOptions
+{
+    Authorization = new[] { new AllowAllConnectionsFilter() }
+});
+
+RecurringJob.AddOrUpdate<INotificationService>(
+    "check-subscription-expirations",
+    service => service.CheckSubscriptionExpirationsAsync(),
+    Cron.Daily(1, 0)
+);
+
 app.UseExceptionHandlingMiddleware();
 
 app.UseRouting();
@@ -209,3 +232,14 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+#region AllowAllConnectionsFilter
+public class AllowAllConnectionsFilter : IDashboardAuthorizationFilter
+{
+    public bool Authorize(DashboardContext context)
+    {
+        // In production, restrict access to admins only
+        return true;
+    }
+}
+#endregion

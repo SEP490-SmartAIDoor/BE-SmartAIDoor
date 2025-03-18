@@ -39,7 +39,7 @@ public class AccessLogService : IAccessLogService
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             query = query.Where(a =>
-                a.EmployeeFace.FaceImageURL.Contains(searchTerm) ||
+                (a.Employee != null && a.Employee.EmployeeEmail.Contains(searchTerm)) ||
                 (a.Employee != null && a.Employee.EmployeeName.Contains(searchTerm)));
         }
 
@@ -82,7 +82,7 @@ public class AccessLogService : IAccessLogService
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             query = query.Where(a =>
-                a.EmployeeFace.FaceImageURL.Contains(searchTerm) ||
+                (a.Employee != null && a.Employee.EmployeeEmail.Contains(searchTerm)) ||
                 (a.Employee != null && a.Employee.EmployeeName.Contains(searchTerm)));
         }
 
@@ -163,13 +163,13 @@ public class AccessLogService : IAccessLogService
     {
         var currentEmployeeId = GetCurrentEmployeeId();
         var accessLogRepository = _unitOfWork.GetRepositoryByEntity<AccessLog>();
-        
+
         // Get employee ID based on the current user
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
         var employee = await employeeRepository.GetQueryable()
             .AsNoTracking()
             .FirstOrDefaultAsync(e => e.Id == currentEmployeeId);
-        
+
         if (employee == null)
         {
             return BaseListResponse<AccessLogResponse>.ErrorResult(
@@ -177,18 +177,18 @@ public class AccessLogService : IAccessLogService
                 new List<string> { "No employee record associated with this user account." }
             );
         }
-        
+
         var query = accessLogRepository.GetQueryable()
             .AsNoTracking()
             .Where(a => a.EmployeeID == employee.Id && !a.IsDeleted);
-    
+
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             query = query.Where(a =>
-                a.EmployeeFace.FaceImageURL.Contains(searchTerm) ||
+                (a.Employee != null && a.Employee.EmployeeEmail.Contains(searchTerm)) ||
                 (a.Employee != null && a.Employee.EmployeeName.Contains(searchTerm)));
         }
-    
+
         if (!string.IsNullOrWhiteSpace(sortBy))
         {
             sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
@@ -198,15 +198,15 @@ public class AccessLogService : IAccessLogService
         {
             query = query.OrderByDescending(a => a.CreatedDate);
         }
-    
+
         var totalCount = await query.CountAsync();
-    
+
         var accessLogs = await query
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .ProjectTo<AccessLogResponse>(_mapper.ConfigurationProvider)
             .ToListAsync();
-    
+
         return BaseListResponse<AccessLogResponse>.SuccessResult(
             accessLogs,
             totalCount,

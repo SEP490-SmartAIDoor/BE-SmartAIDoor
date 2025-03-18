@@ -24,7 +24,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             _mapper = mapper;
             _logger = logger;
         }
-        
+
         public async Task<BaseResponse<InvoiceResponse>> GetInvoiceByOrderIdAsync(Guid orderId)
         {
             try

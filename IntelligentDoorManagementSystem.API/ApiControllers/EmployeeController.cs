@@ -1,4 +1,6 @@
 ﻿using BusinessLogicLayer.Models.Requests;
+using BusinessLogicLayer.Models.Requests.EmployeeRequest;
+using BusinessLogicLayer.Models.Responses.EmployeeResponse;
 using BusinessLogicLayer.ServiceContracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -40,7 +42,7 @@ public class EmployeeController : ControllerBase
         }
         catch (Exception ex)
         {
-            return BadRequest(BaseListResponse<EmployeeResponse>.ErrorResult(
+            return BadRequest(BaseListResponse<EmployeeResponseModel>.ErrorResult(
                 $"Error retrieving employees: {ex.Message}",
                 new List<string> { ex.ToString() }
             ));
@@ -133,6 +135,31 @@ public class EmployeeController : ControllerBase
         {
             return BadRequest(BaseResponse<string>.ErrorResult(
                 ex.Message,
+                new List<string> { ex.ToString() }
+            ));
+        }
+    }
+
+    [HttpPost("check-access")]
+    public async Task<IActionResult> CheckEmployeeAccess([FromBody] EmployeeAccessRequest request)
+    {
+        try
+        {
+            var response = await _employeeService.CheckEmployeeAccessAsync(request.EmployeeId, request.GateId, request.AccessType);
+
+            if (!response.Success)
+            {
+                // In this case, we still return 200 OK but with success=false since we want to include
+                // detailed information about why access was denied
+                return Ok(response);
+            }
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(BaseResponse<EmployeeAccessResponse>.ErrorResult(
+                $"Error checking employee access: {ex.Message}",
                 new List<string> { ex.ToString() }
             ));
         }

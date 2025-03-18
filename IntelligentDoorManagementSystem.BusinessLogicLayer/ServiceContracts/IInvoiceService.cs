@@ -5,8 +5,9 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
 namespace BusinessLogicLayer.ServiceContracts
 {
-    public interface IInvoiceService : IBaseService<Invoice, InvoiceResponse, InvoiceRequest>
+    public interface IInvoiceService
     {
         Task<BaseResponse<InvoiceResponse>> GetInvoiceByOrderIdAsync(Guid orderId);
+        Task<BaseResponse<List<InvoiceResponse>>> GetInvoicesByCompanyIdAsync(Guid companyId);
     }
 }

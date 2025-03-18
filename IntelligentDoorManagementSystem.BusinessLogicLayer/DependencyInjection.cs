@@ -55,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<IScheduledTrainingService, ScheduledTrainingService>();
         services.AddScoped<AutoDeploymentService>();
         services.AddSingleton<ITrainingEventService, TrainingEventService>();
+        services.AddScoped<IRoomService, RoomService>();
 
         // HttpContextAccessor
         services.AddHttpContextAccessor();

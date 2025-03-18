@@ -46,8 +46,33 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Lỗi khi lấy hóa đơn với OrderId: {OrderId}", orderId);
                 return BaseResponse<InvoiceResponse>.ErrorResult("Đã có lỗi xảy ra khi lấy hóa đơn.");
+            }
+        }
+
+        public async Task<BaseResponse<List<InvoiceResponse>>> GetInvoicesByCompanyIdAsync(Guid companyId)
+        {
+            try
+            {
+                var invoices = await _unitOfWork.InvoiceRepository.GetQueryable()
+                    .Include(i => i.Order)
+                    .ThenInclude(o => o.Company)
+                    .ThenInclude(c => c.Organization)
+                    .Include(i => i.Order.OrderSubscriptions)
+                    .ThenInclude(os => os.Subscription)
+                    .Include(i => i.Payment)
+                    .Where(i => i.Order.CompanyId == companyId)
+                    .ToListAsync();
+
+                if (invoices == null || invoices.Count == 0)
+                    return BaseResponse<List<InvoiceResponse>>.ErrorResult("Không tìm thấy hóa đơn cho công ty này.");
+
+                var response = _mapper.Map<List<InvoiceResponse>>(invoices);
+                return BaseResponse<List<InvoiceResponse>>.SuccessResult(response);
+            }
+            catch (Exception ex)
+            {
+                return BaseResponse<List<InvoiceResponse>>.ErrorResult("Đã có lỗi xảy ra khi lấy hóa đơn.");
             }
         }
     }

@@ -4,6 +4,8 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.In
 {
     public class InvoiceResponse
     {
+        public Guid OrderId { get; set; }
+        public Guid PaymentId { get; set; }
         public string InvoiceCode { get; set; }
         public DateTime InvoiceDate { get; set; }
         public string PaymentMethod { get; set; }

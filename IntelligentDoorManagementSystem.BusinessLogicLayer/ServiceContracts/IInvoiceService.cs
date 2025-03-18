@@ -8,5 +8,6 @@ namespace BusinessLogicLayer.ServiceContracts
     public interface IInvoiceService
     {
         Task<BaseResponse<InvoiceResponse>> GetInvoiceByOrderIdAsync(Guid orderId);
+        Task<BaseResponse<List<InvoiceResponse>>> GetInvoicesByCompanyIdAsync(Guid companyId);
     }
 }

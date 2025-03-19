@@ -14,7 +14,7 @@ namespace BusinessLogicLayer.ServiceContracts
         /// <param name="companyId">The ID of the company</param>
         /// <param name="modelVersion">The version of the model to be created</param>
         /// <returns>Success status, message, and model ID if created</returns>
-        Task<(bool Success, string Message, Guid? CompanyModelId)> StartTrainingAsync(Guid companyId, string modelVersion = "1.0");
+        Task<(bool Success, string Message, Guid? CompanyModelId)> StartTrainingAsync(Guid companyId, string modelVersion = "1.0", bool skipUserValidation = false);
 
         /// <summary>
         /// Updates the progress of an ongoing training
@@ -60,7 +60,7 @@ namespace BusinessLogicLayer.ServiceContracts
         /// <param name="companyId">The ID of the company</param>
         /// <param name="modelId">The ID of the model to deploy</param>
         /// <returns>Success status, message</returns>
-        Task<(bool Success, string Message)> DeployModelAsync(Guid companyId, Guid modelId);
+        Task<(bool Success, string Message)> DeployModelAsync(Guid companyId, Guid modelId, bool skipUserValidation = false);
 
         /// <summary>
         /// Gets the model file for downloading

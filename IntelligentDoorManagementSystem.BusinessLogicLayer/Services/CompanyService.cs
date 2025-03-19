@@ -63,6 +63,7 @@ namespace BusinessLogicLayer.Services
                     async () =>
                     {
                         var query = _repository.GetQueryable()
+                            .AsSplitQuery()
                             .Include(c => c.Organization)
                             .Include(c => c.CompanyType)
                             .Include(c => c.Location)
@@ -101,6 +102,8 @@ namespace BusinessLogicLayer.Services
                     async () =>
                     {
                         var query = _repository.GetQueryable()
+                            .AsSplitQuery()
+                            .AsNoTracking()
                             .Include(c => c.Organization)
                             .Include(c => c.CompanyType)
                             .Include(c => c.Location)
@@ -149,6 +152,8 @@ namespace BusinessLogicLayer.Services
                     async () =>
                     {
                         var query = _repository.GetQueryable()
+                            .AsSplitQuery()
+                            .AsNoTracking()
                             .Include(c => c.Organization)
                             .Include(c => c.CompanyType)
                             .Include(c => c.Location)
@@ -339,6 +344,8 @@ namespace BusinessLogicLayer.Services
                 }
 
                 var company = await _repository.GetQueryable()
+                    .AsSplitQuery()
+                    .AsNoTracking()
                     .Include(c => c.Organization)
                     .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
@@ -499,6 +506,8 @@ namespace BusinessLogicLayer.Services
                 }
 
                 var company = await _repository.GetQueryable()
+                    .AsSplitQuery()
+                    .AsNoTracking()
                     .Include(c => c.Organization)
                     .Include(c => c.Location)
                     .FirstOrDefaultAsync(c => c.Id == companyId && !c.IsDeleted);
@@ -565,11 +574,16 @@ namespace BusinessLogicLayer.Services
                 var thresholdDate = today.AddDays(3);
 
                 var companies = await _repository.GetQueryable()
+                    .AsSplitQuery()
+                    .AsNoTracking()
                     .Include(c => c.Organization)
                     .Include(c => c.CompanyType)
                     .Include(c => c.Location)
                     .Include(c => c.Orders)
                     .ThenInclude(o => o.OrderSubscriptions)
+                    .ThenInclude(os => os.Subscription)
+                    .Include(c => c.Orders)
+                    .ThenInclude(o => o.Payment)
                     .Where(c => c.OrganizationID == organizationId && !c.IsDeleted)
                     .ToListAsync();
 
@@ -601,7 +615,6 @@ namespace BusinessLogicLayer.Services
                     $"Lỗi khi lấy danh sách Company: {ex.Message}");
             }
         }
-
 
         #region Helper Methods
 

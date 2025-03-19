@@ -5,6 +5,7 @@ using BusinessLogicLayer.Models.Responses.CompanyModelResponse;
 using BusinessLogicLayer.ServiceContracts;
 using DataAccessLayer.Entities;
 using DataAccessLayer.Enums;
+using Hangfire;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -33,13 +34,15 @@ namespace BusinessLogicLayer.Services
         private readonly string _modelStoragePath;
         private readonly string _azureBlobConnectionString;
         private readonly string _azureBlobModelContainer;
+        private readonly ITrainingEventService _trainingEventService;
 
         public CompanyAIService(
             IUnitOfWork unitOfWork,
             ILogger<CompanyAIService> logger,
             IHttpContextAccessor httpContextAccessor,
             IMapper mapper,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            ITrainingEventService trainingEventService)
         {
             _unitOfWork = unitOfWork;
             _logger = logger;
@@ -56,43 +59,20 @@ namespace BusinessLogicLayer.Services
             {
                 Directory.CreateDirectory(_modelStoragePath);
             }
+
+            _trainingEventService = trainingEventService;
         }
 
-        private Guid GetCurrentUserId()
-        {
-            return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
-        }
-
-        private async Task<Company> ValidateCompanyAccessAsync(Guid companyId)
-        {
-            var userId = GetCurrentUserId();
-
-            // Verify the company exists
-            var companyRepository = _unitOfWork.GetRepositoryByEntity<Company>();
-            var company = await companyRepository.GetQueryable()
-                .Include(c => c.Organization)
-                .FirstOrDefaultAsync(c => c.Id == companyId && !c.IsDeleted);
-
-            if (company == null)
-            {
-                throw new InvalidOperationException("Company not found");
-            }
-
-            // Check if the user has permission to access this company
-            if (company.Organization.UserID != userId)
-            {
-                throw new UnauthorizedAccessException("You don't have permission to access this company");
-            }
-
-            return company;
-        }
-
-        public async Task<(bool Success, string Message, Guid? CompanyModelId)> StartTrainingAsync(Guid companyId, string modelVersion = "1.0")
+        public async Task<(bool Success, string Message, Guid? CompanyModelId)> StartTrainingAsync(Guid companyId, string modelVersion = "1.0", bool skipUserValidation = false)
         {
             try
             {
-                // Validate company access
-                await ValidateCompanyAccessAsync(companyId);
+                // Chỉ xác thực công ty nếu không bỏ qua xác thực người dùng
+                if (!skipUserValidation)
+                {
+                    // Validate company access (xác thực user có quyền truy cập công ty)
+                    await ValidateCompanyAccessAsync(companyId);
+                }
 
                 // Check if there are faces waiting for training
                 var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
@@ -104,7 +84,7 @@ namespace BusinessLogicLayer.Services
 
                 if (!hasFacesToTrain)
                 {
-                    return (false, "No face images ready for training. Please upload and approve face images first.", null);
+                    return (false, "Không có bức ảnh nào cần được train, vui lòng duyệt bức ảnh nhân viên nếu có", null);
                 }
 
                 // Mark faces as pending training
@@ -141,6 +121,8 @@ namespace BusinessLogicLayer.Services
 
                 await companyModelRepository.AddAsync(companyModel);
                 await _unitOfWork.SaveChangesAsync();
+
+                _trainingEventService.RaiseTrainingStarted(companyId, modelVersion, companyModel.Id);
 
                 return (true, "AI Training process initiated successfully", companyModel.Id);
             }
@@ -263,6 +245,8 @@ namespace BusinessLogicLayer.Services
                     .OrderByDescending(cm => cm.TrainedDate)
                     .FirstOrDefaultAsync();
 
+                Guid? modelIdToBeDeployed = null;
+
                 if (model != null)
                 {
                     model.Status = ModelStatus.Active;
@@ -271,6 +255,7 @@ namespace BusinessLogicLayer.Services
                     model.TotalFacesCount = result.TotalFacesCount;
                     model.TotalEmployeesCount = result.TotalEmployeesCount;
                     companyModelRepository.Update(model);
+                    modelIdToBeDeployed = model.Id;
                 }
                 else
                 {
@@ -291,10 +276,25 @@ namespace BusinessLogicLayer.Services
                     };
 
                     await companyModelRepository.AddAsync(newModel);
+                    modelIdToBeDeployed = newModel.Id;
                 }
 
                 await _unitOfWork.SaveChangesAsync();
                 _logger.LogInformation($"Training completed successfully for company {companyId}");
+
+                if (modelIdToBeDeployed.HasValue)
+                {
+                    _trainingEventService.RaiseTrainingCompleted(companyGuid, modelIdToBeDeployed.Value);
+
+                    _logger.LogInformation($"Scheduling auto-deployment for model {modelIdToBeDeployed.Value} of company {companyId}");
+
+                    var jobId = BackgroundJob.Schedule(
+                        () => DeployModelAsync(companyGuid, modelIdToBeDeployed.Value, true),
+                        TimeSpan.FromSeconds(5)
+                    );
+
+                    _logger.LogInformation($"Auto-deployment job scheduled with ID: {jobId}");
+                }
 
                 return true;
             }
@@ -432,12 +432,16 @@ namespace BusinessLogicLayer.Services
             }
         }
 
-        public async Task<(bool Success, string Message)> DeployModelAsync(Guid companyId, Guid modelId)
+        public async Task<(bool Success, string Message)> DeployModelAsync(Guid companyId, Guid modelId, bool skipUserValidation = false)
         {
             try
             {
-                // Validate company access
-                await ValidateCompanyAccessAsync(companyId);
+                // Chỉ xác thực công ty nếu không bỏ qua xác thực người dùng
+                if (!skipUserValidation)
+                {
+                    // Validate company access
+                    await ValidateCompanyAccessAsync(companyId);
+                }
 
                 // Get the model to deploy
                 var companyModelRepository = _unitOfWork.GetRepositoryByEntity<CompanyModel>();
@@ -471,6 +475,8 @@ namespace BusinessLogicLayer.Services
 
                 await _unitOfWork.SaveChangesAsync();
                 _logger.LogInformation($"Model {modelId} deployed successfully for company {companyId}");
+
+                _trainingEventService.RaiseModelDeployed(companyId, modelId);
 
                 return (true, "Model deployed successfully");
             }
@@ -576,6 +582,76 @@ namespace BusinessLogicLayer.Services
             }
         }
 
+        public async Task<(bool Success, object Data, string Message)> GetModelInfoAsync(Guid modelId)
+        {
+            try
+            {
+                _logger.LogInformation($"Getting model info for model ID: {modelId}");
+
+                // Tìm model trong database
+                var companyModelRepository = _unitOfWork.GetRepositoryByEntity<CompanyModel>();
+                var model = await companyModelRepository.GetQueryable()
+                    .FirstOrDefaultAsync(m => m.Id == modelId && !m.IsDeleted);
+
+                if (model == null)
+                {
+                    return (false, null, "Model not found");
+                }
+
+                // Tạo response với thông tin về model
+                var modelInfo = new
+                {
+                    modelId = model.Id,
+                    modelName = model.ModelName,
+                    version = model.Version,
+                    status = model.Status.ToString(),
+                    modelPath = model.ModelPath,
+                    trainedDate = model.TrainedDate,
+                    totalFacesCount = model.TotalFacesCount,
+                    totalEmployeesCount = model.TotalEmployeesCount,
+                    companyId = model.CompanyID
+                };
+
+                return (true, modelInfo, "Model information retrieved successfully");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error getting model info for model ID: {modelId}");
+                return (false, null, $"An error occurred: {ex.Message}");
+            }
+        }
+
+        #region Helper Methods
+
+        private Guid GetCurrentUserId()
+        {
+            return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));
+        }
+
+        private async Task<Company> ValidateCompanyAccessAsync(Guid companyId)
+        {
+            var userId = GetCurrentUserId();
+
+            // Verify the company exists
+            var companyRepository = _unitOfWork.GetRepositoryByEntity<Company>();
+            var company = await companyRepository.GetQueryable()
+                .Include(c => c.Organization)
+                .FirstOrDefaultAsync(c => c.Id == companyId && !c.IsDeleted);
+
+            if (company == null)
+            {
+                throw new InvalidOperationException("Công ty không được tìm thấy");
+            }
+
+            // Check if the user has permission to access this company
+            if (company.Organization.UserID != userId && !IsUserAdmin())
+            {
+                throw new UnauthorizedAccessException("Bạn không có quyền truy cập vào công ty này");
+            }
+
+            return company;
+        }
+
         // Phương thức hỗ trợ để tải file từ local storage
         private async Task<(bool Success, byte[] FileData, string FileName, string Message)> GetModelFileFromLocalStorage(
             string modelPath, string fileName, Guid modelId, Guid companyId)
@@ -626,44 +702,31 @@ namespace BusinessLogicLayer.Services
             }
         }
 
-        public async Task<(bool Success, object Data, string Message)> GetModelInfoAsync(Guid modelId)
+        private ClaimsPrincipal GetAuthenticatedUser()
+        {
+            var user = _httpContextAccessor.HttpContext?.User;
+            if (user == null || !user.Identity.IsAuthenticated)
+            {
+                _logger.LogWarning("User is null or not authenticated");
+                throw new UnauthorizedAccessException("User not authenticated");
+            }
+            return user;
+        }
+
+        private bool IsUserAdmin()
         {
             try
             {
-                _logger.LogInformation($"Getting model info for model ID: {modelId}");
-
-                // Tìm model trong database
-                var companyModelRepository = _unitOfWork.GetRepositoryByEntity<CompanyModel>();
-                var model = await companyModelRepository.GetQueryable()
-                    .FirstOrDefaultAsync(m => m.Id == modelId && !m.IsDeleted);
-
-                if (model == null)
-                {
-                    return (false, null, "Model not found");
-                }
-
-                // Tạo response với thông tin về model
-                var modelInfo = new
-                {
-                    modelId = model.Id,
-                    modelName = model.ModelName,
-                    version = model.Version,
-                    status = model.Status.ToString(),
-                    modelPath = model.ModelPath,
-                    trainedDate = model.TrainedDate,
-                    totalFacesCount = model.TotalFacesCount,
-                    totalEmployeesCount = model.TotalEmployeesCount,
-                    companyId = model.CompanyID
-                };
-
-                return (true, modelInfo, "Model information retrieved successfully");
+                var user = GetAuthenticatedUser();
+                return user.IsInRole("ADMIN");
             }
-            catch (Exception ex)
+            catch (UnauthorizedAccessException)
             {
-                _logger.LogError(ex, $"Error getting model info for model ID: {modelId}");
-                return (false, null, $"An error occurred: {ex.Message}");
+                return false;
             }
         }
+
+        #endregion
     }
 
     public class TrainingResult

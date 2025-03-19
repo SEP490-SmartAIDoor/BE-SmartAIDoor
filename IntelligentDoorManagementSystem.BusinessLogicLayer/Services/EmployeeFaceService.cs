@@ -26,13 +26,16 @@ namespace BusinessLogicLayer.Services
         private readonly string[] _allowedExtensions = { ".jpg", ".jpeg", ".png" };
         private const int MaxFileSizeInBytes = 2 * 1024 * 1024; // 2MB
         private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IScheduledTrainingService _scheduledTrainingService;
 
         public EmployeeFaceService(
             IUnitOfWork unitOfWork,
             IMapper mapper,
             IConfiguration configuration,
             ILogger<EmployeeFaceService> logger,
-            IHttpContextAccessor httpContextAccessor)
+            IHttpContextAccessor httpContextAccessor,
+            IScheduledTrainingService scheduledTrainingService
+            )
         {
             _unitOfWork = unitOfWork;
             _mapper = mapper;
@@ -41,6 +44,7 @@ namespace BusinessLogicLayer.Services
             _containerName = configuration["AzureStorage:TrainingImagesContainer"];
             _blobServiceClient = new BlobServiceClient(connectionString);
             _httpContextAccessor = httpContextAccessor;
+            _scheduledTrainingService = scheduledTrainingService;
         }
 
         private bool IsValidImage(IFormFile file)
@@ -513,6 +517,21 @@ namespace BusinessLogicLayer.Services
 
                 // Lưu thay đổi vào database
                 await _unitOfWork.SaveChangesAsync();
+
+                // Nếu ảnh được duyệt (status = Active), lên lịch train model sau 30 phút
+                if (status == FaceStatus.Active && employee.CompanyID != Guid.Empty)
+                {
+                    try
+                    {
+                        // Trigger the employee faces approved event
+                        var jobId = _scheduledTrainingService.ScheduleTraining(employee.CompanyID);
+                        _logger.LogInformation($"Triggered employee faces approved event for company {employee.CompanyID}");
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, $"Failed to trigger training event after face approval for company {employee.CompanyID}");
+                    }
+                }
 
                 string actionName = status == FaceStatus.Active ? "approved" : "declined";
                 return BaseResponse<List<EmployeeFaceResponse>>.SuccessResult(

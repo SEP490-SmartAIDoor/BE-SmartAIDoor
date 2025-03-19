@@ -22,6 +22,68 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
         _deviceService = deviceService;
     }
     
+    [HttpGet("assignment/customer")]
+    [Authorize(Roles = "ADMIN")]
+    public async Task<ActionResult<BaseResponse<List<DeviceAssignedByAdminResponse>>>> GetDevicesAssignedToCustomer()
+    {
+        try
+        {
+            var response = await _deviceService.GetDevicesAssignedToCustomerAsync();
+            
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error retrieving devices assigned to customers");
+            return StatusCode(500, BaseResponse<List<DeviceAssignedByAdminResponse>>.ErrorResult("Internal server error"));
+        }
+    }
+    
+    [HttpPost("assignment/gate")]
+    [Authorize(Roles = "CUSTOMER")]
+    public async Task<ActionResult<BaseResponse<UnassignDeviceFromGateResponse>>> UnassignDeviceFromGate(
+        [FromBody] UnassignDeviceFromGateRequest request)
+    {
+        try
+        {
+            var response = await _deviceService.UnassignDeviceFromGateAsync(request);
+            
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error unassigning device from gate");
+            return StatusCode(500, BaseResponse<UnassignDeviceFromGateResponse>.ErrorResult("Internal server error"));
+        }
+    }
+    
+    [HttpPost("assignment/customer")]
+    [Authorize(Roles = "ADMIN")]
+    public async Task<ActionResult<BaseResponse<UnassignDeviceFromCustomerResponse>>> UnassignDeviceFromCustomer(
+        [FromBody] UnassignDeviceFromCustomerRequest request)
+    {
+        try
+        {
+            var response = await _deviceService.UnassignDeviceFromCustomerAsync(request);
+            
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error unassigning device from customer");
+            return StatusCode(500, BaseResponse<UnassignDeviceFromCustomerResponse>.ErrorResult("Internal server error"));
+        }
+    }
+    
     [HttpGet("customer")]
     [Authorize(Roles = "CUSTOMER")]
     public async Task<ActionResult<BaseResponse<List<DeviceDetailResponse>>>> GetCustomerDevices()
@@ -119,7 +181,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
     }
 
     [HttpGet("gate")]
-    [Authorize(Roles = "ADMIN")]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<ActionResult<BaseResponse<List<DeviceAssignmentResponse>>>> GetAvailableGates()
     {
         try
@@ -178,7 +240,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
         }
     }
 
-    [HttpPost("{id}/batch")]
+    [HttpPost("{id}/batch/gate")]
     [Authorize(Roles = "CUSTOMER")]
     public async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> AssignDeviceBatchToGate(
         Guid id,

@@ -22,6 +22,26 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
         _gateService = gateService;
     }
 
+    [HttpPost("assignment/room")]
+    public async Task<ActionResult<BaseResponse<UnassignGateFromRoomResponse>>> UnassignGateFromRoom(
+        [FromBody] UnassignGateFromRoomRequest request)
+    {
+        try
+        {
+            var response = await _gateService.UnassignGateFromRoomAsync(request);
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error unassigning gate {GateId} from room {RoomId}",
+                request.GateId, request.RoomId);
+            return StatusCode(500, BaseResponse<UnassignGateFromRoomResponse>.ErrorResult("Internal server error"));
+        }
+    }
+
     [HttpPost]
     public override async Task<ActionResult<BaseResponse<GateDetailResponse>>> Create(
         [FromBody] CreateOrUpdateGateRequest request)
@@ -80,7 +100,7 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
             return StatusCode(500, BaseResponse<GateDetailResponse>.ErrorResult("Internal server error"));
         }
     }
-    
+
     [HttpGet("paged")]
     [Authorize]
     public override async Task<ActionResult<BaseListResponse<GateDetailResponse>>> GetPaged(

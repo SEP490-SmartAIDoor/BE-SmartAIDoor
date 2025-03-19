@@ -65,6 +65,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<RoomGate> RoomGates { get; set; }
     public DbSet<CompanyModel> CompanyModels { get; set; }
     public DbSet<Notification> Notifications { get; set; }
+    public DbSet<UserDevice> UserDevices { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -139,6 +140,11 @@ public class ApplicationDbContext : DbContext
 
     private void ConfigureRelationships(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<ApplicationUser>()
+            .HasMany(u => u.UserDevices)
+            .WithOne(ud => ud.User)
+            .HasForeignKey(ud => ud.UserID);
+
         modelBuilder.Entity<UserRole>()
             .HasOne(ur => ur.User)
             .WithMany(u => u.UserRoles)
@@ -183,6 +189,11 @@ public class ApplicationDbContext : DbContext
             .HasOne(d => d.User)
             .WithMany(u => u.Devices)
             .HasForeignKey(d => d.UserID);
+
+        modelBuilder.Entity<Device>()
+            .HasMany(d => d.UserDevices)
+            .WithOne(ud => ud.Device)
+            .HasForeignKey(ud => ud.DeviceID);
 
         modelBuilder.Entity<RoomGate>()
             .HasOne(ga => ga.Gate)

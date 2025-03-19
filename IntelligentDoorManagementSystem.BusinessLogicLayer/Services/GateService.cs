@@ -28,6 +28,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IValidator<CreateOrUpdateGateRequest> _createOrUpdateGateValidator;
     private readonly IValidator<AssignGateBatchRequest> _assignGateValidator;
+    private readonly IValidator<UnassignGateFromRoomRequest> _unassignGateFromRoomValidator;
     private readonly IBaseRepository<Room> _roomRepository;
     private readonly IBaseRepository<Role> _roleRepository;
     private readonly IBaseRepository<RoomGate> _gateAssignmentRepository;
@@ -40,6 +41,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         IHttpContextAccessor httpContextAccessor,
         IValidator<CreateOrUpdateGateRequest> createOrUpdateGateValidator,
         IValidator<AssignGateBatchRequest> assignGateValidator,
+        IValidator<UnassignGateFromRoomRequest> unassignGateFromRoomValidator,
         IDistributedCache cache)
         : base(unitOfWork, mapper, logger, cache)
     {
@@ -47,6 +49,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         _logger = logger;
         _httpContextAccessor = httpContextAccessor;
         _createOrUpdateGateValidator = createOrUpdateGateValidator;
+        _unassignGateFromRoomValidator = unassignGateFromRoomValidator;
         _assignGateValidator = assignGateValidator;
         _roomRepository = _unitOfWork.GetRepositoryByEntity<Room>();
         _roleRepository = _unitOfWork.GetRepositoryByEntity<Role>();
@@ -558,6 +561,103 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         {
             _logger.LogError(ex, "Lỗi khi phân công cổng cho Gate với ID {Id}", id);
             return BaseResponse<GateDetailResponse>.ErrorResult("Lỗi khi phân công cổng cho phòng");
+        }
+    }
+
+    public async Task<BaseResponse<UnassignGateFromRoomResponse>> UnassignGateFromRoomAsync(
+        UnassignGateFromRoomRequest request)
+    {
+        try
+        {
+            if (!IsUserCustomer())
+            {
+                return BaseResponse<UnassignGateFromRoomResponse>.ErrorResult(
+                    "Chỉ khách hàng (CUSTOMER) mới có thể gỡ bỏ cổng khỏi phòng");
+            }
+
+            if (request == null)
+                throw new ArgumentNullException(nameof(request));
+
+            ValidationResult validationResult = await _unassignGateFromRoomValidator.ValidateAsync(request);
+            if (!validationResult.IsValid)
+            {
+                string errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+                throw new ArgumentException(errors);
+            }
+
+            var currentUserId = GetCurrentUserId();
+            var userPersonName = await GetUserPersonName(currentUserId.ToString());
+
+            var roomGateAssignment = await _gateAssignmentRepository.GetQueryable()
+                .Include(rg => rg.Gate)
+                .Include(rg => rg.Room)
+                .ThenInclude(r => r.Location.Company.Organization)
+                .FirstOrDefaultAsync(rg =>
+                    rg.GateID == request.GateId &&
+                    rg.RoomID == request.RoomId &&
+                    !rg.IsDeleted &&
+                    rg.Room.Location.Company.Organization.UserID == currentUserId);
+
+            if (roomGateAssignment == null)
+            {
+                return BaseResponse<UnassignGateFromRoomResponse>.ErrorResult(
+                    "Không tìm thấy phân công cổng cho phòng này hoặc không có quyền truy cập");
+            }
+
+            if (roomGateAssignment.AssignedQuantity < request.Quantity)
+            {
+                return BaseResponse<UnassignGateFromRoomResponse>.ErrorResult(
+                    $"Số lượng cần gỡ bỏ ({request.Quantity}) vượt quá số lượng đã phân công ({roomGateAssignment.AssignedQuantity})");
+            }
+
+            var gate = roomGateAssignment.Gate;
+            var room = roomGateAssignment.Room;
+
+            int originalAssignedQuantity = roomGateAssignment.AssignedQuantity;
+            int remainingQuantity = originalAssignedQuantity - request.Quantity;
+
+            var now = GetLocalTime();
+
+            await _unitOfWork.ExecuteInTransactionAsync(async () =>
+            {
+                if (remainingQuantity == 0)
+                {
+                    roomGateAssignment.IsDeleted = true;
+                    roomGateAssignment.LastUpdatedDate = now;
+                    roomGateAssignment.LastUpdatedBy = userPersonName;
+                    await _gateAssignmentRepository.UpdateAsync(roomGateAssignment);
+                }
+                else
+                {
+                    // Otherwise, reduce the quantity
+                    roomGateAssignment.AssignedQuantity = remainingQuantity;
+                    roomGateAssignment.LastUpdatedDate = now;
+                    roomGateAssignment.LastUpdatedBy = userPersonName;
+                    await _gateAssignmentRepository.UpdateAsync(roomGateAssignment);
+                }
+
+                // Update the gate's last modified info
+                gate.LastUpdatedDate = now;
+                gate.LastUpdatedBy = userPersonName;
+                await _repository.UpdateAsync(gate);
+
+                await _unitOfWork.SaveChangesAsync();
+            });
+
+            // Invalidate cache for this gate
+            await InvalidateCache(GetAllItemsCacheKey(), GetItemCacheKey(request.GateId));
+
+            return BaseResponse<UnassignGateFromRoomResponse>.SuccessResult(
+                null,
+                $"Đã gỡ bỏ {request.Quantity} cổng khỏi phòng {room.RoomNumber} thành công"
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi gỡ bỏ cổng {GateId} khỏi phòng {RoomId}",
+                request.GateId, request.RoomId);
+            return BaseResponse<UnassignGateFromRoomResponse>.ErrorResult(
+                "Lỗi khi gỡ bỏ cổng khỏi phòng: " + ex.Message);
         }
     }
 

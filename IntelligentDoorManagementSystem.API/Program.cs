@@ -52,7 +52,6 @@ builder.Services.AddBusinessLogicLayer(builder.Configuration);
 builder.Services.AddSignalR()
     .AddJsonProtocol(options => { options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()); });
 
-
 builder.Services.AddControllers(options =>
     {
         options.Conventions.Add(

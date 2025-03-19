@@ -1,4 +1,5 @@
-﻿using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
+﻿using DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
@@ -14,5 +15,6 @@ public class Device : BaseEntity
     public int TotalQuantity { get; set; }
 
     public virtual ICollection<GateDevice> GateDevices { get; set; }
+    public virtual ICollection<UserDevice> UserDevices { get; set; }
     public virtual ApplicationUser User { get; set; }
 }

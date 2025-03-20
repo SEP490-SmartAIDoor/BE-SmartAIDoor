@@ -1,4 +1,5 @@
 using DataAccessLayer.RepositoryContracts;
+using Microsoft.EntityFrameworkCore;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
@@ -10,5 +11,11 @@ public class DeviceRepository : BaseRepository<Device>, IDeviceRepository
 
     public DeviceRepository(ApplicationDbContext context) : base(context)
     {
+        _context = context;
+    }
+
+    public async Task<int> CountAsync()
+    {
+        return await _context.Devices.CountAsync();
     }
 }

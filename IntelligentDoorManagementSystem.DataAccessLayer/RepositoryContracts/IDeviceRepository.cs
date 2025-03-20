@@ -5,4 +5,5 @@ namespace DataAccessLayer.RepositoryContracts;
 
 public interface IDeviceRepository : IBaseRepository<Device>
 {
+    Task<int> CountAsync();
 }

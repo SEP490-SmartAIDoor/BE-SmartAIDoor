@@ -17,17 +17,21 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [Authorize(Roles = "ADMIN")]
-        [HttpGet("")]
-        public async Task<IActionResult> GetDashboardOverview()
+        [HttpGet]
+        public async Task<ActionResult<BaseResponse<DashboardOverviewDto>>> GetDashboardOverview()  
         {
             try
             {
                 var response = await _dashboardService.GetDashboardOverviewAsync();
+
+                if (!response.Success)
+                    return BadRequest(response);
+
                 return Ok(response);
             }
+
             catch (Exception ex)
             {
-                // Giả sử bạn có lớp BaseResponse dùng cho việc định dạng lỗi
                 return BadRequest(BaseResponse<DashboardOverviewDto>.ErrorResult(
                     $"Error retrieving dashboard overview: {ex.Message}",
                     new List<string> { ex.ToString() }

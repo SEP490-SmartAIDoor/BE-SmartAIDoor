@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using AutoMapper;
 using DataAccessLayer.RepositoryContracts;
+using Microsoft.EntityFrameworkCore;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Repositories;
@@ -27,6 +28,11 @@ namespace DataAccessLayer.Repositories.CompanyRepo
         {
             _context = dbContext;
             _mapper = mapper;
+        }
+
+        public async Task<int> CountAsync()
+        {
+            return await _context.Companies.CountAsync();
         }
     }
 }

@@ -8,5 +8,8 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interf
 
 namespace DataAccessLayer.RepositoryContracts
 {
-    public interface ICompanyRepository : IBaseRepository<Company> { }
+    public interface ICompanyRepository : IBaseRepository<Company>
+    {
+        Task<int> CountAsync();
+    }
 }

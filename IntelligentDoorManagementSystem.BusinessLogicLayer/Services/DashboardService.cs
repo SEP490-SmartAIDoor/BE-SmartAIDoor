@@ -1,113 +1,228 @@
-﻿using BusinessLogicLayer.ServiceContracts;
+﻿using System.Text.Json;
+using BusinessLogicLayer.ServiceContracts;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.DTO;
-using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
-
-namespace BusinessLogicLayer.Services;
-
 using Microsoft.EntityFrameworkCore;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
+using StackExchange.Redis;
 
-public class DashboardService : IDashboardService
+namespace BusinessLogicLayer.Services
 {
-    private readonly ApplicationDbContext  _context;
-
-    public DashboardService(ApplicationDbContext context)
+    public class DashboardService : IDashboardService
     {
-        _context = context;
-    }
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly IConnectionMultiplexer _redis;
 
-    public async Task<DashboardOverviewDto> GetDashboardOverviewAsync()
-    {
-        // 1) Doanh thu hàng tháng
-        var monthlyRevenue = await _context.Payments
-            .Where(p => p.Status == PaymentStatus.COMPLETED && p.CreatedDate.HasValue)
-            .GroupBy(p => new { Year = p.CreatedDate.Value.Year, Month = p.CreatedDate.Value.Month })
-            .Select(g => new MonthlyRevenueDto {
-                Year = g.Key.Year,
-                Month = g.Key.Month,
-                TotalRevenue = g.Sum(x => x.Amount)
-            })
-            .OrderBy(x => x.Year).ThenBy(x => x.Month)
-            .ToListAsync();
-
-        // 2) Doanh thu theo ngày và tính % thay đổi
-        var dailyRevenues = await _context.Payments
-            .Where(p => p.Status == PaymentStatus.COMPLETED && p.CreatedDate.HasValue)
-            .GroupBy(p => p.CreatedDate.Value.Date)
-            .Select(g => new {
-                Date = g.Key,
-                TotalRevenue = g.Sum(x => x.Amount)
-            })
-            .OrderBy(x => x.Date)
-            .ToListAsync();
-
-        var dailyRevenueDtos = new List<DailyRevenueDto>();
-        for (int i = 0; i < dailyRevenues.Count; i++)
+        public DashboardService(IUnitOfWork unitOfWork, IConnectionMultiplexer redis)
         {
-            var current = dailyRevenues[i];
-            double changePercent = 0;
-            if (i > 0 && dailyRevenues[i - 1].TotalRevenue > 0)
-            {
-                var previous = dailyRevenues[i - 1];
-                changePercent = ((current.TotalRevenue - previous.TotalRevenue) / previous.TotalRevenue) * 100;
-            }
-            dailyRevenueDtos.Add(new DailyRevenueDto {
-                Date = current.Date,
-                TotalRevenue = current.TotalRevenue,
-                ChangePercent = changePercent
-            });
+            _unitOfWork = unitOfWork;
+            _redis = redis;
         }
 
-        // 3) Số lượng tổ chức đang sử dụng gói dịch vụ
-        var activeOrganizationsCount = await _context.Organizations
-            .Where(o => o.Companies.Any(c => c.Orders.Any(order => order.OrderStatus == OrderStatus.COMPLETED)))
-            .CountAsync();
-
-        // 4) Số lượng thiết bị
-        var totalDevices = await _context.Devices.CountAsync();
-        var assignedDevicesCount = await _context.DeviceAssignments
-            .Select(da => da.Id)
-            .Distinct()
-            .CountAsync();
-
-        // 5) Tổng số công ty
-        var totalCompanies = await _context.Companies.CountAsync();
-
-        // 6) Tính % mua của các gói Subscription thông qua bảng OrderSubscriptions
-        var subscriptionGroups = await _context.OrderSubscription
-            .Include(os => os.Subscription)
-            .GroupBy(os => new { os.SubscriptionId, os.Subscription.SubscriptionName })
-            .Select(g => new {
-                SubscriptionId = g.Key.SubscriptionId,
-                SubscriptionName = g.Key.SubscriptionName,
-                PurchaseCount = g.Count()
-            })
-            .ToListAsync();
-
-        int totalPurchaseCount = subscriptionGroups.Sum(x => x.PurchaseCount);
-
-        var subscriptionPurchasePercentages = subscriptionGroups
-            .Select(x => new SubscriptionPurchasePercentageDto
-            {
-                SubscriptionId = x.SubscriptionId,
-                SubscriptionName = x.SubscriptionName,
-                PurchaseCount = x.PurchaseCount,
-                PurchasePercentage = totalPurchaseCount > 0 ? ((double)x.PurchaseCount / totalPurchaseCount) * 100 : 0
-            })
-            .ToList();
-
-        // 7) Gộp tất cả dữ liệu vào DTO
-        var result = new DashboardOverviewDto
+        public async Task<BaseResponse<DashboardOverviewDto>> GetDashboardOverviewAsync()
         {
-            MonthlyRevenue = monthlyRevenue,
-            DailyRevenue = dailyRevenueDtos,
-            ActiveOrganizations = activeOrganizationsCount,
-            TotalDevices = totalDevices,
-            AssignedDevices = assignedDevicesCount,
-            TotalCompanies = totalCompanies,
-            SubscriptionPurchasePercentages = subscriptionPurchasePercentages
-        };
+            try
+            {
+                // Check if the dashboard data is already in the Redis cache
+                var redisDb = _redis.GetDatabase();
+                var cachedData = await redisDb.StringGetAsync("DashboardOverview");
 
-        return result;
+                if (!cachedData.IsNullOrEmpty)
+                {
+                    // If data exists in cache, return it
+                    var cachedResponse = JsonSerializer.Deserialize<BaseResponse<DashboardOverviewDto>>(cachedData);
+                    return cachedResponse;
+                }
+
+                // 1) Doanh thu hàng tháng
+                var monthlyRevenue = await _unitOfWork.PaymentRepository
+                    .GetQueryable()
+                    .AsNoTracking()
+                    .Where(p => p.Status == PaymentStatus.COMPLETED && p.CreatedDate.HasValue)
+                    .GroupBy(p => new { Year = p.CreatedDate.Value.Year, Month = p.CreatedDate.Value.Month })
+                    .Select(g => new MonthlyRevenueDto
+                    {
+                        Year = g.Key.Year,
+                        Month = g.Key.Month,
+                        TotalRevenue = g.Sum(x => x.Amount)
+                    })
+                    .OrderBy(x => x.Year).ThenBy(x => x.Month)
+                    .ToListAsync();
+                // 2) Doanh thu theo ngày (giới hạn 5 ngày gần nhất)
+                var dailyData = await _unitOfWork.PaymentRepository
+                    .GetQueryable()
+                    .AsNoTracking()
+                    .Where(p => p.Status == PaymentStatus.COMPLETED && p.CreatedDate.HasValue)
+                    .GroupBy(p => p.CreatedDate.Value.Date)
+                    .Select(g => new { Date = g.Key, TotalRevenue = g.Sum(x => x.Amount) })
+                    .OrderByDescending(x => x.Date)
+                    .Take(5)
+                    .OrderBy(x => x.Date)
+                    .ToListAsync();
+
+                var dailyRevenueDtos = new List<DailyRevenueDto>();
+                for (int i = 0; i < dailyData.Count; i++)
+                {
+                    var current = dailyData[i];
+                    double changePercent = 0;
+                    if (i > 0 && dailyData[i - 1].TotalRevenue > 0)
+                    {
+                        var previous = dailyData[i - 1];
+                        changePercent = ((current.TotalRevenue - previous.TotalRevenue) / previous.TotalRevenue) * 100;
+                    }
+
+                    dailyRevenueDtos.Add(new DailyRevenueDto
+                    {
+                        Date = current.Date,
+                        TotalRevenue = current.TotalRevenue,
+                        ChangePercent = changePercent
+                    });
+                }
+
+                // 3) Tính số tổ chức đang hoạt động
+                var activeOrganizationsCount = await _unitOfWork.OrganizationRepository
+                    .GetQueryable()
+                    .AsNoTracking()
+                    .Where(o => o.Companies.Any(c => c.Orders.Any(order => order.OrderStatus == OrderStatus.COMPLETED)))
+                    .CountAsync();
+
+                // 4) Số lượng thiết bị
+                var totalDevices = await _unitOfWork.DeviceRepository.CountAsync();
+                var assignedDevicesCount = await _unitOfWork.DeviceAssignmentRepository
+                    .GetQueryable()
+                    .AsNoTracking()
+                    .Select(da => da.Id)
+                    .Distinct()
+                    .CountAsync();
+
+                // 5) Tổng số công ty
+                var totalCompanies = await _unitOfWork.CompanyRepository.CountAsync();
+
+                // 6) Tính % mua gói dịch vụ
+                var subscriptionGroups = await _unitOfWork.OrderSubscriptionRepository
+                    .GetQueryable()
+                    .AsNoTracking()
+                    .Include(os => os.Subscription)
+                    .GroupBy(os => new { os.SubscriptionId, os.Subscription.SubscriptionName })
+                    .Select(g => new
+                    {
+                        SubscriptionId = g.Key.SubscriptionId,
+                        SubscriptionName = g.Key.SubscriptionName,
+                        PurchaseCount = g.Count()
+                    })
+                    .ToListAsync();
+
+                int totalPurchaseCount = subscriptionGroups.Sum(x => x.PurchaseCount);
+
+                var subscriptionPurchasePercentages = subscriptionGroups
+                    .Select(x => new SubscriptionPurchasePercentageDto
+                    {
+                        SubscriptionId = x.SubscriptionId,
+                        SubscriptionName = x.SubscriptionName,
+                        PurchaseCount = x.PurchaseCount,
+                        PurchasePercentage = totalPurchaseCount > 0
+                            ? ((double)x.PurchaseCount / totalPurchaseCount) * 100
+                            : 0
+                    })
+                    .ToList();
+
+                // 7) Doanh thu theo tuần (chia tháng hiện tại thành 4 tuần cố định)
+                var currentYear = DateTime.Now.Year;
+                var currentMonth = DateTime.Now.Month;
+                var startOfMonth = new DateTime(currentYear, currentMonth, 1);
+                var endOfMonth = startOfMonth.AddMonths(1).AddDays(-1);
+
+                var paymentsInCurrentMonth = await _unitOfWork.PaymentRepository
+                    .GetQueryable()
+                    .AsNoTracking()
+                    .Where(p => p.Status == PaymentStatus.COMPLETED && p.CreatedDate.HasValue)
+                    .Where(p => p.CreatedDate.Value.Date >= startOfMonth && p.CreatedDate.Value.Date <= endOfMonth)
+                    .Select(p => new { p.Amount, p.CreatedDate })
+                    .ToListAsync();
+
+                var weeklyGroups = new Dictionary<int, double>
+                {
+                    { 1, 0 },
+                    { 2, 0 },
+                    { 3, 0 },
+                    { 4, 0 }
+                };
+
+                foreach (var p in paymentsInCurrentMonth)
+                {
+                    int day = p.CreatedDate.Value.Day;
+                    if (day >= 1 && day <= 7)
+                    {
+                        weeklyGroups[1] += p.Amount;
+                    }
+                    else if (day >= 8 && day <= 14)
+                    {
+                        weeklyGroups[2] += p.Amount;
+                    }
+                    else if (day >= 15 && day <= 21)
+                    {
+                        weeklyGroups[3] += p.Amount;
+                    }
+                    else
+                    {
+                        weeklyGroups[4] += p.Amount;
+                    }
+                }
+
+                var weeklyRevenueDtos = weeklyGroups
+                    .Select(kvp => new WeeklyRevenueDto
+                    {
+                        WeekNumber = kvp.Key, // 1..4
+                        TotalRevenue = kvp.Value
+                    })
+                    .OrderBy(x => x.WeekNumber)
+                    .ToList();
+
+                // 8) Order gần nhất
+                var recentOrders = await _unitOfWork.OrderRepository
+                    .GetQueryable()
+                    .AsNoTracking()
+                    .Where(o => o.CreatedDate.HasValue)
+                    .OrderByDescending(o => o.CreatedDate)
+                    .Take(5)
+                    .Select(o => new OrderDto
+                    {
+                        OrderId = o.Code ?? o.Id.ToString(),
+                        CreatedDate = o.CreatedDate.Value,
+                        TotalPrice = o.TotalPrice,
+                        OrderStatus = o.OrderStatus.ToString(),
+                        CompanyName = o.Company.CompanyName
+                    })
+                    .ToListAsync();
+
+
+                // After fetching the data, build the DTO
+                var result = new DashboardOverviewDto
+                {
+                    MonthlyRevenue = monthlyRevenue,
+                    DailyRevenue = dailyRevenueDtos,
+                    ActiveOrganizations = activeOrganizationsCount,
+                    TotalDevices = totalDevices,
+                    AssignedDevices = assignedDevicesCount,
+                    TotalCompanies = totalCompanies,
+                    SubscriptionPurchasePercentages = subscriptionPurchasePercentages,
+                    WeeklyRevenue = weeklyRevenueDtos,
+                    RecentOrders = recentOrders
+                };
+
+                // Save the result to Redis cache with an expiration time (e.g., 10 minutes)
+                var serializedResult =
+                    JsonSerializer.Serialize(BaseResponse<DashboardOverviewDto>.SuccessResult(result));
+                await redisDb.StringSetAsync("DashboardOverview", serializedResult, TimeSpan.FromMinutes(10));
+
+                return BaseResponse<DashboardOverviewDto>.SuccessResult(result);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error: {ex.Message}");
+                return BaseResponse<DashboardOverviewDto>.ErrorResult("Internal server error",
+                    new List<string> { ex.ToString() });
+            }
+        }
     }
 }

@@ -68,9 +68,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 return BaseResponse<OrderResponse>.ErrorResult("Không tìm thấy gói đăng ký hợp lệ.");
 
             // Tính toán các trường
-            var totalPrice = subscriptions.Sum(s => s.DurationMonths == 12
-                ? s.BasePrice * 12
-                : s.BasePrice);
+            var totalPrice = subscriptions.Sum(s => s.BasePrice);
 
             var totalMinEmployees = subscriptions.Sum(s => s.MinEmployees);
             var totalMaxEmployees = subscriptions.Sum(s => s.MaxEmployees);

@@ -9,4 +9,6 @@ public class DashboardOverviewDto
     public int AssignedDevices { get; set; }
     public int TotalCompanies { get; set; }
     public List<SubscriptionPurchasePercentageDto> SubscriptionPurchasePercentages { get; set; }
+    public List<WeeklyRevenueDto> WeeklyRevenue { get; set; }
+    public List<OrderDto> RecentOrders { get; set; }
 }

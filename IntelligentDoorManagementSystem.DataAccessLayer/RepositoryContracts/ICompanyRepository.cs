@@ -10,6 +10,5 @@ namespace DataAccessLayer.RepositoryContracts
 {
     public interface ICompanyRepository : IBaseRepository<Company>
     {
-        Task<int> CountAsync();
     }
 }

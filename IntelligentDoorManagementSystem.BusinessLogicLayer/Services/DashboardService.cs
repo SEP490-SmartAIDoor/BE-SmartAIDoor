@@ -38,7 +38,7 @@ namespace BusinessLogicLayer.Services
                 var monthlyRevenue = await _unitOfWork.PaymentRepository
                     .GetQueryable()
                     .AsNoTracking()
-                    .Where(p => p.Status == PaymentStatus.COMPLETED && p.CreatedDate.HasValue)
+                    .Where(p => p.Status == PaymentStatus.COMPLETED && p.CreatedDate.HasValue && p.IsDeleted == false)
                     .GroupBy(p => new { Year = p.CreatedDate.Value.Year, Month = p.CreatedDate.Value.Month })
                     .Select(g => new MonthlyRevenueDto
                     {
@@ -48,11 +48,12 @@ namespace BusinessLogicLayer.Services
                     })
                     .OrderBy(x => x.Year).ThenBy(x => x.Month)
                     .ToListAsync();
+
                 // 2) Doanh thu theo ngày (giới hạn 5 ngày gần nhất)
                 var dailyData = await _unitOfWork.PaymentRepository
                     .GetQueryable()
                     .AsNoTracking()
-                    .Where(p => p.Status == PaymentStatus.COMPLETED && p.CreatedDate.HasValue)
+                    .Where(p => p.Status == PaymentStatus.COMPLETED && p.CreatedDate.HasValue && p.IsDeleted == false)
                     .GroupBy(p => p.CreatedDate.Value.Date)
                     .Select(g => new { Date = g.Key, TotalRevenue = g.Sum(x => x.Amount) })
                     .OrderByDescending(x => x.Date)
@@ -79,30 +80,41 @@ namespace BusinessLogicLayer.Services
                     });
                 }
 
-                // 3) Tính số tổ chức đang hoạt động
+                // 3) Tính số tổ chức (IsDeleted = false)
                 var activeOrganizationsCount = await _unitOfWork.OrganizationRepository
                     .GetQueryable()
                     .AsNoTracking()
-                    .Where(o => o.Companies.Any(c => c.Orders.Any(order => order.OrderStatus == OrderStatus.COMPLETED)))
+                    .Where(o => o.IsDeleted == false)
                     .CountAsync();
 
-                // 4) Số lượng thiết bị
-                var totalDevices = await _unitOfWork.DeviceRepository.CountAsync();
+                // 4) Số lượng thiết bị (IsDeleted = false)
+                var totalDevices = await _unitOfWork.DeviceRepository
+                    .GetQueryable()
+                    .AsNoTracking()
+                    .Where(d => d.IsDeleted == false)
+                    .CountAsync();
+
                 var assignedDevicesCount = await _unitOfWork.DeviceAssignmentRepository
                     .GetQueryable()
                     .AsNoTracking()
+                    .Where(da => da.IsDeleted == false)
                     .Select(da => da.Id)
                     .Distinct()
                     .CountAsync();
 
-                // 5) Tổng số công ty
-                var totalCompanies = await _unitOfWork.CompanyRepository.CountAsync();
+                // 5) Tổng số công ty (IsDeleted = false)
+                var totalCompanies = await _unitOfWork.CompanyRepository
+                    .GetQueryable()
+                    .AsNoTracking()
+                    .Where(c => c.IsDeleted == false)
+                    .CountAsync();
 
                 // 6) Tính % mua gói dịch vụ
                 var subscriptionGroups = await _unitOfWork.OrderSubscriptionRepository
                     .GetQueryable()
                     .AsNoTracking()
                     .Include(os => os.Subscription)
+                    .Where(os => os.IsDeleted == false && os.Subscription.IsDeleted == false)
                     .GroupBy(os => new { os.SubscriptionId, os.Subscription.SubscriptionName })
                     .Select(g => new
                     {
@@ -126,7 +138,7 @@ namespace BusinessLogicLayer.Services
                     })
                     .ToList();
 
-                // 7) Doanh thu theo tuần (chia tháng hiện tại thành 4 tuần cố định)
+                // 7) Doanh thu theo tuần (IsDeleted = false)
                 var currentYear = DateTime.Now.Year;
                 var currentMonth = DateTime.Now.Month;
                 var startOfMonth = new DateTime(currentYear, currentMonth, 1);
@@ -135,7 +147,7 @@ namespace BusinessLogicLayer.Services
                 var paymentsInCurrentMonth = await _unitOfWork.PaymentRepository
                     .GetQueryable()
                     .AsNoTracking()
-                    .Where(p => p.Status == PaymentStatus.COMPLETED && p.CreatedDate.HasValue)
+                    .Where(p => p.Status == PaymentStatus.COMPLETED && p.CreatedDate.HasValue && p.IsDeleted == false)
                     .Where(p => p.CreatedDate.Value.Date >= startOfMonth && p.CreatedDate.Value.Date <= endOfMonth)
                     .Select(p => new { p.Amount, p.CreatedDate })
                     .ToListAsync();
@@ -178,11 +190,11 @@ namespace BusinessLogicLayer.Services
                     .OrderBy(x => x.WeekNumber)
                     .ToList();
 
-                // 8) Order gần nhất
+                // 8) Order gần nhất (IsDeleted = false)
                 var recentOrders = await _unitOfWork.OrderRepository
                     .GetQueryable()
                     .AsNoTracking()
-                    .Where(o => o.CreatedDate.HasValue)
+                    .Where(o => o.CreatedDate.HasValue && o.IsDeleted == false)
                     .OrderByDescending(o => o.CreatedDate)
                     .Take(5)
                     .Select(o => new OrderDto
@@ -210,16 +222,15 @@ namespace BusinessLogicLayer.Services
                     RecentOrders = recentOrders
                 };
 
-                // Save the result to Redis cache with an expiration time (e.g., 10 minutes)
+                // Save the result to Redis cache with an expiration time (e.g., 1 minutes)
                 var serializedResult =
                     JsonSerializer.Serialize(BaseResponse<DashboardOverviewDto>.SuccessResult(result));
-                await redisDb.StringSetAsync("DashboardOverview", serializedResult, TimeSpan.FromMinutes(10));
+                await redisDb.StringSetAsync("DashboardOverview", serializedResult, TimeSpan.FromMinutes(1));
 
                 return BaseResponse<DashboardOverviewDto>.SuccessResult(result);
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error: {ex.Message}");
                 return BaseResponse<DashboardOverviewDto>.ErrorResult("Internal server error",
                     new List<string> { ex.ToString() });
             }

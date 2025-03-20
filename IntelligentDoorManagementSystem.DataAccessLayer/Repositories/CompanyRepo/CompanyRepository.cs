@@ -29,10 +29,5 @@ namespace DataAccessLayer.Repositories.CompanyRepo
             _context = dbContext;
             _mapper = mapper;
         }
-
-        public async Task<int> CountAsync()
-        {
-            return await _context.Companies.CountAsync();
-        }
     }
 }

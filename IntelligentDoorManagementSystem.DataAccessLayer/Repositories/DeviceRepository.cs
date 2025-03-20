@@ -13,9 +13,4 @@ public class DeviceRepository : BaseRepository<Device>, IDeviceRepository
     {
         _context = context;
     }
-
-    public async Task<int> CountAsync()
-    {
-        return await _context.Devices.CountAsync();
-    }
 }

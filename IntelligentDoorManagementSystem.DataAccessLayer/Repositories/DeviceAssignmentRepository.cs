@@ -14,8 +14,4 @@ public class DeviceAssignmentRepository : BaseRepository<DeviceAssignment>, IDev
     {
         _context = context;
     }
-    public async Task<int> CountAsync()
-    {
-        return await _context.DeviceAssignments.CountAsync();
-    }
 }

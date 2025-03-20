@@ -203,7 +203,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 );
             }
         }
-        
+
         [HttpGet("child")]
         [Authorize(Roles = "ADMIN")]
         public async Task<ActionResult<BaseResponse<List<SubscriptionResponse>>>> GetSubscriptionsByParentsubscription(
@@ -226,7 +226,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 );
             }
         }
-        
+
         [HttpGet("parent")]
         [Authorize(Roles = "ADMIN")]
         public async Task<ActionResult<BaseResponse<List<SubscriptionResponse>>>> GetSubscriptionsByParentsubscription()

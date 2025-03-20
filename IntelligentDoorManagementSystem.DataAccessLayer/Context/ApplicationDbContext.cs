@@ -258,12 +258,12 @@ public class ApplicationDbContext : DbContext
             .HasOne(i => i.Order)
             .WithMany(o => o.Invoices)
             .HasForeignKey(i => i.OrderID);
-        
+
         modelBuilder.Entity<Invoice>()
             .HasOne(i => i.Payment)
             .WithMany(p => p.Invoices)
             .HasForeignKey(i => i.PaymentID);
-        
+
         modelBuilder.Entity<Subscription>()
             .HasOne(s => s.CompanyType)
             .WithMany(ct => ct.Subscriptions)

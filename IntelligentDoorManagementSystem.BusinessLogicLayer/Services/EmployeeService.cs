@@ -154,23 +154,23 @@ public class EmployeeService : IEmployeeService
         var isAdmin = await IsUserAdmin();
 
         // Lấy thông tin công ty để kiểm tra
-        var company = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
+        var companyInfo = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
             .Include(c => c.Organization)
             .FirstOrDefaultAsync(c => c.Id == request.CompanyId && !c.IsDeleted);
 
-        if (company == null)
+        if (companyInfo == null)
         {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult("Không tìm thấy công ty");
         }
 
-        var isOwner = company.Organization.UserID == currentUserId;
+        var isOwner = companyInfo.Organization.UserID == currentUserId;
 
         // Kiểm tra xem có phải là CompanyManager không
         var isCompanyManager = false;
         if (!isAdmin && !isOwner)
         {
             isCompanyManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
-                .AnyAsync(m => m.OrganizationId == company.OrganizationID
+                .AnyAsync(m => m.OrganizationId == companyInfo.OrganizationID
                       && m.UserId == currentUserId
                       && m.IsActive
                       && !m.IsDeleted
@@ -188,7 +188,7 @@ public class EmployeeService : IEmployeeService
             var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
             return BaseResponse<EmployeeDetailResponse>.ErrorResult($"Lỗi xác thực: {errorMessages}");
         }
-        
+
         var companyRepository = _unitOfWork.GetRepositoryByEntity<Company>();
         var company = await companyRepository.GetQueryable()
             .AsSplitQuery()
@@ -202,7 +202,7 @@ public class EmployeeService : IEmployeeService
         {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult("Không tìm thấy công ty!");
         }
-        
+
         var activeOrder = company.Orders
             .Where(o => o.OrderStatus == OrderStatus.COMPLETED && o.IsDeleted == false)
             .OrderByDescending(o => o.CreatedDate)
@@ -212,13 +212,13 @@ public class EmployeeService : IEmployeeService
         {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult("Công ty chưa có gói dịch vụ hoạt động!");
         }
-        
+
         var sub = activeOrder.OrderSubscriptions?.FirstOrDefault()?.Subscription;
         if (sub == null)
         {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult("Không tìm thấy thông tin gói dịch vụ!");
         }
-        
+
         if (company.Employees.Count >= sub.MaxEmployees)
         {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult(

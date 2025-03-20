@@ -55,7 +55,6 @@ public class ApplicationDbContext : DbContext
     public DbSet<Organization> Organizations { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
     public DbSet<Payment> Payments { get; set; }
-    public DbSet<Transaction> Transactions { get; set; }
     public DbSet<Role> Roles { get; set; }
     public DbSet<Room> Rooms { get; set; }
     public DbSet<Subscription> Subscriptions { get; set; }
@@ -105,8 +104,6 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<OrderType>());
         modelBuilder.Entity<Payment>().Property(p => p.Status)
             .HasConversion(new EnumToStringConverter<PaymentStatus>());
-        modelBuilder.Entity<Transaction>().Property(t => t.Status)
-            .HasConversion(new EnumToStringConverter<PaymentTransactionStatus>());
         modelBuilder.Entity<Order>().Property(o => o.OrderStatus)
             .HasConversion(new EnumToStringConverter<OrderStatus>());
         modelBuilder.Entity<Organization>().Property(o => o.Status)
@@ -125,10 +122,6 @@ public class ApplicationDbContext : DbContext
             .Entity<Payment>()
             .Property(p => p.Status)
             .HasConversion(new EnumToStringConverter<PaymentStatus>());
-        modelBuilder
-            .Entity<Transaction>()
-            .Property(t => t.Status)
-            .HasConversion(new EnumToStringConverter<PaymentTransactionStatus>());
         modelBuilder.Entity<Device>().Property(dv => dv.Status)
             .HasConversion(new EnumToStringConverter<DeviceStatus>());
         modelBuilder.Entity<Notification>()
@@ -265,7 +258,12 @@ public class ApplicationDbContext : DbContext
             .HasOne(i => i.Order)
             .WithMany(o => o.Invoices)
             .HasForeignKey(i => i.OrderID);
-
+        
+        modelBuilder.Entity<Invoice>()
+            .HasOne(i => i.Payment)
+            .WithMany(p => p.Invoices)
+            .HasForeignKey(i => i.PaymentID);
+        
         modelBuilder.Entity<Subscription>()
             .HasOne(s => s.CompanyType)
             .WithMany(ct => ct.Subscriptions)
@@ -290,7 +288,7 @@ public class ApplicationDbContext : DbContext
         modelBuilder
             .Entity<Payment>()
             .HasOne(p => p.ApplicationUser)
-            .WithMany()
+            .WithMany(u => u.Payments)
             .HasForeignKey(p => p.UserId);
 
         modelBuilder
@@ -299,24 +297,6 @@ public class ApplicationDbContext : DbContext
             .WithOne(o => o.Payment)
             .HasForeignKey<Payment>(p => p.OrderId)
             .OnDelete(DeleteBehavior.Restrict);
-
-        modelBuilder
-            .Entity<Transaction>()
-            .HasOne(t => t.ApplicationUser)
-            .WithMany()
-            .HasForeignKey(t => t.UserID);
-
-        modelBuilder
-            .Entity<Transaction>()
-            .HasOne(t => t.Payment)
-            .WithMany()
-            .HasForeignKey(t => t.PaymentId);
-
-        modelBuilder
-            .Entity<Transaction>()
-            .HasOne(t => t.Order)
-            .WithMany()
-            .HasForeignKey(t => t.OrderId);
 
         modelBuilder.Entity<CompanyModel>()
             .HasOne(cm => cm.Company)

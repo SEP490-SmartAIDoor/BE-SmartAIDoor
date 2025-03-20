@@ -9,7 +9,8 @@ using System.Collections.Generic;
 using System.Linq;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse;
 using OrderResponse = BusinessLogicLayer.Models.Responses.OrderResponse.OrderResponse;
-using SubscriptionResponse = SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription.SubscriptionResponse;
+using SubscriptionResponse =
+    SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription.SubscriptionResponse;
 
 namespace BusinessLogicLayer.Mappers
 {
@@ -64,7 +65,8 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.CreatedDate, opt => opt.MapFrom(src => src.CreatedDate ?? DateTime.UtcNow))
                 .ForMember(dest => dest.CreatedBy, opt => opt.MapFrom(src => src.CreatedBy ?? string.Empty))
                 .ForMember(dest => dest.IsDeleted, opt => opt.MapFrom(src => src.IsDeleted))
-                .ForMember(dest => dest.LastUpdatedDate, opt => opt.MapFrom(src => src.LastUpdatedDate ?? DateTime.UtcNow))
+                .ForMember(dest => dest.LastUpdatedDate,
+                    opt => opt.MapFrom(src => src.LastUpdatedDate ?? DateTime.UtcNow))
                 .ForMember(dest => dest.LastUpdatedBy, opt => opt.MapFrom(src => src.LastUpdatedBy ?? string.Empty))
                 .ForMember(dest => dest.Orders, opt => opt.MapFrom(src => src.Orders ?? new List<Order>()));
 

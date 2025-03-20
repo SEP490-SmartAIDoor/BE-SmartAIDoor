@@ -96,6 +96,7 @@ public class EmployeeService : IEmployeeService
         
         var companyRepository = _unitOfWork.GetRepositoryByEntity<Company>();
         var company = await companyRepository.GetQueryable()
+            .AsSplitQuery()
             .Include(c => c.Employees)
             .Include(c => c.Orders)
             .ThenInclude(o => o.OrderSubscriptions)

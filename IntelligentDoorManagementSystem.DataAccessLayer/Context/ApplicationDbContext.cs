@@ -285,7 +285,7 @@ public class ApplicationDbContext : DbContext
         modelBuilder
             .Entity<Payment>()
             .HasOne(p => p.ApplicationUser)
-            .WithMany()
+            .WithMany(u => u.Payments)
             .HasForeignKey(p => p.UserId);
 
         modelBuilder

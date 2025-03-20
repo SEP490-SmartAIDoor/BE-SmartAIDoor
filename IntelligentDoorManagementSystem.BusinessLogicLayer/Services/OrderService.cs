@@ -326,7 +326,9 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 o.OrderSubscriptions.Any(os => os.Subscription.SubscriptionName.Contains(searchTerm)));
         query = query.Where(o => o.IsDeleted == false);
         query = query.OrderByDescending(o => o.CreatedDate);
-        query = query.Include(o => o.OrderSubscriptions)
+        query = query
+            .AsSplitQuery()
+            .Include(o => o.OrderSubscriptions)
             .ThenInclude(os => os.Subscription)
             .Include(o => o.Payment)
             .Include(o => o.Company);
@@ -354,6 +356,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
     {
         var repository = _unitOfWork.GetRepositoryByEntity<Order>();
         var order = await repository.GetQueryable()
+            .AsSplitQuery()
             .Include(o => o.OrderSubscriptions)
             .ThenInclude(os => os.Subscription)
             .Include(o => o.Payment)
@@ -379,7 +382,9 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 o.OrderSubscriptions.Any(os => os.Subscription.SubscriptionName.Contains(searchTerm)));
         query = query.Where(o => o.IsDeleted == false && o.UserID == userId);
         query = query.OrderByDescending(o => o.CreatedDate);
-        query = query.Include(o => o.OrderSubscriptions)
+        query = query
+            .AsSplitQuery()
+            .Include(o => o.OrderSubscriptions)
             .ThenInclude(os => os.Subscription)
             .Include(o => o.Payment)
             .Include(o => o.Company);
@@ -429,7 +434,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
 
         return $"{entityPrefix}-{now:ddMMyyyy}-{sequence}";
     }
-    
+
     private Guid GetCurrentUserId()
     {
         return Guid.Parse(UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext));

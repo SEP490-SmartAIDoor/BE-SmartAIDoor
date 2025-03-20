@@ -29,5 +29,9 @@ namespace BusinessLogicLayer.ServiceContracts
         Task<BaseResponse<bool>> RemoveMemberAsync(Guid id);
 
         Task<BaseResponse<bool>> RemoveMembersAsync(List<Guid> ids);
+
+        Task<bool> HasLocationManagerPermission(Guid locationId);
+
+        Task<bool> HasCompanyManagerPermission(Guid companyId);
     }
 }

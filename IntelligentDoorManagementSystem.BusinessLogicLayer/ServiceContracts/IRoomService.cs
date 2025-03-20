@@ -8,4 +8,5 @@ namespace BusinessLogicLayer.ServiceContracts;
 public interface IRoomService : IBaseService<Room, RoomResponse, RoomRequest>
 {
     Task<BaseListResponse<RoomResponse>> GetListRoom(int pageNumber, int pageSize, string sortBy, string sortDirection, string searchTerm, Guid companyId);
+    Task<bool> HasCompanyManagerPermission(Guid companyId);
 }

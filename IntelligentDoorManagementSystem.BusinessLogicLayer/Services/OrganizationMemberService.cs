@@ -5,6 +5,7 @@ using BusinessLogicLayer.Models.Requests.OrganizationMemberRequest;
 using BusinessLogicLayer.Models.Responses.OrganzationMemberResponse;
 using BusinessLogicLayer.ServiceContracts;
 using DataAccessLayer.Entities;
+using DataAccessLayer.Enums;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
@@ -241,14 +242,16 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     throw new ArgumentNullException(nameof(request));
                 }
 
+                // Kiểm tra quyền truy cập tổ chức
                 var hasAccess = await HasAccessToOrganization(request.OrganizationId);
                 if (!hasAccess)
                 {
                     return BaseResponse<OrganizationMemberResponse>.ErrorResult("Bạn không có quyền thêm thành viên vào tổ chức này");
                 }
 
+                // Kiểm tra người dùng cần thêm
                 var user = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>().GetQueryable()
-                    .FirstOrDefaultAsync(u => u.Id == request.UserId && !u.IsDeleted);
+                    .FirstOrDefaultAsync(u => u.Email == request.Email && !u.IsDeleted);
 
                 if (user == null)
                 {
@@ -263,24 +266,47 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     return BaseResponse<OrganizationMemberResponse>.ErrorResult("Tổ chức không tồn tại");
                 }
 
+                // Ngăn chặn người dùng tự thêm chính mình vào tổ chức
+                var currentUserId = GetCurrentUserId();
+                if (user.Id == currentUserId)
+                {
+                    // Kiểm tra xem người dùng hiện tại có phải là chủ sở hữu tổ chức không
+                    var isOwner = organization.UserID == currentUserId;
+                    var isAdmin = await IsUserAdmin();
+
+                    if (isOwner && !isAdmin)
+                    {
+                        return BaseResponse<OrganizationMemberResponse>.ErrorResult("Bạn không thể tự thêm mình vào tổ chức");
+                    }
+                }
+
                 var existingMember = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
-                    .FirstOrDefaultAsync(m => m.OrganizationId == request.OrganizationId && m.UserId == request.UserId && !m.IsDeleted);
+                    .FirstOrDefaultAsync(m => m.OrganizationId == request.OrganizationId && m.UserId == user.Id && !m.IsDeleted);
 
                 if (existingMember != null)
                 {
                     return BaseResponse<OrganizationMemberResponse>.ErrorResult("Người dùng đã là thành viên của tổ chức này");
                 }
 
-                var currentUserId = GetCurrentUserId();
                 var userPersonName = await GetUserPersonName(currentUserId);
 
-                var member = _mapper.Map<OrganizationMember>(request);
-                member.Code = GenerateCode("ORG_MEMBER");
-                member.JoinedDate = DateTime.Now;
-                member.CreatedDate = DateTime.Now;
-                member.CreatedBy = userPersonName;
-                member.LastUpdatedDate = DateTime.Now;
-                member.LastUpdatedBy = userPersonName;
+                var member = new OrganizationMember
+                {
+                    Id = Guid.NewGuid(),
+                    OrganizationId = request.OrganizationId,
+                    UserId = user.Id,
+                    Position = request.Position,
+                    Department = request.Department,
+                    MemberRole = request.MemberRole,
+                    IsActive = request.IsActive,
+                    Code = GenerateCode("ORG_MEMBER"),
+                    JoinedDate = DateTime.Now,
+                    CreatedDate = DateTime.Now,
+                    CreatedBy = userPersonName,
+                    LastUpdatedDate = DateTime.Now,
+                    LastUpdatedBy = userPersonName,
+                    IsDeleted = false
+                };
 
                 await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().AddAsync(member);
                 var result = await _unitOfWork.SaveChangesAsync();
@@ -340,9 +366,11 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                 var currentUserId = GetCurrentUserId();
                 var userPersonName = await GetUserPersonName(currentUserId);
 
+                // Cập nhật thông tin thành viên
                 member.Position = request.Position;
                 member.Department = request.Department;
                 member.IsActive = request.IsActive;
+                member.MemberRole = request.MemberRole;
                 member.LastUpdatedDate = DateTime.Now;
                 member.LastUpdatedBy = userPersonName;
 
@@ -513,6 +541,110 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     .AnyAsync(m => m.OrganizationId == organizationId && m.UserId == currentUserId && m.IsActive && !m.IsDeleted);
 
                 return isMember;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Kiểm tra người dùng có quyền quản lý phòng tại location không
+        /// </summary>
+        public async Task<bool> HasLocationManagerPermission(Guid locationId)
+        {
+            try
+            {
+                var currentUserId = GetCurrentUserId();
+
+                // Kiểm tra người dùng có phải admin không
+                var isAdmin = await IsUserAdmin();
+                if (isAdmin)
+                {
+                    return true;
+                }
+
+                // Lấy thông tin location để biết thuộc company và organization nào
+                var location = await _unitOfWork.GetRepositoryByEntity<Location>().GetQueryable()
+                    .Include(l => l.Company)
+                    .FirstOrDefaultAsync(l => l.Id == locationId && !l.IsDeleted);
+
+                if (location == null)
+                {
+                    return false;
+                }
+
+                // Kiểm tra người dùng có phải chủ sở hữu của tổ chức không
+                var organizationId = location.Company.OrganizationID;
+                var isOwner = await _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable()
+                    .AnyAsync(o => o.Id == organizationId && o.UserID == currentUserId && !o.IsDeleted);
+
+                if (isOwner)
+                {
+                    return true;
+                }
+
+                // Kiểm tra người dùng có phải là LocationManager hoặc CompanyManager của tổ chức không
+                var hasManagerRole = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                    .AnyAsync(m => m.OrganizationId == organizationId
+                          && m.UserId == currentUserId
+                          && m.IsActive
+                          && !m.IsDeleted
+                          && (m.MemberRole == OrganizationMemberRole.LocationManager
+                              || m.MemberRole == OrganizationMemberRole.CompanyManager));
+
+                return hasManagerRole;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Kiểm tra người dùng có quyền quản lý công ty và nhân viên không
+        /// </summary>
+        public async Task<bool> HasCompanyManagerPermission(Guid companyId)
+        {
+            try
+            {
+                var currentUserId = GetCurrentUserId();
+
+                // Kiểm tra người dùng có phải admin không
+                var isAdmin = await IsUserAdmin();
+                if (isAdmin)
+                {
+                    return true;
+                }
+
+                // Lấy thông tin company để biết thuộc organization nào
+                var company = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
+                    .FirstOrDefaultAsync(c => c.Id == companyId && !c.IsDeleted);
+
+                if (company == null)
+                {
+                    return false;
+                }
+
+                // Kiểm tra người dùng có phải chủ sở hữu của tổ chức không
+                var organizationId = company.OrganizationID;
+                var isOwner = await _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable()
+                    .AnyAsync(o => o.Id == organizationId && o.UserID == currentUserId && !o.IsDeleted);
+
+                if (isOwner)
+                {
+                    return true;
+                }
+
+                // Kiểm tra người dùng có phải là CompanyManager của tổ chức không
+                var isCompanyManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                    .AnyAsync(m => m.OrganizationId == organizationId
+                          && m.UserId == currentUserId
+                          && m.IsActive
+                          && !m.IsDeleted
+                          && m.MemberRole == OrganizationMemberRole.CompanyManager);
+
+                return isCompanyManager;
             }
             catch (Exception)
             {

@@ -93,6 +93,42 @@ public class EmployeeService : IEmployeeService
             var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
             return BaseResponse<EmployeeDetailResponse>.ErrorResult($"Lỗi xác thực: {errorMessages}");
         }
+        
+        var companyRepository = _unitOfWork.GetRepositoryByEntity<Company>();
+        var company = await companyRepository.GetQueryable()
+            .AsSplitQuery()
+            .Include(c => c.Employees)
+            .Include(c => c.Orders)
+            .ThenInclude(o => o.OrderSubscriptions)
+            .ThenInclude(os => os.Subscription)
+            .FirstOrDefaultAsync(c => c.Id == request.CompanyId);
+
+        if (company == null)
+        {
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Không tìm thấy công ty!");
+        }
+        
+        var activeOrder = company.Orders
+            .Where(o => o.OrderStatus == OrderStatus.COMPLETED && o.IsDeleted == false)
+            .OrderByDescending(o => o.CreatedDate)
+            .FirstOrDefault();
+
+        if (activeOrder == null)
+        {
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Công ty chưa có gói dịch vụ hoạt động!");
+        }
+        
+        var sub = activeOrder.OrderSubscriptions?.FirstOrDefault()?.Subscription;
+        if (sub == null)
+        {
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Không tìm thấy thông tin gói dịch vụ!");
+        }
+        
+        if (company.Employees.Count >= sub.MaxEmployees)
+        {
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult(
+                $"Công ty đã đạt giới hạn {sub.MaxEmployees} nhân viên của gói hiện tại!");
+        }
 
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
         var existingEmployee = await employeeRepository.GetQueryable()

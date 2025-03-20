@@ -190,6 +190,32 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                         ));
             }
         }
+        
+        [HttpGet("user")]
+        public async Task<IActionResult> GetOrdersbyUser(
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 10,
+            [FromQuery] string sortBy = "",
+            [FromQuery] string sortDirection = "asc",
+            [FromQuery] string searchTerm = "")
+        {
+            try
+            {
+                var response = await _orderService.GetOrdersbyUser(pageNumber, pageSize, sortBy, sortDirection, searchTerm);
+                return Ok(response);
+            }
+            catch (Exception e)
+            {
+                return BadRequest(
+                    BaseListResponse<
+                            SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.
+                            OrderResponse>
+                        .ErrorResult(
+                            $"Error retrieving order: {e.Message}",
+                            new List<string> { e.ToString() }
+                        ));
+            }
+        }
 
         // [HttpGet("{companyId:guid}")]
         // public async Task<ActionResult<BaseResponse<List<OrderResponse>>>> GetActiveOrdersByCompanyId(Guid companyId)

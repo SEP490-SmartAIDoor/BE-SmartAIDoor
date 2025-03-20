@@ -63,6 +63,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<DeviceAssignment> DeviceAssignments { get; set; }
     public DbSet<GateAssignment> GateAssignments { get; set; }
     public DbSet<CompanyModel> CompanyModels { get; set; }
+    public DbSet<OrderSubscription> OrderSubscription { get; set; }
     public DbSet<Notification> Notifications { get; set; }
     public DbSet<OrganizationMember> OrganizationMembers { get; set; }
 
@@ -124,13 +125,10 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<PaymentStatus>());
         modelBuilder.Entity<Device>().Property(dv => dv.Status)
             .HasConversion(new EnumToStringConverter<DeviceStatus>());
-        modelBuilder.Entity<Notification>()
-            .Property(n => n.NotificationType)
-            .HasConversion(new EnumToStringConverter<NotificationType>());
         modelBuilder.Entity<Employee>().Property(dv => dv.LoginType)
             .HasConversion(new EnumToStringConverter<LoginType>());
         modelBuilder.Entity<OrganizationMember>().Property(om => om.MemberRole)
-        .HasConversion(new EnumToStringConverter<OrganizationMemberRole>());
+            .HasConversion(new EnumToStringConverter<OrganizationMemberRole>());
     }
 
     private void ConfigureRelationships(ModelBuilder modelBuilder)

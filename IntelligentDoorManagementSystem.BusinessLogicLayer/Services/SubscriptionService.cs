@@ -75,7 +75,7 @@ public class SubscriptionService
                     PackageType = request.PackageType,
                     MinEmployees = request.MinEmployees,
                     MaxEmployees = request.MaxEmployees,
-                    SubscriptionType = null,
+                    SubscriptionType = request.SubscriptionType,
                     Description = request.Description,
                     DeviceCount = request.DeviceCount,
                     BasePrice = request.BasePrice,
@@ -95,7 +95,7 @@ public class SubscriptionService
                     PackageType = request.PackageType,
                     MinEmployees = request.MinEmployees,
                     MaxEmployees = request.MaxEmployees,
-                    SubscriptionType = null,
+                    SubscriptionType = request.SubscriptionType,
                     Description = request.Description,
                     DeviceCount = request.DeviceCount,
                     BasePrice = request.BasePrice * 12,
@@ -129,6 +129,7 @@ public class SubscriptionService
                     Description = request.Description,
                     DeviceCount = request.DeviceCount,
                     BasePrice = request.BasePrice,
+                    DurationMonths = 1,
                     CreatedDate = GetLocalTime(),
                     IsDeleted = false,
                     CreatedBy = userPersonName,
@@ -186,6 +187,55 @@ public class SubscriptionService
         catch (Exception ex)
         {
             return BaseResponse<List<SubscriptionResponse>>.ErrorResult("Lỗi khi lấy danh sách Subscription.");
+        }
+    }
+
+    public async Task<BaseResponse<List<SubscriptionResponse>>> GetParentSubscriptions()
+    {
+        try
+        {
+            var subscriptions = await _unitOfWork
+                .GetRepository<ISubscriptionRepository>()
+                .GetQueryable()
+                .Where(s => s.ParentSubscription == null && !s.IsDeleted)
+                .Include(s => s.CompanyType)
+                .ToListAsync();
+
+            if (!subscriptions.Any())
+                return BaseResponse<List<SubscriptionResponse>>.ErrorResult(
+                    $"Không tìm thấy gói nào!");
+
+            var responses = _mapper.Map<List<SubscriptionResponse>>(subscriptions);
+            return BaseResponse<List<SubscriptionResponse>>.SuccessResult(responses);
+        }
+        catch (Exception ex)
+        {
+            return BaseResponse<List<SubscriptionResponse>>.ErrorResult(ex.Message);
+        }
+    }
+
+    public async Task<BaseResponse<List<SubscriptionResponse>>> GetSubscriptionsByParentSubscription(Guid Id)
+    {
+        try
+        {
+            var subscriptions = await _unitOfWork
+                .GetRepository<ISubscriptionRepository>()
+                .GetQueryable()
+                .Where(s => s.ParentSubscriptionId == Id && !s.IsDeleted)
+                .Include(s => s.ParentSubscription)
+                .Include(s => s.ChildSubscriptions)
+                .ToListAsync();
+
+            if (!subscriptions.Any())
+                return BaseResponse<List<SubscriptionResponse>>.ErrorResult(
+                    $"Không tìm thấy gói nào!");
+
+            var responses = _mapper.Map<List<SubscriptionResponse>>(subscriptions);
+            return BaseResponse<List<SubscriptionResponse>>.SuccessResult(responses);
+        }
+        catch (Exception ex)
+        {
+            return BaseResponse<List<SubscriptionResponse>>.ErrorResult(ex.Message);
         }
     }
 

@@ -85,22 +85,21 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.OrganizationId, opt => opt.MapFrom(src =>
                     src.Company != null ? src.Company.OrganizationID : Guid.Empty))
                 .ForMember(dest => dest.OrganizationName, opt => opt.MapFrom(src =>
-                    src.Company != null && src.Company.Organization != null
-                        ? src.Company.Organization.OrganizationName
-                        : string.Empty))
+                    src.Company != null && src.Company.Organization != null ?
+                    src.Company.Organization.OrganizationName : string.Empty))
                 .ForMember(dest => dest.TotalMinEmployees, opt => opt.MapFrom(src => src.TotalMinEmployees))
                 .ForMember(dest => dest.TotalMaxEmployees, opt => opt.MapFrom(src => src.TotalMaxEmployees))
                 .ForMember(dest => dest.TotalDevices, opt => opt.MapFrom(src => src.TotalDevices))
                 .ForMember(dest => dest.SubscriptionIDs, opt => opt.MapFrom(src =>
-                    src.OrderSubscriptions != null
-                        ? src.OrderSubscriptions.Where(os => os.Subscription != null)
-                            .Select(os => os.Subscription.Id).ToList()
-                        : new List<Guid>()))
+                    src.OrderSubscriptions != null ?
+                    src.OrderSubscriptions.Where(os => os.Subscription != null)
+                        .Select(os => os.Subscription.Id).ToList() :
+                    new List<Guid>()))
                 .ForMember(dest => dest.Subscriptions, opt => opt.MapFrom(src =>
-                    src.OrderSubscriptions != null
-                        ? src.OrderSubscriptions.Where(os => os.Subscription != null)
-                            .Select(os => os.Subscription).ToList()
-                        : new List<Subscription>()))
+                    src.OrderSubscriptions != null ?
+                    src.OrderSubscriptions.Where(os => os.Subscription != null)
+                        .Select(os => os.Subscription).ToList() :
+                    new List<Subscription>()))
                 .ForMember(dest => dest.Payment, opt => opt.MapFrom(src => src.Payment));
         }
     }

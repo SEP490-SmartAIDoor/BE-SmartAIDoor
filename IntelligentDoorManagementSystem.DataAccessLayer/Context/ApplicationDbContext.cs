@@ -65,6 +65,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<CompanyModel> CompanyModels { get; set; }
     public DbSet<OrderSubscription> OrderSubscription { get; set; }
     public DbSet<Notification> Notifications { get; set; }
+    public DbSet<OrganizationMember> OrganizationMembers { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -126,6 +127,8 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<DeviceStatus>());
         modelBuilder.Entity<Employee>().Property(dv => dv.LoginType)
             .HasConversion(new EnumToStringConverter<LoginType>());
+        modelBuilder.Entity<OrganizationMember>().Property(om => om.MemberRole)
+            .HasConversion(new EnumToStringConverter<OrganizationMemberRole>());
     }
 
     private void ConfigureRelationships(ModelBuilder modelBuilder)
@@ -253,12 +256,12 @@ public class ApplicationDbContext : DbContext
             .HasOne(i => i.Order)
             .WithMany(o => o.Invoices)
             .HasForeignKey(i => i.OrderID);
-        
+
         modelBuilder.Entity<Invoice>()
             .HasOne(i => i.Payment)
             .WithMany(p => p.Invoices)
             .HasForeignKey(i => i.PaymentID);
-        
+
         modelBuilder.Entity<Subscription>()
             .HasOne(s => s.CompanyType)
             .WithMany(ct => ct.Subscriptions)
@@ -283,7 +286,7 @@ public class ApplicationDbContext : DbContext
         modelBuilder
             .Entity<Payment>()
             .HasOne(p => p.ApplicationUser)
-            .WithMany()
+            .WithMany(u => u.Payments)
             .HasForeignKey(p => p.UserId);
 
         modelBuilder
@@ -298,5 +301,20 @@ public class ApplicationDbContext : DbContext
             .WithMany(c => c.CompanyModels)
             .HasForeignKey(cm => cm.CompanyID)
             .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Notification>()
+            .HasOne(n => n.User)
+            .WithMany(u => u.Notifications)
+            .HasForeignKey(n => n.UserId);
+
+        modelBuilder.Entity<OrganizationMember>()
+            .HasOne(om => om.Organization)
+            .WithMany(o => o.Members)
+            .HasForeignKey(om => om.OrganizationId);
+
+        modelBuilder.Entity<OrganizationMember>()
+            .HasOne(om => om.User)
+            .WithMany(u => u.OrganizationMemberships)
+            .HasForeignKey(om => om.UserId);
     }
 }

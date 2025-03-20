@@ -6,13 +6,14 @@ using DataAccessLayer.Repositories.EmployeeFaceRepo;
 using DataAccessLayer.Repositories.InvoiceRepo;
 using DataAccessLayer.Repositories.LocationRepo;
 using DataAccessLayer.Repositories.OrderRepo;
+using DataAccessLayer.Repositories.OrganizationMemberRepo;
 using DataAccessLayer.Repositories.OrganizationRepo;
 using DataAccessLayer.Repositories.PaymentRepo;
 using DataAccessLayer.Repositories.SubscriptionRepo;
 using DataAccessLayer.RepositoryContracts;
 using DataAccessLayer.RepositoryContracts.Interfaces;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection; 
+using Microsoft.Extensions.DependencyInjection;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Repositories;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks;
@@ -48,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeFaceRepository, EmployeeFaceRepository>();
         services.AddScoped<ICompanyModelRepository, CompanyModelRepository>();
         services.AddScoped<IInvoiceRepository, InvoiceRepository>();
+        services.AddScoped<IOrganizationMemberRepository, OrganizationMemberRepository>();
         return services;
     }
 }

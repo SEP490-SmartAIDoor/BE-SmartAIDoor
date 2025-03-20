@@ -290,7 +290,7 @@ namespace BusinessLogicLayer.Services
 
                     var jobId = BackgroundJob.Schedule(
                         () => DeployModelAsync(companyGuid, modelIdToBeDeployed.Value, true),
-                        TimeSpan.FromSeconds(5)
+                        TimeSpan.FromMinutes(1)
                     );
 
                     _logger.LogInformation($"Auto-deployment job scheduled with ID: {jobId}");

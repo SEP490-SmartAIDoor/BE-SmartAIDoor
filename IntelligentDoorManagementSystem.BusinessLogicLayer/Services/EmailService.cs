@@ -117,7 +117,7 @@ public class EmailService : IEmailService
         var template = await File.ReadAllTextAsync(templatePath);
         return template;
     }
-    
+
     public async Task<string> GenerateExpirationEmailContentAsync(string userName, string subscriptionNames,
         int daysRemaining,
         DateTime expirationDate, string companyName, Guid companyId, Guid organizationId)

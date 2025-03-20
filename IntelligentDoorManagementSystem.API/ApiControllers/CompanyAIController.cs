@@ -38,10 +38,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             _logger = logger;
             _configuration = configuration;
             _trainingEventService = trainingEventService;
-
-            _trainingEventService.TrainingStarted += OnTrainingStarted;
-            _trainingEventService.TrainingCompleted += OnTrainingCompleted;
-            _trainingEventService.ModelDeployed += OnModelDeployed;
         }
 
         [HttpPost("{companyId}/train")]
@@ -219,78 +215,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 return StatusCode(500, new { success = false, message = $"An error occurred: {ex.Message}" });
             }
         }
-
-        #region Event Handler
-        // Xử lý sự kiện training bắt đầu
-        private async void OnTrainingStarted(object sender, TrainingStartedEventArgs e)
-        {
-            try
-            {
-                _logger.LogInformation($"Received TrainingStarted event for company {e.CompanyId}, model ID {e.ModelId}");
-
-                if (e.ModelId.HasValue)
-                {
-                    // Gửi thông báo đến tất cả clients qua SignalR
-                    await _trainingHubContext.Clients.All.SendAsync(
-                        "StartTraining",
-                        e.CompanyId.ToString(),
-                        e.ModelVersion,
-                        e.ModelId.Value.ToString()
-                    );
-
-                    _logger.LogInformation($"Sent StartTraining notification via SignalR for company {e.CompanyId}, model ID {e.ModelId}");
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, $"Error handling TrainingStarted event for company {e.CompanyId}");
-            }
-        }
-
-        // Xử lý sự kiện training hoàn thành
-        private async void OnTrainingCompleted(object sender, TrainingCompletedEventArgs e)
-        {
-            try
-            {
-                _logger.LogInformation($"Received TrainingCompleted event for company {e.CompanyId}, model ID {e.ModelId}");
-
-                // Gửi thông báo đến tất cả clients qua SignalR
-                await _trainingHubContext.Clients.All.SendAsync(
-                    "TrainingCompleted",
-                    e.CompanyId.ToString(),
-                    e.ModelId.ToString()
-                );
-
-                _logger.LogInformation($"Sent TrainingCompleted notification via SignalR for company {e.CompanyId}, model ID {e.ModelId}");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, $"Error handling TrainingCompleted event for company {e.CompanyId}");
-            }
-        }
-
-        // Xử lý sự kiện model được triển khai
-        private async void OnModelDeployed(object sender, ModelDeployedEventArgs e)
-        {
-            try
-            {
-                _logger.LogInformation($"Received ModelDeployed event for company {e.CompanyId}, model ID {e.ModelId}");
-
-                // Gửi thông báo đến tất cả clients qua SignalR
-                await _modelUpdateHubContext.Clients.All.SendAsync(
-                    "ModelDeployment",
-                    e.CompanyId.ToString(),
-                    e.ModelId.ToString()
-                );
-
-                _logger.LogInformation($"Sent ModelDeployment notification via SignalR for company {e.CompanyId}, model ID {e.ModelId}");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, $"Error handling ModelDeployed event for company {e.CompanyId}");
-            }
-        }
-        #endregion
     }
 
     public class TrainingRequestDto

@@ -21,6 +21,32 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
     {
         _gateService = gateService;
     }
+    
+    [HttpGet("rooms")]
+    [Authorize(Roles = "CUSTOMER")]
+    public async Task<ActionResult<BaseResponse<List<GateRoomAssignmentResponse>>>> GetAllAssignedGatesWithRoomDetails(
+        [FromQuery] string searchTerm = null,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var response = await _gateService.GetAllAssignedGatesWithRoomDetailsAsync(
+                searchTerm,
+                cancellationToken
+            );
+        
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi lấy danh sách cổng đã được phân công vào phòng");
+            return StatusCode(500, BaseResponse<List<GateRoomAssignmentResponse>>.ErrorResult(
+                "Lỗi hệ thống khi lấy danh sách cổng đã được phân công"));
+        }
+    }
 
     [HttpPost("assignment/room")]
     public async Task<ActionResult<BaseResponse<UnassignGateFromRoomResponse>>> UnassignGateFromRoom(

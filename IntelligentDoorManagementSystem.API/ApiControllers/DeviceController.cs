@@ -21,7 +21,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
     {
         _deviceService = deviceService;
     }
-    
+
     [HttpGet("assignment/customer")]
     [Authorize(Roles = "ADMIN")]
     public async Task<ActionResult<BaseResponse<List<DeviceAssignedByAdminResponse>>>> GetDevicesAssignedToCustomer()
@@ -29,7 +29,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
         try
         {
             var response = await _deviceService.GetDevicesAssignedToCustomerAsync();
-            
+
             if (!response.Success)
                 return BadRequest(response);
 
@@ -38,10 +38,31 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error retrieving devices assigned to customers");
-            return StatusCode(500, BaseResponse<List<DeviceAssignedByAdminResponse>>.ErrorResult("Internal server error"));
+            return StatusCode(500,
+                BaseResponse<List<DeviceAssignedByAdminResponse>>.ErrorResult("Internal server error"));
         }
     }
-    
+
+    [HttpGet("customers")]
+    [Authorize(Roles = "ADMIN")]
+    public async Task<ActionResult<BaseResponse<List<CustomerSubscriptionInfo>>>> GetCustomersWithActiveSubscription()
+    {
+        try
+        {
+            var response = await _deviceService.GetCustomersWithActiveSubscriptionAsync();
+
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error retrieving customers with active subscription");
+            return StatusCode(500, BaseResponse<List<CustomerSubscriptionInfo>>.ErrorResult("Internal server error"));
+        }
+    }
+
     [HttpPost("assignment/gate")]
     [Authorize(Roles = "CUSTOMER")]
     public async Task<ActionResult<BaseResponse<UnassignDeviceFromGateResponse>>> UnassignDeviceFromGate(
@@ -50,7 +71,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
         try
         {
             var response = await _deviceService.UnassignDeviceFromGateAsync(request);
-            
+
             if (!response.Success)
                 return BadRequest(response);
 
@@ -62,7 +83,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
             return StatusCode(500, BaseResponse<UnassignDeviceFromGateResponse>.ErrorResult("Internal server error"));
         }
     }
-    
+
     [HttpPost("assignment/customer")]
     [Authorize(Roles = "ADMIN")]
     public async Task<ActionResult<BaseResponse<UnassignDeviceFromCustomerResponse>>> UnassignDeviceFromCustomer(
@@ -71,7 +92,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
         try
         {
             var response = await _deviceService.UnassignDeviceFromCustomerAsync(request);
-            
+
             if (!response.Success)
                 return BadRequest(response);
 
@@ -80,10 +101,11 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error unassigning device from customer");
-            return StatusCode(500, BaseResponse<UnassignDeviceFromCustomerResponse>.ErrorResult("Internal server error"));
+            return StatusCode(500,
+                BaseResponse<UnassignDeviceFromCustomerResponse>.ErrorResult("Internal server error"));
         }
     }
-    
+
     [HttpGet("customer")]
     [Authorize(Roles = "CUSTOMER")]
     public async Task<ActionResult<BaseResponse<List<DeviceDetailResponse>>>> GetCustomerDevices()
@@ -260,7 +282,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
             return StatusCode(500, BaseResponse<DeviceDetailResponse>.ErrorResult("Internal server error"));
         }
     }
-    
+
     [HttpPost("batch/customer")]
     [Authorize(Roles = "ADMIN")]
     public async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> AssignDevicesToCustomer(
@@ -269,7 +291,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
         try
         {
             var response = await _deviceService.AssignDevicesToCustomerAsync(requests);
-            
+
             if (!response.Success)
                 return BadRequest(response);
 

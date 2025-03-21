@@ -8,8 +8,6 @@ public class RoomGate : BaseEntity
     public Guid RoomID { get; set; }
     public int AssignedQuantity { get; set; }
     public DateTime InstallDate { get; set; }
-    public PermissionLevel AssignedPermissionLevel { get; set; }
-    public GateDirection AssignedGateDirection { get; set; }
     public string? InstalledBy { get; set; }
 
     public virtual Gate Gate { get; set; }

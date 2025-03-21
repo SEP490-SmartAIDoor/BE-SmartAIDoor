@@ -109,6 +109,8 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
                         var room = items.First(r => r.Id == response.Id);
                         response.CompanyID = room.Location.CompanyID;
                         response.OrganizationID = room.Location.Company.OrganizationID;
+                        response.CompanyName = room.Location.Company.CompanyName;
+                        response.OrganizationName = room.Location.Company.Organization.OrganizationName;
                     }
 
                     return BaseListResponse<RoomResponse>.SuccessResult(

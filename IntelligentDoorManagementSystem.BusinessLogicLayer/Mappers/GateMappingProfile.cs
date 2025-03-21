@@ -66,10 +66,6 @@ public class GateMappingProfile : Profile
             .ForMember(dest => dest.InstallDate,
                 opt => opt.MapFrom(src => src.InstallDate))
             .ForMember(dest => dest.AssignedQuantity,
-                opt => opt.MapFrom(src => src.AssignedQuantity))
-            .ForMember(dest => dest.PermissionLevel,
-                opt => opt.MapFrom(src => src.AssignedPermissionLevel))
-            .ForMember(dest => dest.GateDirection,
-                opt => opt.MapFrom(src => src.AssignedGateDirection));
+                opt => opt.MapFrom(src => src.AssignedQuantity));
     }
 }

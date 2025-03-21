@@ -14,7 +14,10 @@ public class CustomerDeviceResponse
     public int TotalQuantity { get; set; }
     public int AssignedQuantity { get; set; }
     public int AvailableQuantity { get; set; }
-
+    public Guid? CompanyId { get; set; }
+    public string CompanyName { get; set; }
+    public Guid? OrganizationId { get; set; }
+    public string OrganizationName { get; set; }
     public List<CustomerDeviceAssignmentResponse> GateAssignments { get; set; } =
         new List<CustomerDeviceAssignmentResponse>();
 }

@@ -142,8 +142,8 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     Status = d.Status,
                     ManufactureDate = d.ManufactureDate,
                     TotalQuantity = d.TotalQuantity,
-                    AssignedQuantity = d.GateDevices.Sum(da => da.AssignedQuantity),
-                    AvailableQuantity = d.TotalQuantity - d.GateDevices.Sum(da => da.AssignedQuantity),
+                    AssignedQuantity = d.GateDevices.Where(da => !da.IsDeleted).Sum(da => da.AssignedQuantity),
+                    AvailableQuantity = d.TotalQuantity - d.GateDevices.Where(da => !da.IsDeleted).Sum(da => da.AssignedQuantity),
                     CompanyId = d.CompanyID,
                     CompanyName = d.Company.CompanyName,
                     OrganizationId = d.Company.OrganizationID,
@@ -491,7 +491,6 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             ga.Room.Location.Address,
                             ga.Room.Location.Company.CompanyName,
                             ga.Room.Location.Company.Organization.OrganizationName,
-                            ga.InstallDate,
                             ga.AssignedQuantity
                         )).ToList(),
                     g.GateDevices
@@ -1334,9 +1333,11 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
 
             var gate = await _gateRepository.GetQueryable()
                 .FirstOrDefaultAsync(g => g.Id == request.GateId && !g.IsDeleted &&
-                                          g.RoomGates.Any(rg => !rg.IsDeleted &&
-                                                                rg.Room.Location.Company.Organization.UserID ==
-                                                                currentUserId));
+                                          (g.GateDevices.Any(gd => !gd.IsDeleted &&
+                                                                   gd.Device.UserID == currentUserId) ||
+                                           g.RoomGates.Any(rg => !rg.IsDeleted &&
+                                                                 rg.Room.Location.Company.Organization.UserID ==
+                                                                 currentUserId)));
 
             if (gate == null)
             {

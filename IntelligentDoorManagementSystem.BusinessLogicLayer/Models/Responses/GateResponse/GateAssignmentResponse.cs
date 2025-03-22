@@ -7,12 +7,11 @@ public record GateAssignmentResponse(
     string LocationName,
     string CompanyName,
     string OrganizationName,
-    DateTime InstallDate,
     int AssignedQuantity
 )
 {
     public GateAssignmentResponse() : this(default, default, default, default, default,
-        default, default, default)
+        default, default)
     {
     }
 }

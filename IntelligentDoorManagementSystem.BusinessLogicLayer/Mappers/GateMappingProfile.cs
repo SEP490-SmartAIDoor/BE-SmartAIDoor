@@ -63,8 +63,6 @@ public class GateMappingProfile : Profile
                 opt => opt.MapFrom(src => src.Room.Location.Company.CompanyName))
             .ForMember(dest => dest.OrganizationName,
                 opt => opt.MapFrom(src => src.Room.Location.Company.Organization.OrganizationName))
-            .ForMember(dest => dest.InstallDate,
-                opt => opt.MapFrom(src => src.InstallDate))
             .ForMember(dest => dest.AssignedQuantity,
                 opt => opt.MapFrom(src => src.AssignedQuantity));
     }

@@ -87,8 +87,6 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                     rg.Room.Location.Company.CompanyName.ToLower().Contains(searchTerm));
             }
 
-            query = query.OrderByDescending(rg => rg.InstallDate);
-
             var assignments = await query
                 .Select(rg => new GateRoomAssignmentResponse
                 {
@@ -98,7 +96,6 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                     GateModel = rg.Gate.Model,
                     GateStatus = rg.Gate.Status,
                     AssignedQuantity = rg.AssignedQuantity,
-                    InstallDate = rg.InstallDate,
 
                     // Room info
                     RoomId = rg.RoomID,
@@ -232,7 +229,6 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                                     ga.Room.Location.Address,
                                     ga.Room.Location.Company.CompanyName,
                                     ga.Room.Location.Company.Organization.OrganizationName,
-                                    ga.InstallDate,
                                     ga.AssignedQuantity
                                 )).ToList(),
                             g.GateDevices
@@ -355,7 +351,6 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                                     ga.Room.Location.Address,
                                     ga.Room.Location.Company.CompanyName,
                                     ga.Room.Location.Company.Organization.OrganizationName,
-                                    ga.InstallDate,
                                     ga.AssignedQuantity
                                 )).ToList(),
                             g.GateDevices
@@ -649,7 +644,6 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                             GateID = gate.Id,
                             RoomID = request.RoomID,
                             AssignedQuantity = request.Quantity,
-                            InstallDate = request.InstallDate,
                             InstalledBy = userPersonName,
                             CreatedDate = now,
                             CreatedBy = userPersonName,
@@ -922,9 +916,6 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
             "totalquantity" => isDescending
                 ? query.OrderByDescending(g => g.TotalQuantity)
                 : query.OrderBy(g => g.TotalQuantity),
-            "installdate" => isDescending
-                ? query.OrderByDescending(g => g.RoomGates.Max(rg => rg.InstallDate))
-                : query.OrderBy(g => g.RoomGates.Max(rg => rg.InstallDate)),
             "createddate" => isDescending
                 ? query.OrderByDescending(g => g.CreatedDate)
                 : query.OrderBy(g => g.CreatedDate),

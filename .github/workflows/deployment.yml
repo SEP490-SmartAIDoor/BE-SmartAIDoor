@@ -31,9 +31,6 @@ jobs:
           ASPNETCORE_ENVIRONMENT: Production
         run: dotnet ef migrations script --output migration_script.sql --idempotent --project ./IntelligentDoorManagementSystem.DataAccessLayer/IntelligentDoorManagementSystem.DataAccessLayer.csproj --startup-project ./IntelligentDoorManagementSystem.API/IntelligentDoorManagementSystem.API.csproj
       
-      - name: Check migration script
-        run: cat migration_script.sql
-      
       - name: Download SSL Certificate
         run: |
           curl -o ssl-cert.pem "https://cacerts.digicert.com/DigiCertGlobalRootG2.crt.pem"
@@ -51,9 +48,32 @@ jobs:
           MYSQL_PWD: ${{ secrets.DB_PASSWORD }}
         run: |
           mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem smartaidoor-database < migration_script.sql
+        
+      - name: Check if data dump exists
+        id: check_data_dump
+        run: |
+          if [ -f "SmartDoorAIDB_data_dump.sql" ]; then
+            echo "data_dump_exists=true" >> $GITHUB_OUTPUT
+            echo "Data dump found in repository root."
+          elif [ -f "database/SmartDoorAIDB_data_dump.sql" ]; then
+            echo "data_dump_exists=true" >> $GITHUB_OUTPUT
+            echo "Data dump found in database directory."
+          else
+            echo "data_dump_exists=false" >> $GITHUB_OUTPUT
+            echo "Data dump not found. Skipping data import."
+          fi
       
-      # Bước này chỉ cần nếu bạn muốn migrate dữ liệu
-      - name: Apply data dump to Production MySQL (Data)
+      # Bước này chỉ thực hiện nếu data dump tồn tại trong thư mục gốc
+      - name: Apply data dump from root (if exists)
+        if: steps.check_data_dump.outputs.data_dump_exists == 'true' && fileExists('SmartDoorAIDB_data_dump.sql')
+        env:
+          MYSQL_PWD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem smartaidoor-database < SmartDoorAIDB_data_dump.sql
+      
+      # Bước này chỉ thực hiện nếu data dump tồn tại trong thư mục database
+      - name: Apply data dump from database directory (if exists)
+        if: steps.check_data_dump.outputs.data_dump_exists == 'true' && fileExists('database/SmartDoorAIDB_data_dump.sql')
         env:
           MYSQL_PWD: ${{ secrets.DB_PASSWORD }}
         run: |

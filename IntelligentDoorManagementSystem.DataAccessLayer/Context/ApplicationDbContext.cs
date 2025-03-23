@@ -60,12 +60,13 @@ public class ApplicationDbContext : DbContext
     public DbSet<Subscription> Subscriptions { get; set; }
     public DbSet<SupportTicket> SupportTickets { get; set; }
     public DbSet<UserRole> UserRoles { get; set; }
-    public DbSet<DeviceAssignment> DeviceAssignments { get; set; }
-    public DbSet<GateAssignment> GateAssignments { get; set; }
+    public DbSet<GateDevice> GateDevices { get; set; }
+    public DbSet<RoomGate> RoomGates { get; set; }
     public DbSet<CompanyModel> CompanyModels { get; set; }
     public DbSet<OrderSubscription> OrderSubscription { get; set; }
     public DbSet<Notification> Notifications { get; set; }
     public DbSet<OrganizationMember> OrganizationMembers { get; set; }
+    public DbSet<UserDevice> UserDevices { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -93,12 +94,8 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<EmployeePosition>());
         modelBuilder.Entity<EmployeeSchedule>().Property(es => es.ScheduleType)
             .HasConversion(new EnumToStringConverter<ScheduleType>());
-        modelBuilder.Entity<GateAssignment>().Property(g => g.AssignedGateDirection)
-            .HasConversion(new EnumToStringConverter<GateDirection>());
         modelBuilder.Entity<Gate>().Property(g => g.Status)
             .HasConversion(new EnumToStringConverter<GateStatus>());
-        modelBuilder.Entity<GateAssignment>().Property(g => g.AssignedPermissionLevel)
-            .HasConversion(new EnumToStringConverter<PermissionLevel>());
         modelBuilder.Entity<MaintenanceGate>().Property(mg => mg.Status)
             .HasConversion(new EnumToStringConverter<MaintenanceStatus>());
         modelBuilder.Entity<Order>().Property(o => o.OrderType)
@@ -133,6 +130,11 @@ public class ApplicationDbContext : DbContext
 
     private void ConfigureRelationships(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<ApplicationUser>()
+            .HasMany(u => u.UserDevices)
+            .WithOne(ud => ud.User)
+            .HasForeignKey(ud => ud.UserID);
+
         modelBuilder.Entity<UserRole>()
             .HasOne(ur => ur.User)
             .WithMany(u => u.UserRoles)
@@ -163,24 +165,39 @@ public class ApplicationDbContext : DbContext
             .WithMany(l => l.Rooms)
             .HasForeignKey(r => r.LocationID);
 
-        modelBuilder.Entity<DeviceAssignment>()
+        modelBuilder.Entity<GateDevice>()
             .HasOne(da => da.Device)
-            .WithMany(d => d.DeviceAssignments)
+            .WithMany(d => d.GateDevices)
             .HasForeignKey(da => da.DeviceID);
 
-        modelBuilder.Entity<DeviceAssignment>()
+        modelBuilder.Entity<Device>()
+            .HasOne(d => d.Company)
+            .WithMany(c => c.Devices)
+            .HasForeignKey(d => d.CompanyID);
+
+        modelBuilder.Entity<GateDevice>()
             .HasOne(da => da.Gate)
-            .WithMany(g => g.DeviceAssignments)
+            .WithMany(g => g.GateDevices)
             .HasForeignKey(da => da.GateID);
 
-        modelBuilder.Entity<GateAssignment>()
+        modelBuilder.Entity<Device>()
+            .HasOne(d => d.User)
+            .WithMany(u => u.Devices)
+            .HasForeignKey(d => d.UserID);
+
+        modelBuilder.Entity<Device>()
+            .HasMany(d => d.UserDevices)
+            .WithOne(ud => ud.Device)
+            .HasForeignKey(ud => ud.DeviceID);
+
+        modelBuilder.Entity<RoomGate>()
             .HasOne(ga => ga.Gate)
-            .WithMany(g => g.GateAssignments)
+            .WithMany(g => g.RoomGates)
             .HasForeignKey(da => da.GateID);
 
-        modelBuilder.Entity<GateAssignment>()
+        modelBuilder.Entity<RoomGate>()
             .HasOne(ga => ga.Room)
-            .WithMany(g => g.GateAssignments)
+            .WithMany(g => g.RoomGates)
             .HasForeignKey(da => da.RoomID);
 
         modelBuilder.Entity<MaintenanceGate>()

@@ -8,6 +8,8 @@ public class RoomResponse
     public Guid LocationID { get; set; }
     public Guid CompanyID { get; set; }
     public Guid OrganizationID { get; set; }
+    public string CompanyName { get; set; }
+    public string OrganizationName { get; set; }
     public string RoomNumber { get; set; }
     public string Description { get; set; }
     public RoomType RoomType { get; set; }

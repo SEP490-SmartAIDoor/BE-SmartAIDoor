@@ -5,7 +5,7 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Repositories;
 
 namespace DataAccessLayer.Repositories;
 
-public class GateAssignmentRepository : BaseRepository<GateAssignment>, IGateAssignmentRepository
+public class GateAssignmentRepository : BaseRepository<RoomGate>, IGateAssignmentRepository
 {
     private readonly ApplicationDbContext _context;
 

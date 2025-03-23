@@ -1,3 +1,4 @@
+using BusinessLogicLayer.Models.Responses.DeviceResponse;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.GateResponse;
@@ -6,16 +7,20 @@ public record GateDetailResponse(
     Guid GateID,
     string GateName,
     GateStatus GateStatus,
-    double Price,
     string Model,
-    DateTime? LastMaintenanceDate,
+    DateTime? CreatedDate,
     int TotalQuantity,
     int TotalAssigned,
-    List<GateAssignmentResponse>? GateAssignments
+    Guid? CompanyID,
+    string CompanyName,
+    Guid? OrganizationID, 
+    string OrganizationName,
+    List<GateAssignmentResponse>? GateAssignments,
+    List<DeviceAssignmentResponse>? GateDevices
 )
 {
-    public GateDetailResponse() : this(default, default, default, default, default
-        , default, default, default, default)
+    public GateDetailResponse() : this(default, default, default, default, default,
+        default, default, default, default, default, default, default, default)
     {
     }
 }

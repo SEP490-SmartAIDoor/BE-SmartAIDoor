@@ -6,7 +6,7 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Repositories;
 
 namespace DataAccessLayer.Repositories;
 
-public class DeviceAssignmentRepository : BaseRepository<DeviceAssignment>, IDeviceAssignmentRepository
+public class DeviceAssignmentRepository : BaseRepository<GateDevice>, IDeviceAssignmentRepository
 {
     private readonly ApplicationDbContext _context;
 

@@ -4,7 +4,7 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interf
 
 namespace DataAccessLayer.RepositoryContracts
 {
-  public interface IDeviceAssignmentRepository : IBaseRepository<DeviceAssignment>
+  public interface IDeviceAssignmentRepository : IBaseRepository<GateDevice>
   {
   }  
 }

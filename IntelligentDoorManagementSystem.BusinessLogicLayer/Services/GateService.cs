@@ -153,7 +153,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                                      || g.Model.Contains(searchTerm));
         }
 
-        query = query.Include(g => g.RoomGates)
+        query = query.AsSplitQuery().Include(g => g.RoomGates)
             .ThenInclude(ga => ga.Room)
             .ThenInclude(r => r.Location)
             .ThenInclude(l => l.Company)

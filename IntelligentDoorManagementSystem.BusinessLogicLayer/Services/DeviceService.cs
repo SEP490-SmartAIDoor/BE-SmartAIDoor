@@ -1113,6 +1113,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
 
             // Lấy thông tin cổng (gate)
             var gate = await _gateRepository.GetQueryable()
+                .AsSplitQuery()
                 .Include(g => g.GateDevices)
                 .Include(g => g.RoomGates)
                 .ThenInclude(rg => rg.Room)
@@ -1796,6 +1797,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
     {
         var companyRepo = _unitOfWork.GetRepositoryByEntity<Company>();
         var company = await companyRepo.GetQueryable()
+            .AsNoTracking()
             .Where(c => c.Organization.UserID == customerId)
             .Include(c => c.Orders)
             .ThenInclude(o => o.OrderSubscriptions)

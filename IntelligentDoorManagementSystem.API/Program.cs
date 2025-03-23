@@ -39,14 +39,15 @@ builder.Services.AddStackExchangeRedisCache(options =>
         AbortOnConnectFail = false
     };
 });
+
 #region Register Background Service
+
 builder.Services.AddHostedService<TrainingNotificationService>();
+
 #endregion
+
 // HangFire
-builder.Services.AddHangfire(config =>
-{
-    config.UseMemoryStorage();
-});
+builder.Services.AddHangfire(config => { config.UseMemoryStorage(); });
 builder.Services.AddHangfireServer();
 
 // Add DAL and BLL services
@@ -148,8 +149,16 @@ builder.Services.AddFluentValidationAutoValidation();
 
 // Configure Database
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
+{
+    var env = builder.Environment.EnvironmentName;
+    var connectionString = env.Equals("Production", StringComparison.OrdinalIgnoreCase)
+        ? builder.Configuration.GetConnectionString("production")
+        : builder.Configuration.GetConnectionString("local");
+
+    Console.WriteLine($"Using database connection for environment: {env}");
+
     options.UseMySql(
-        builder.Configuration.GetConnectionString("local"),
+        connectionString,
         new MySqlServerVersion(new Version(8, 0, 21)),
         mySqlOptions => mySqlOptions
             .EnableRetryOnFailure(
@@ -157,8 +166,8 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 maxRetryDelay: TimeSpan.FromSeconds(30),
                 errorNumbersToAdd: null)
             .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)
-    )
-);
+    );
+});
 
 #region Config Cors
 
@@ -168,8 +177,8 @@ builder.Services.AddCors(p =>
         build =>
         {
             build.AllowAnyOrigin()
-               .AllowAnyHeader()
-               .AllowAnyMethod();
+                .AllowAnyHeader()
+                .AllowAnyMethod();
         }
     )
 );
@@ -236,6 +245,7 @@ app.MapControllers();
 app.Run();
 
 #region AllowAllConnectionsFilter
+
 public class AllowAllConnectionsFilter : IDashboardAuthorizationFilter
 {
     public bool Authorize(DashboardContext context)
@@ -244,4 +254,5 @@ public class AllowAllConnectionsFilter : IDashboardAuthorizationFilter
         return true;
     }
 }
+
 #endregion

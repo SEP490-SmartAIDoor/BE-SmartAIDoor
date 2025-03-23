@@ -31,13 +31,22 @@ jobs:
           ASPNETCORE_ENVIRONMENT: Production
         run: dotnet ef migrations script --output migration_script.sql --idempotent --project ./IntelligentDoorManagementSystem.DataAccessLayer/IntelligentDoorManagementSystem.DataAccessLayer.csproj --startup-project ./IntelligentDoorManagementSystem.API/IntelligentDoorManagementSystem.API.csproj
       
+      - name: Check migration script
+        run: cat migration_script.sql
+      
+      - name: Download SSL Certificate
+        run: |
+          curl -o ssl-cert.pem "https://cacerts.digicert.com/DigiCertGlobalRootG2.crt.pem"
+      
+      - name: Test MySQL connection
+        run: |
+          mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -p"${{ secrets.DB_PASSWORD }}" -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem -e "SELECT 1;"
+      
       - name: Apply migrations to Production MySQL
         run: |
           sudo apt-get update
           sudo apt-get install -y mysql-client
-          
-          # Execute migration script against production database
-          mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -p"${{ secrets.DB_PASSWORD }}" -P 3306 smartaidoor-database < migration_script.sql
+          mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -p"${{ secrets.DB_PASSWORD }}" -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem smartaidoor-database < migration_script.sql
       
       - name: Upload migration script as artifact
         uses: actions/upload-artifact@v4

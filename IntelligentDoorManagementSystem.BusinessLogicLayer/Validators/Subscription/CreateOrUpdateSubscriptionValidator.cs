@@ -23,8 +23,8 @@ namespace BusinessLogicLayer.Validators.Subscription
                 .WithMessage("Name can not be shorter than 3 characters");
 
             RuleFor(x => x.BasePrice).NotEmpty().WithMessage("Price is required");
-            RuleFor(x => x.BasePrice).GreaterThan(0).WithMessage("Price must be greater than 0");
-
+            RuleFor(x => x.BasePrice).GreaterThanOrEqualTo(5000000).WithMessage("Price must be greater than 5.000.000đ");
+            RuleFor(x => x.BasePrice).LessThanOrEqualTo(50000000).WithMessage("Price must be less than 50.000.000đ");
             RuleFor(x => x.SubscriptionType).IsInEnum().WithMessage("Subscription type is invalid");
 
             RuleFor(x => x.MaxEmployees).NotEmpty().WithMessage("Max employees is required");

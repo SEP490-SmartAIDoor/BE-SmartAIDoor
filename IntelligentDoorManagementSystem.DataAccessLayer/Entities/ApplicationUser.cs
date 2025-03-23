@@ -21,4 +21,6 @@ public class ApplicationUser : BaseEntity
     public virtual ICollection<Notification> Notifications { get; set; }
     public virtual ICollection<UserDevice> UserDevices { get; set; }
     public virtual ICollection<Device> Devices { get; set; }
+    public virtual ICollection<OrganizationMember> OrganizationMemberships { get; set; }
+    public virtual ICollection<Payment> Payments { get; set; }
 }

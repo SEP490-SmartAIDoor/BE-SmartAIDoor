@@ -19,5 +19,4 @@ public class OrganizationResponse
     public bool IsDeleted { get; set; }
     public DateTime LastUpdatedDate { get; set; }
     public string LastUpdatedBy { get; set; }
-    public ICollection<CompanyResponse> Companies { get; set; }
 }

@@ -4,6 +4,7 @@ using AutoMapper;
 using BusinessLogicLayer.Models.Requests;
 using BusinessLogicLayer.Models.Responses.EmployeeResponse;
 using BusinessLogicLayer.ServiceContracts;
+using DataAccessLayer.Entities;
 using DataAccessLayer.Enums;
 using FluentValidation;
 using Microsoft.AspNetCore.Http;
@@ -43,6 +44,41 @@ public class EmployeeService : IEmployeeService
         string sortDirection, string searchTerm, Guid companyId)
     {
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+        var currentUserId = GetCurrentUserId();
+        var isAdmin = await IsUserAdmin();
+
+        // Lấy thông tin công ty
+        var company = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
+            .AsNoTracking()
+            .Include(c => c.Organization)
+            .FirstOrDefaultAsync(c => c.Id == companyId && !c.IsDeleted);
+
+        if (company == null)
+        {
+            return BaseListResponse<EmployeeResponseModel>.ErrorResult("Không tìm thấy công ty");
+        }
+
+        var organizationId = company.OrganizationID;
+
+        // Kiểm tra người dùng có thuộc tổ chức không (là owner hoặc member)
+        var isOwner = company.Organization.UserID == currentUserId;
+
+        // Kiểm tra quyền xem danh sách nhân viên
+        if (!isAdmin && !isOwner)
+        {
+            // Kiểm tra xem người dùng có phải là thành viên của tổ chức không
+            var isMember = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                .AnyAsync(m => m.OrganizationId == organizationId
+                      && m.UserId == currentUserId
+                      && m.IsActive
+                      && !m.IsDeleted);
+
+            if (!isMember)
+            {
+                return BaseListResponse<EmployeeResponseModel>.ErrorResult("Bạn không có quyền xem danh sách nhân viên của công ty này");
+            }
+        }
+
         var query = employeeRepository.GetQueryable();
         if (!string.IsNullOrWhiteSpace(searchTerm))
             query = query.Where(e => e.EmployeeName.Contains(searchTerm) || e.PhoneNumber.Contains(searchTerm));
@@ -76,22 +112,117 @@ public class EmployeeService : IEmployeeService
             .Include(e => e.EmployeeFaces)
             .Include(e => e.AccessLogs)
             .Include(e => e.EmployeeSchedules.Where(es => es.IsDeleted == false))
+            .Include(e => e.Company)
+            .ThenInclude(c => c.Organization)
             .FirstOrDefaultAsync(e => e.Id == id);
+
         if (employee == null)
             return BaseResponse<EmployeeDetailResponse>.ErrorResult("Không tìm thấy nhân viên!");
         if (employee.IsDeleted)
             return BaseResponse<EmployeeDetailResponse>.ErrorResult("Nhân viên đã bị xóa!");
+
+        // Kiểm tra quyền xem chi tiết nhân viên
+        var currentUserId = GetCurrentUserId();
+        var isAdmin = await IsUserAdmin();
+        var isOwner = employee.Company.Organization.UserID == currentUserId;
+
+        if (!isAdmin && !isOwner)
+        {
+            // Kiểm tra người dùng có phải là LocationManager hoặc CompanyManager không
+            var isMember = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                .AnyAsync(m => m.OrganizationId == employee.Company.OrganizationID
+                      && m.UserId == currentUserId
+                      && m.IsActive
+                      && !m.IsDeleted
+                      && (m.MemberRole == OrganizationMemberRole.LocationManager
+                          || m.MemberRole == OrganizationMemberRole.CompanyManager));
+
+            if (!isMember)
+            {
+                return BaseResponse<EmployeeDetailResponse>.ErrorResult("Bạn không có quyền xem thông tin nhân viên này");
+            }
+        }
+
         var response = _mapper.Map<EmployeeDetailResponse>(employee);
         return BaseResponse<EmployeeDetailResponse>.SuccessResult(response, "Lấy thông tin nhân viên thành công");
     }
 
     public async Task<BaseResponse<EmployeeDetailResponse>> CreateEmployeeAsync(EmployeeCreateOrUpdateRequest request)
     {
+        // Kiểm tra quyền tạo nhân viên - chỉ Admin, Owner và CompanyManager
+        var currentUserId = GetCurrentUserId();
+        var isAdmin = await IsUserAdmin();
+
+        // Lấy thông tin công ty để kiểm tra
+        var companyInfo = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
+            .Include(c => c.Organization)
+            .FirstOrDefaultAsync(c => c.Id == request.CompanyId && !c.IsDeleted);
+
+        if (companyInfo == null)
+        {
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Không tìm thấy công ty");
+        }
+
+        var isOwner = companyInfo.Organization.UserID == currentUserId;
+
+        // Kiểm tra xem có phải là CompanyManager không
+        var isCompanyManager = false;
+        if (!isAdmin && !isOwner)
+        {
+            isCompanyManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                .AnyAsync(m => m.OrganizationId == companyInfo.OrganizationID
+                      && m.UserId == currentUserId
+                      && m.IsActive
+                      && !m.IsDeleted
+                      && m.MemberRole == OrganizationMemberRole.CompanyManager);
+
+            if (!isCompanyManager)
+            {
+                return BaseResponse<EmployeeDetailResponse>.ErrorResult("Bạn không có quyền tạo nhân viên trong công ty này");
+            }
+        }
+
         var validationResult = await _validator.ValidateAsync(request);
         if (!validationResult.IsValid)
         {
             var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
             return BaseResponse<EmployeeDetailResponse>.ErrorResult($"Lỗi xác thực: {errorMessages}");
+        }
+
+        var companyRepository = _unitOfWork.GetRepositoryByEntity<Company>();
+        var company = await companyRepository.GetQueryable()
+            .AsSplitQuery()
+            .Include(c => c.Employees)
+            .Include(c => c.Orders)
+            .ThenInclude(o => o.OrderSubscriptions)
+            .ThenInclude(os => os.Subscription)
+            .FirstOrDefaultAsync(c => c.Id == request.CompanyId);
+
+        if (company == null)
+        {
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Không tìm thấy công ty!");
+        }
+
+        var activeOrder = company.Orders
+            .Where(o => o.OrderStatus == OrderStatus.COMPLETED && o.IsDeleted == false)
+            .OrderByDescending(o => o.CreatedDate)
+            .FirstOrDefault();
+
+        if (activeOrder == null)
+        {
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Công ty chưa có gói dịch vụ hoạt động!");
+        }
+
+        var sub = activeOrder.OrderSubscriptions?.FirstOrDefault()?.Subscription;
+        if (sub == null)
+        {
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Không tìm thấy thông tin gói dịch vụ!");
+        }
+
+        if (company.Employees.Count >= sub.MaxEmployees)
+        {
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult(
+                $"Công ty đã đạt giới hạn {sub.MaxEmployees} nhân viên của gói hiện tại!");
         }
 
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
@@ -122,7 +253,7 @@ public class EmployeeService : IEmployeeService
         var employee = _mapper.Map<Employee>(request);
         employee.Id = Guid.NewGuid();
         employee.IsDeleted = false;
-        employee.CustomerID = GetCurrentUserId();
+        employee.CustomerID = currentUserId;
         employee.EmployeeLoginCode = GenerateEmployeeLoginCode();
         employee.CreatedDate = DateTime.UtcNow;
         await employeeRepository.AddAsync(employee);
@@ -164,6 +295,38 @@ public class EmployeeService : IEmployeeService
     public async Task<BaseResponse<EmployeeDetailResponse>> UpdateEmployeeAsync(Guid id,
         EmployeeCreateOrUpdateRequest request)
     {
+        // Tìm nhân viên trong hệ thống
+        var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+        var employee = await employeeRepository.GetQueryable()
+            .Include(e => e.Company)
+            .ThenInclude(c => c.Organization)
+            .FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted);
+
+        if (employee == null)
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult("Không tìm thấy nhân viên hoặc nhân viên đã bị xóa!");
+
+        // Kiểm tra quyền cập nhật nhân viên - chỉ Admin, Owner và CompanyManager
+        var currentUserId = GetCurrentUserId();
+        var isAdmin = await IsUserAdmin();
+        var isOwner = employee.Company.Organization.UserID == currentUserId;
+
+        // Kiểm tra xem có phải là CompanyManager không
+        var isCompanyManager = false;
+        if (!isAdmin && !isOwner)
+        {
+            isCompanyManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                .AnyAsync(m => m.OrganizationId == employee.Company.OrganizationID
+                      && m.UserId == currentUserId
+                      && m.IsActive
+                      && !m.IsDeleted
+                      && m.MemberRole == OrganizationMemberRole.CompanyManager);
+
+            if (!isCompanyManager)
+            {
+                return BaseResponse<EmployeeDetailResponse>.ErrorResult("Bạn không có quyền cập nhật nhân viên này");
+            }
+        }
+
         var validationResult = await _validator.ValidateAsync(request);
         if (!validationResult.IsValid)
         {
@@ -171,11 +334,7 @@ public class EmployeeService : IEmployeeService
             return BaseResponse<EmployeeDetailResponse>.ErrorResult($"Lỗi xác thực: {errorMessages}");
         }
 
-        var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
-        var employee = await employeeRepository.GetById(id);
-        if (employee == null || employee.IsDeleted)
-            return BaseResponse<EmployeeDetailResponse>.ErrorResult(
-                "Không tìm thấy nhân viên hoặc nhân viên đã bị xóa!");
+        // Kiểm tra email trùng
         if (employee.EmployeeEmail != request.EmployeeEmail)
         {
             var existingEmployeeWithEmail = await employeeRepository.GetQueryable()
@@ -198,12 +357,39 @@ public class EmployeeService : IEmployeeService
 
     public async Task<BaseResponse<bool>> DeleteEmployeeAsync(Guid id)
     {
+        // Tìm nhân viên trong hệ thống
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
         var employee = await employeeRepository.GetQueryable()
             .Include(e => e.EmployeeSchedules)
+            .Include(e => e.Company)
+            .ThenInclude(c => c.Organization)
             .FirstOrDefaultAsync(e => e.Id == id);
+
         if (employee == null || employee.IsDeleted)
             return BaseResponse<bool>.ErrorResult("Không tìm thấy nhân viên hoặc nhân viên đã bị xóa!");
+
+        // Kiểm tra quyền xóa nhân viên - chỉ Admin, Owner và CompanyManager
+        var currentUserId = GetCurrentUserId();
+        var isAdmin = await IsUserAdmin();
+        var isOwner = employee.Company.Organization.UserID == currentUserId;
+
+        // Kiểm tra xem có phải là CompanyManager không
+        var isCompanyManager = false;
+        if (!isAdmin && !isOwner)
+        {
+            isCompanyManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                .AnyAsync(m => m.OrganizationId == employee.Company.OrganizationID
+                      && m.UserId == currentUserId
+                      && m.IsActive
+                      && !m.IsDeleted
+                      && m.MemberRole == OrganizationMemberRole.CompanyManager);
+
+            if (!isCompanyManager)
+            {
+                return BaseResponse<bool>.ErrorResult("Bạn không có quyền xóa nhân viên này");
+            }
+        }
+
         var today = DateTime.Today;
         if (employee.EmployeeSchedules.Any(schedule => schedule.Timestamp.Date == today))
             return BaseResponse<bool>.ErrorResult("Không thể xóa nhân viên khi đã có lịch trình cho hôm nay!");
@@ -366,6 +552,22 @@ public class EmployeeService : IEmployeeService
             // Log the error but continue, as access log creation should not block access decision
             return null;
         }
+    }
+
+    /// <summary>
+    /// Kiểm tra người dùng có phải là Admin không
+    /// </summary>
+    private async Task<bool> IsUserAdmin()
+    {
+        var currentUserId = GetCurrentUserId();
+
+        var userRoles = await _unitOfWork.GetRepositoryByEntity<UserRole>().GetQueryable()
+            .Include(ur => ur.Role)
+            .Where(ur => ur.UserID == currentUserId)
+            .Select(ur => ur.Role.RoleName)
+            .ToListAsync();
+
+        return userRoles.Any(r => r.Equals("ADMIN", StringComparison.OrdinalIgnoreCase));
     }
 
     private string GenerateEmployeeLoginCode()

@@ -50,8 +50,10 @@ public static class DependencyInjection
         services.AddScoped<IAccessLogService, AccessLogService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ICompanyAIService, CompanyAIService>();
+        services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IScheduledTrainingService, ScheduledTrainingService>();
         services.AddScoped<AutoDeploymentService>();
+        services.AddScoped<IOrganizationMemberService, OrganizationMemberService>();
         services.AddSingleton<ITrainingEventService, TrainingEventService>();
         services.AddScoped<IRoomService, RoomService>();
 

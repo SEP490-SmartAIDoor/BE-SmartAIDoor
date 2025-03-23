@@ -123,8 +123,8 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.Employees, opt => opt.Ignore())
                 .ForMember(dest => dest.CompanyType, opt => opt.Ignore())
                 .ForMember(dest => dest.Orders, opt => opt.Ignore())
-                .ForMember(dest => dest.CompanyModels, opt => opt.Ignore()) // Added this line
-                .ForMember(dest => dest.EmployeeCount, opt => opt.Ignore()); // Added this line
+                .ForMember(dest => dest.CompanyModels, opt => opt.Ignore())
+                .ForMember(dest => dest.EmployeeCount, opt => opt.Ignore());
         }
     }
 }

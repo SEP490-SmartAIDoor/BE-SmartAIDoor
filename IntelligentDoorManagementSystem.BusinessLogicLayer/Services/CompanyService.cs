@@ -6,6 +6,8 @@ using BusinessLogicLayer.Models.Requests.CompanyRequest;
 using BusinessLogicLayer.Models.Requests.LocationRequest;
 using BusinessLogicLayer.Models.Responses.CompanyResponse;
 using BusinessLogicLayer.ServiceContracts;
+using DataAccessLayer.Entities;
+using DataAccessLayer.Enums;
 using FluentValidation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +32,7 @@ namespace BusinessLogicLayer.Services
         private readonly IBaseRepository<CompanyType> _companyTypeRepository;
         private readonly IBaseRepository<Location> _locationRepository;
         private readonly IBaseRepository<ApplicationUser> _userRepository;
+        private readonly IBaseRepository<OrganizationMember> _organizationMemberRepository;
 
         public CompanyService(
             IUnitOfWork unitOfWork,
@@ -50,6 +53,7 @@ namespace BusinessLogicLayer.Services
             _companyTypeRepository = _unitOfWork.GetRepositoryByEntity<CompanyType>();
             _locationRepository = _unitOfWork.GetRepositoryByEntity<Location>();
             _userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
+            _organizationMemberRepository = _unitOfWork.GetRepositoryByEntity<OrganizationMember>();
         }
 
         public override async Task<BaseResponse<List<CompanyResponse>>> GetAllAsync(
@@ -63,6 +67,7 @@ namespace BusinessLogicLayer.Services
                     async () =>
                     {
                         var query = _repository.GetQueryable()
+                            .AsSplitQuery()
                             .Include(c => c.Organization)
                             .Include(c => c.CompanyType)
                             .Include(c => c.Location)
@@ -71,7 +76,13 @@ namespace BusinessLogicLayer.Services
                         if (!IsUserAdmin())
                         {
                             var currentUserId = GetCurrentUserId();
-                            query = query.Where(c => c.Organization.UserID == currentUserId);
+
+                            // Get organizations where user is CompanyManager
+                            var organizationsAsManager = await GetOrganizationsWhereUserIsCompanyManager(currentUserId, cancellationToken);
+
+                            // Query companies owned by user or where user is CompanyManager
+                            query = query.Where(c => c.Organization.UserID == currentUserId ||
+                                                organizationsAsManager.Contains(c.OrganizationID));
                         }
 
                         var companiesFromDb = await query
@@ -101,6 +112,8 @@ namespace BusinessLogicLayer.Services
                     async () =>
                     {
                         var query = _repository.GetQueryable()
+                            .AsSplitQuery()
+                            .AsNoTracking()
                             .Include(c => c.Organization)
                             .Include(c => c.CompanyType)
                             .Include(c => c.Location)
@@ -109,12 +122,15 @@ namespace BusinessLogicLayer.Services
                         if (!IsUserAdmin())
                         {
                             var currentUserId = GetCurrentUserId();
-                            query = query.Where(c => c.Organization.UserID == currentUserId);
+                            var companyManagerOrgs = await GetOrganizationsWhereUserIsCompanyManager(currentUserId);
+
+                            query = query.Where(c => c.Organization.UserID == currentUserId ||
+                                                companyManagerOrgs.Contains(c.OrganizationID));
                         }
 
                         var companyFromDb = await query
                             .Select(c => _mapper.Map<CompanyResponse>(c))
-                            .SingleOrDefaultAsync();
+                            .FirstOrDefaultAsync();
 
                         return companyFromDb;
                     });
@@ -148,35 +164,26 @@ namespace BusinessLogicLayer.Services
                     cacheKey,
                     async () =>
                     {
-                        var query = _repository.GetQueryable()
-                            .Include(c => c.Organization)
-                            .Include(c => c.CompanyType)
-                            .Include(c => c.Location)
-                            .Include(c => c.Orders.Where(o => o.EndDate > DateTime.UtcNow && o.OrderStatus == OrderStatus.COMPLETED))
-                            .ThenInclude(o => o.OrderSubscriptions)
-                            .ThenInclude(os => os.Subscription)
+                        var query = BuildBaseQuery()
+                            .AsNoTracking()
                             .Where(c => !c.IsDeleted);
 
                         if (!IsUserAdmin())
                         {
                             var currentUserId = GetCurrentUserId();
-                            query = query.Where(c => c.Organization.UserID == currentUserId);
+                            var companyManagerOrgs = await GetOrganizationsWhereUserIsCompanyManager(currentUserId, cancellationToken);
+
+                            query = query.Where(c => c.Organization.UserID == currentUserId ||
+                                                companyManagerOrgs.Contains(c.OrganizationID));
                         }
 
+                        // Apply search filter
                         if (!string.IsNullOrWhiteSpace(searchTerm))
                         {
-                            searchTerm = searchTerm.Trim().ToLower();
-                            query = query.Where(c =>
-                                c.CompanyName.ToLower().Contains(searchTerm) ||
-                                c.CompanyType.TypeName.ToString().ToLower().Contains(searchTerm) ||
-                                (c.Location != null && (
-                                    c.Location.City.ToLower().Contains(searchTerm) ||
-                                    c.Location.District.ToLower().Contains(searchTerm) ||
-                                    c.Location.Address.ToLower().Contains(searchTerm)
-                                ))
-                            );
+                            query = ApplySearchFilter(query, searchTerm);
                         }
 
+                        // Apply additional filter if provided
                         if (filter != null)
                         {
                             query = query.Where(filter);
@@ -184,20 +191,10 @@ namespace BusinessLogicLayer.Services
 
                         var totalCount = await query.CountAsync(cancellationToken);
 
-                        if (!string.IsNullOrWhiteSpace(orderBy))
-                        {
-                            var orderParams = orderBy.Split(' ');
-                            var propertyName = orderParams[0];
-                            var isDescending = orderParams.Length > 1 &&
-                                               orderParams[1].Equals("desc", StringComparison.OrdinalIgnoreCase);
+                        // Apply ordering
+                        query = ApplySorting(query, orderBy);
 
-                            query = ApplyOrdering(query, propertyName, isDescending);
-                        }
-                        else
-                        {
-                            query = query.OrderByDescending(c => c.CreatedDate);
-                        }
-
+                        // Apply pagination
                         var companies = await query
                             .Skip((pageIndex - 1) * pageSize)
                             .Take(pageSize)
@@ -220,54 +217,52 @@ namespace BusinessLogicLayer.Services
                 return BaseListResponse<CompanyResponse>.ErrorResult("Error retrieving paged company list");
             }
         }
-        
+
         public override async Task<BaseResponse<CompanyResponse>> CreateAsync(
-            CreateOrUpdateCompanyRequest request
-        )
+            CreateOrUpdateCompanyRequest request)
         {
             try
             {
+                // Validate request
+                if (request == null)
+                    throw new ArgumentNullException(nameof(request));
+
+                var validationResult = await _companyValidator.ValidateAsync(request);
+                if (!validationResult.IsValid)
+                {
+                    string errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+                    return BaseResponse<CompanyResponse>.ErrorResult(errors);
+                }
+
                 // Get current user
                 var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
                 var userPersonName = await GetUserPersonName(currentUserId);
 
                 // Validate Organization
-                var organization = await _unitOfWork
-                    .GetRepositoryByEntity<Organization>()
-                    .GetQueryable()
+                var organization = await _organizationRepository.GetQueryable()
                     .FirstOrDefaultAsync(o => o.Id == request.OrganizationID && !o.IsDeleted);
+
                 if (organization == null)
                 {
-                    return BaseResponse<CompanyResponse>.ErrorResult("Organization not found");
+                    return BaseResponse<CompanyResponse>.ErrorResult("Tổ chức không được tìm thấy");
                 }
 
-                // Check if user owns the organization or is admin
-                var currentUserRole = _httpContextAccessor.HttpContext.User.FindFirst("r")?.Value;
-                if (currentUserRole != "ADMIN" && organization.UserID != Guid.Parse(currentUserId))
+                // Check permissions
+                if (!await HasPermissionForOrganization(organization.Id, Guid.Parse(currentUserId), false))
                 {
                     return BaseResponse<CompanyResponse>.ErrorResult(
-                        "You don't have permission to create company for this organization"
+                        "Bạn không có quyền tạo công ty cho tổ chức này"
                     );
                 }
 
-                // Determine CompanyType based on EmployeeCount
-                TypeName companyTypeName = DetermineCompanyType(request.EmployeeCount);
-
-                // Fetch the corresponding CompanyType from the database
-                var companyType = await _unitOfWork
-                    .GetRepositoryByEntity<CompanyType>()
-                    .GetQueryable()
-                    .FirstOrDefaultAsync(ct => ct.TypeName == companyTypeName);
-
+                // Determine company type based on employee count
+                var companyType = await GetCompanyTypeByEmployeeCount(request.EmployeeCount);
                 if (companyType == null)
                 {
-                    _logger.LogError(
-                        $"CompanyType not found for TypeName: {companyTypeName}. Check if CompanyType table is populated.");
-                    return BaseResponse<CompanyResponse>.ErrorResult(
-                        $"Company type '{companyTypeName}' not found in database.");
+                    return BaseResponse<CompanyResponse>.ErrorResult("Loại công ty không hợp lệ");
                 }
 
-                // Create company
+                // Create company entity
                 var company = _mapper.Map<Company>(request);
                 company.Code = GenerateCode(typeof(Company).Name.ToUpper());
                 company.CreatedBy = userPersonName;
@@ -277,7 +272,7 @@ namespace BusinessLogicLayer.Services
                 company.IsDeleted = false;
                 company.CompanyTypeID = companyType.Id;
 
-                // Create location
+                // Create location entity
                 var location = _mapper.Map<Location>(request.Location);
                 location.Code = GenerateCode(typeof(Location).Name.ToUpper());
                 location.CompanyID = company.Id;
@@ -287,6 +282,7 @@ namespace BusinessLogicLayer.Services
                 location.LastUpdatedDate = DateTime.UtcNow;
                 location.IsDeleted = false;
 
+                // Save in transaction
                 CompanyResponse response = null;
                 await _unitOfWork.ExecuteInTransactionAsync(async () =>
                 {
@@ -300,25 +296,14 @@ namespace BusinessLogicLayer.Services
                     response = _mapper.Map<CompanyResponse>(company);
                 });
 
-                return BaseResponse<CompanyResponse>.SuccessResult(response, "Company created successfully");
+                await InvalidateAllCompanyCache();
+                return BaseResponse<CompanyResponse>.SuccessResult(response, "Công ty mới đã được tạo");
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error creating company");
                 return BaseResponse<CompanyResponse>.ErrorResult("Internal server error");
             }
-        }
-
-        private TypeName DetermineCompanyType(int employeeCount)
-        {
-            if (employeeCount <= 100)
-                return TypeName.SMALL;
-            else if (employeeCount <= 500)
-                return TypeName.MEDIUM;
-            else if (employeeCount <= 1000)
-                return TypeName.LARGE;
-            else
-                return TypeName.ENTERPRISE;
         }
 
         public override async Task<BaseResponse<CompanyResponse>> UpdateAsync(
@@ -338,24 +323,22 @@ namespace BusinessLogicLayer.Services
                 }
 
                 var company = await _repository.GetQueryable()
+                    .AsSplitQuery()
+                    .AsNoTracking()
                     .Include(c => c.Organization)
                     .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
                 if (company == null)
-                    return BaseResponse<CompanyResponse>.ErrorResult("Company not found");
+                    return BaseResponse<CompanyResponse>.ErrorResult("Không tìm thấy công ty");
 
-                if (!IsUserAdmin())
+                var currentUserId = GetCurrentUserId();
+                if (!await HasPermissionForCompany(company, currentUserId))
                 {
-                    var currentUserId = GetCurrentUserId();
-                    if (company.Organization.UserID != currentUserId)
-                    {
-                        return BaseResponse<CompanyResponse>.ErrorResult(
-                            "You don't have permission to update this company");
-                    }
+                    return BaseResponse<CompanyResponse>.ErrorResult(
+                        "Bạn không có quyền cập nhật công ty này");
                 }
 
-                var currentUserId1 = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
-                var userPersonName = await GetUserPersonName(currentUserId1);
+                var userPersonName = await GetUserPersonName(currentUserId.ToString());
                 _mapper.Map(request, company);
                 company.LastUpdatedDate = GetLocalTime();
                 company.LastUpdatedBy = userPersonName;
@@ -371,7 +354,7 @@ namespace BusinessLogicLayer.Services
                 var response = _mapper.Map<CompanyResponse>(company);
                 return BaseResponse<CompanyResponse>.SuccessResult(
                     response,
-                    "Company updated successfully");
+                    "Công ty đã được cập nhật thành công");
             }
             catch (Exception ex)
             {
@@ -387,24 +370,29 @@ namespace BusinessLogicLayer.Services
                 var company = await _repository.GetQueryable()
                     .Include(c => c.Organization)
                     .Include(c => c.Employees)
+                    .Include(c => c.Orders)
                     .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
 
                 if (company == null)
                     return BaseResponse<bool>.ErrorResult("Company not found");
-                if (!IsUserAdmin())
+
+                var currentUserId = GetCurrentUserId();
+                if (!await HasPermissionForCompany(company, currentUserId))
                 {
-                    var currentUserId = GetCurrentUserId();
-                    if (company.Organization.UserID != currentUserId)
-                    {
-                        return BaseResponse<bool>.ErrorResult(
-                            "You don't have permission to delete this company");
-                    }
+                    return BaseResponse<bool>.ErrorResult("Bạn không có quyền xóa công ty này");
                 }
 
+                // Check if company has employees
                 if (company.Employees.Any())
-                    return BaseResponse<bool>.ErrorResult("Cannot delete company that has employees");
-                var currentUserId1 = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
-                var userPersonName = await GetUserPersonName(currentUserId1);
+                    return BaseResponse<bool>.ErrorResult("Không thể xóa công ty khi đang có nhân viên hoạt động");
+
+                // Check if company has active subscriptions
+                if (HasActiveSubscriptions(company))
+                {
+                    return BaseResponse<bool>.ErrorResult("Không thể xóa công ty khi đang đăng ký gói dịch vụ");
+                }
+
+                var userPersonName = await GetUserPersonName(currentUserId.ToString());
                 company.IsDeleted = true;
                 company.LastUpdatedDate = GetLocalTime();
                 company.LastUpdatedBy = userPersonName;
@@ -417,11 +405,11 @@ namespace BusinessLogicLayer.Services
 
                 await InvalidateAllCompanyCache();
 
-                return BaseResponse<bool>.SuccessResult(true, "Company deleted successfully");
+                return BaseResponse<bool>.SuccessResult(true, "Công ty đã xóa thành công");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error in DeleteAsync for Company with ID {Id}", id);
+                _logger.LogError(ex, "Error in DeleteAsync for company with ID {Id}", id);
                 return BaseResponse<bool>.ErrorResult("Error deleting company");
             }
         }
@@ -441,14 +429,13 @@ namespace BusinessLogicLayer.Services
                         if (organization == null)
                             return null;
 
-                        if (!IsUserAdmin())
-                        {
-                            var currentUserId = GetCurrentUserId();
-                            if (organization.UserID != currentUserId)
-                                return null;
-                        }
+                        // Sử dụng HasAccessToOrganization để kiểm tra quyền truy cập
+                        if (!await HasAccessToOrganization(organizationId))
+                            return null;
 
                         var companiesFromDb = await _repository.GetQueryable()
+                            .AsSplitQuery()
+                            .AsNoTracking()
                             .Include(c => c.Organization)
                             .Include(c => c.CompanyType)
                             .Include(c => c.Location)
@@ -462,7 +449,7 @@ namespace BusinessLogicLayer.Services
 
                 if (companies == null)
                     return BaseResponse<List<CompanyResponse>>.ErrorResult(
-                        "Organization not found or you don't have permission to view its companies");
+                        "Công ty không được tìm thấy hoặc bạn không có quyền xem công ty");
 
                 return BaseResponse<List<CompanyResponse>>.SuccessResult(companies);
             }
@@ -488,6 +475,8 @@ namespace BusinessLogicLayer.Services
                 }
 
                 var company = await _repository.GetQueryable()
+                    .AsSplitQuery()
+                    .AsNoTracking()
                     .Include(c => c.Organization)
                     .Include(c => c.Location)
                     .FirstOrDefaultAsync(c => c.Id == companyId && !c.IsDeleted);
@@ -495,22 +484,19 @@ namespace BusinessLogicLayer.Services
                 if (company == null)
                     return BaseResponse<bool>.ErrorResult("Company not found");
 
-                if (!IsUserAdmin())
+                var currentUserId = GetCurrentUserId();
+                if (!await HasPermissionForCompany(company, currentUserId))
                 {
-                    var currentUserId = GetCurrentUserId();
-                    if (company.Organization.UserID != currentUserId)
-                    {
-                        return BaseResponse<bool>.ErrorResult(
-                            "You don't have permission to update this company's location");
-                    }
+                    return BaseResponse<bool>.ErrorResult(
+                        "Bạn không có quyền cập nhật địa điểm của công ty");
                 }
 
-                var currentUserId1 = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
-                var userPersonName = await GetUserPersonName(currentUserId1);
+                var userPersonName = await GetUserPersonName(currentUserId.ToString());
                 var currentTime = GetLocalTime();
 
                 if (company.Location == null)
                 {
+                    // Create new location
                     var location = _mapper.Map<Location>(request);
                     location.Code = GenerateCode(typeof(Location).Name.ToUpper());
                     location.CompanyID = companyId;
@@ -523,6 +509,7 @@ namespace BusinessLogicLayer.Services
                 }
                 else
                 {
+                    // Update existing location
                     _mapper.Map(request, company.Location);
                     company.Location.LastUpdatedDate = currentTime;
                     company.Location.LastUpdatedBy = userPersonName;
@@ -550,48 +537,49 @@ namespace BusinessLogicLayer.Services
         {
             try
             {
-                var today = DateTime.UtcNow;
-                var thresholdDate = today.AddDays(3);
+                var currentUserId = GetCurrentUserId();
+                if (!await HasPermissionForOrganization(organizationId, currentUserId))
+                {
+                    return BaseResponse<List<CompanyExpiryResponse>>.ErrorResult(
+                        "Bạn không có quyền xem công ty của tổ chức này");
+                }
 
+                var today = DateTime.UtcNow;
                 var companies = await _repository.GetQueryable()
+                    .AsSplitQuery()
+                    .AsNoTracking()
                     .Include(c => c.Organization)
                     .Include(c => c.CompanyType)
                     .Include(c => c.Location)
                     .Include(c => c.Orders)
                     .ThenInclude(o => o.OrderSubscriptions)
+                    .ThenInclude(os => os.Subscription)
+                    .Include(c => c.Orders)
+                    .ThenInclude(o => o.Payment)
                     .Where(c => c.OrganizationID == organizationId && !c.IsDeleted)
                     .ToListAsync();
 
-                var filteredCompanies = companies
-                    .Where(c =>
-                        !c.Orders.Any() ||
-                        (c.Orders.All(o =>
-                            o.OrderStatus == OrderStatus.PENDING ||
-                            o.OrderStatus == OrderStatus.CANCELLED)) ||
-                        (c.Orders.Any(o => o.OrderStatus == OrderStatus.COMPLETED &&
-                                           o.EndDate.HasValue &&
-                                           o.EndDate.Value.AddDays(-3) <= today &&
-                                           o.EndDate >= today) &&
-                         c.Orders.All(o =>
-                             o.OrderStatus !=
-                             OrderStatus.COMPLETED ||
-                             (o.EndDate.HasValue &&
-                              o.EndDate.Value.AddDays(-3) <= today &&
-                              o.EndDate >= today)))
-                    )
-                    .ToList();
-
+                var filteredCompanies = FilterCompaniesWithExpiringSubscriptions(companies, today);
                 var responses = _mapper.Map<List<CompanyExpiryResponse>>(filteredCompanies);
+
                 return BaseResponse<List<CompanyExpiryResponse>>.SuccessResult(responses);
             }
             catch (Exception ex)
             {
-                return BaseResponse<List<CompanyExpiryResponse>>.ErrorResult($"Lỗi khi lấy danh sách Company: {ex.Message}");
+                return BaseResponse<List<CompanyExpiryResponse>>.ErrorResult(
+                    $"Error retrieving company list: {ex.Message}");
             }
         }
 
-
         #region Helper Methods
+
+        private async Task<CompanyType> GetCompanyTypeByEmployeeCount(int employeeCount)
+        {
+            TypeName companyTypeName = DetermineCompanyType(employeeCount);
+
+            return await _companyTypeRepository.GetQueryable()
+                .FirstOrDefaultAsync(ct => ct.TypeName == companyTypeName);
+        }
 
         private ClaimsPrincipal GetAuthenticatedUser()
         {
@@ -605,6 +593,18 @@ namespace BusinessLogicLayer.Services
             return user;
         }
 
+        private TypeName DetermineCompanyType(int employeeCount)
+        {
+            if (employeeCount <= 100)
+                return TypeName.SMALL;
+            else if (employeeCount <= 500)
+                return TypeName.MEDIUM;
+            else if (employeeCount <= 1000)
+                return TypeName.LARGE;
+            else
+                return TypeName.ENTERPRISE;
+        }
+
         private bool IsUserAdmin()
         {
             try
@@ -615,6 +615,297 @@ namespace BusinessLogicLayer.Services
             catch (UnauthorizedAccessException)
             {
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Kiểm tra người dùng có quyền quản lý công ty và nhân viên không
+        /// </summary>
+        public async Task<bool> HasCompanyManagerPermission(Guid companyId)
+        {
+            try
+            {
+                var currentUserId = GetCurrentUserId();
+
+                // Kiểm tra người dùng có phải admin không
+                var isAdmin = IsUserAdmin();
+                if (isAdmin)
+                {
+                    return true;
+                }
+
+                // Lấy thông tin company để biết thuộc organization nào
+                var company = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
+                    .FirstOrDefaultAsync(c => c.Id == companyId && !c.IsDeleted);
+
+                if (company == null)
+                {
+                    return false;
+                }
+
+                // Kiểm tra người dùng có phải chủ sở hữu của tổ chức không
+                var organizationId = company.OrganizationID;
+                var isOwner = await _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable()
+                    .AnyAsync(o => o.Id == organizationId && o.UserID == currentUserId && !o.IsDeleted);
+
+                if (isOwner)
+                {
+                    return true;
+                }
+
+                // Kiểm tra người dùng có phải là CompanyManager của tổ chức không
+                var isCompanyManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                    .AnyAsync(m => m.OrganizationId == organizationId
+                          && m.UserId == currentUserId
+                          && m.IsActive
+                          && !m.IsDeleted
+                          && m.MemberRole == OrganizationMemberRole.CompanyManager);
+
+                return isCompanyManager;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Kiểm tra người dùng có quyền truy cập tổ chức không (bao gồm Admin, chủ sở hữu, CompanyManager, LocationManager)
+        /// </summary>
+        private async Task<bool> HasAccessToOrganization(Guid organizationId)
+        {
+            try
+            {
+                var currentUserId = GetCurrentUserId();
+
+                // Kiểm tra xem người dùng có phải admin không
+                if (IsUserAdmin())
+                    return true;
+
+                // Kiểm tra xem người dùng có phải chủ sở hữu của tổ chức không
+                var isOwner = await _organizationRepository.GetQueryable()
+                    .AnyAsync(o => o.Id == organizationId && o.UserID == currentUserId && !o.IsDeleted);
+
+                if (isOwner)
+                    return true;
+
+                // Kiểm tra xem người dùng có phải là CompanyManager hoặc LocationManager của tổ chức không
+                return await _organizationMemberRepository.GetQueryable()
+                    .AnyAsync(m => m.OrganizationId == organizationId &&
+                             m.UserId == currentUserId &&
+                             m.IsActive &&
+                             !m.IsDeleted &&
+                             (m.MemberRole == OrganizationMemberRole.CompanyManager ||
+                              m.MemberRole == OrganizationMemberRole.LocationManager));
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Kiểm tra người dùng có quyền quản lý phòng tại location không
+        /// </summary>
+        public async Task<bool> HasLocationManagerPermission(Guid locationId)
+        {
+            try
+            {
+                var currentUserId = GetCurrentUserId();
+
+                // Kiểm tra người dùng có phải admin không
+                var isAdmin = IsUserAdmin();
+                if (isAdmin)
+                {
+                    return true;
+                }
+
+                // Lấy thông tin location để biết thuộc company và organization nào
+                var location = await _unitOfWork.GetRepositoryByEntity<Location>().GetQueryable()
+                    .Include(l => l.Company)
+                    .FirstOrDefaultAsync(l => l.Id == locationId && !l.IsDeleted);
+
+                if (location == null)
+                {
+                    return false;
+                }
+
+                // Kiểm tra người dùng có phải chủ sở hữu của tổ chức không
+                var organizationId = location.Company.OrganizationID;
+                var isOwner = await _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable()
+                    .AnyAsync(o => o.Id == organizationId && o.UserID == currentUserId && !o.IsDeleted);
+
+                if (isOwner)
+                {
+                    return true;
+                }
+
+                // Kiểm tra người dùng có phải là LocationManager hoặc CompanyManager của tổ chức không
+                var hasManagerRole = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                    .AnyAsync(m => m.OrganizationId == organizationId
+                          && m.UserId == currentUserId
+                          && m.IsActive
+                          && !m.IsDeleted
+                          && (m.MemberRole == OrganizationMemberRole.LocationManager
+                              || m.MemberRole == OrganizationMemberRole.CompanyManager));
+
+                return hasManagerRole;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private IQueryable<Company> BuildBaseQuery()
+        {
+            return _repository.GetQueryable()
+                .AsSplitQuery()
+                .Include(c => c.Organization)
+                .Include(c => c.CompanyType)
+                .Include(c => c.Location)
+                .Include(c => c.Orders.Where(o =>
+                    o.EndDate > DateTime.UtcNow && o.OrderStatus == OrderStatus.COMPLETED))
+                .ThenInclude(o => o.OrderSubscriptions)
+                .ThenInclude(os => os.Subscription);
+        }
+
+        private IQueryable<Company> ApplySearchFilter(IQueryable<Company> query, string searchTerm)
+        {
+            searchTerm = searchTerm.Trim().ToLower();
+            return query.Where(c =>
+                c.CompanyName.ToLower().Contains(searchTerm) ||
+                c.CompanyType.TypeName.ToString().ToLower().Contains(searchTerm) ||
+                (c.Location != null && (
+                    c.Location.City.ToLower().Contains(searchTerm) ||
+                    c.Location.District.ToLower().Contains(searchTerm) ||
+                    c.Location.Address.ToLower().Contains(searchTerm)
+                ))
+            );
+        }
+
+        private IQueryable<Company> ApplySorting(IQueryable<Company> query, string orderBy)
+        {
+            if (string.IsNullOrWhiteSpace(orderBy))
+            {
+                return query.OrderByDescending(c => c.CreatedDate);
+            }
+
+            var orderParams = orderBy.Split(' ');
+            var propertyName = orderParams[0];
+            var isDescending = orderParams.Length > 1 &&
+                               orderParams[1].Equals("desc", StringComparison.OrdinalIgnoreCase);
+
+            return propertyName.ToLower() switch
+            {
+                "companyname" => isDescending
+                    ? query.OrderByDescending(c => c.CompanyName)
+                    : query.OrderBy(c => c.CompanyName),
+                "companytypeid" => isDescending
+                    ? query.OrderByDescending(c => c.CompanyType.TypeName)
+                    : query.OrderBy(c => c.CompanyType.TypeName),
+                "location.city" => isDescending
+                    ? query.OrderByDescending(c => c.Location.City)
+                    : query.OrderBy(c => c.Location.City),
+                "createddate" => isDescending
+                    ? query.OrderByDescending(c => c.CreatedDate)
+                    : query.OrderBy(c => c.CreatedDate),
+                _ => query.OrderByDescending(c => c.CreatedDate) // Default sort
+            };
+        }
+
+        private List<Company> FilterCompaniesWithExpiringSubscriptions(List<Company> companies, DateTime today)
+        {
+            return companies
+                .Where(c =>
+                    !c.Orders.Any() ||
+                    (c.Orders.All(o =>
+                        o.OrderStatus == OrderStatus.PENDING ||
+                        o.OrderStatus == OrderStatus.CANCELLED)) ||
+                    (c.Orders.Any(o => o.OrderStatus == OrderStatus.COMPLETED &&
+                                       o.EndDate.HasValue &&
+                                       o.EndDate.Value.AddDays(-3) <= today &&
+                                       o.EndDate >= today) &&
+                     c.Orders.All(o =>
+                         o.OrderStatus !=
+                         OrderStatus.COMPLETED ||
+                         (o.EndDate.HasValue &&
+                          o.EndDate.Value.AddDays(-3) <= today &&
+                          o.EndDate >= today)))
+                )
+                .ToList();
+        }
+
+        private bool HasActiveSubscriptions(Company company)
+        {
+            return company.Orders.Any(o =>
+                o.OrderStatus == OrderStatus.COMPLETED &&
+                o.EndDate.HasValue &&
+                o.EndDate.Value > DateTime.UtcNow);
+        }
+
+        private async Task<List<Guid>> GetOrganizationsWhereUserIsCompanyManager(
+            Guid userId,
+            CancellationToken cancellationToken = default)
+        {
+            return await _organizationMemberRepository.GetQueryable()
+                .Where(m => m.UserId == userId &&
+                       m.IsActive &&
+                       !m.IsDeleted &&
+                       (m.MemberRole == OrganizationMemberRole.CompanyManager ||
+                        m.MemberRole == OrganizationMemberRole.LocationManager))
+                .Select(m => m.OrganizationId)
+                .ToListAsync(cancellationToken);
+        }
+
+        private async Task<bool> HasPermissionForCompany(Company company, Guid userId)
+        {
+            // Check if user is admin
+            if (IsUserAdmin())
+                return true;
+
+            // Check if user is owner
+            if (company.Organization.UserID == userId)
+                return true;
+
+            // Check if user is CompanyManager
+            return await _organizationMemberRepository.GetQueryable()
+                .AnyAsync(m => m.OrganizationId == company.OrganizationID &&
+                         m.UserId == userId &&
+                         m.IsActive &&
+                         !m.IsDeleted &&
+                         m.MemberRole == OrganizationMemberRole.CompanyManager);
+        }
+
+        private async Task<bool> HasPermissionForOrganization(Guid organizationId, Guid userId, bool checkViewPermission = true)
+        {
+            // Check if user is admin
+            if (IsUserAdmin())
+                return true;
+
+            // Check if user is owner
+            var isOwner = await _organizationRepository.GetQueryable()
+                .AnyAsync(o => o.Id == organizationId && o.UserID == userId && !o.IsDeleted);
+
+            if (isOwner)
+                return true;
+
+            var query = _organizationMemberRepository.GetQueryable()
+                .Where(m => m.OrganizationId == organizationId &&
+                         m.UserId == userId &&
+                         m.IsActive &&
+                         !m.IsDeleted);
+
+            if (checkViewPermission)
+            {
+                return await query.AnyAsync(m =>
+                    m.MemberRole == OrganizationMemberRole.CompanyManager ||
+                    m.MemberRole == OrganizationMemberRole.LocationManager);
+            }
+            else
+            {
+                // When checking edit/delete permission, only include CompanyManager
+                return await query.AnyAsync(m => m.MemberRole == OrganizationMemberRole.CompanyManager);
             }
         }
 
@@ -678,7 +969,6 @@ namespace BusinessLogicLayer.Services
                 _ => query.OrderByDescending(c => c.CreatedDate) // Default sort
             };
         }
-
         #endregion
     }
 }

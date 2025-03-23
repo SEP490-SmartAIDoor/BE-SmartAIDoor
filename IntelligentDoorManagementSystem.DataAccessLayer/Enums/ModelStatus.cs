@@ -8,9 +8,11 @@ namespace DataAccessLayer.Enums
 {
     public enum ModelStatus
     {
+        Pending,
         Training,
         Active,
+        Failed,
         Archived,
-        Failed
+        Deployed
     }
 }

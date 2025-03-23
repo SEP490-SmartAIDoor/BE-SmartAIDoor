@@ -11,7 +11,7 @@ public class AccessLogMapperProfile : Profile
     {
         CreateMap<AccessLog, AccessLogResponse>()
             .ForMember(dest => dest.GateID, opt => opt.MapFrom(src => src.GateID))  // Gán từ entity
-            .ForMember(dest => dest.CompanyId, opt => opt.MapFrom(src => src.Employee != null 
+            .ForMember(dest => dest.CompanyId, opt => opt.MapFrom(src => src.Employee != null
                 ? src.Employee.CompanyID
                 : (Guid?)null))
             .ForMember(dest => dest.Employee, opt => opt.MapFrom(src => src.Employee));

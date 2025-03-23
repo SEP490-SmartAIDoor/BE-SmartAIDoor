@@ -20,4 +20,9 @@ public interface IUnitOfWork : IBaseUnitOfWork
     public IGateRepository GateRepository { get; }
     public IRoomRepository RoomRepository { get; }
     public IGateAssignmentRepository GateAssignmentRepository { get; }
+    public IInvoiceRepository InvoiceRepository { get; }
+    public ICompanyModelRepository CompanyModelRepository { get; }
+    public IOrderRepository OrderRepository { get; }
+    public IDeviceAssignmentRepository DeviceAssignmentRepository { get; }
+    public IOrderSubscriptionRepository OrderSubscriptionRepository { get; }
 }

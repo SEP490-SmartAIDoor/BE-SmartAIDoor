@@ -11,6 +11,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
+using System.Security.Claims;
 using System.Security.Cryptography;
 
 namespace BusinessLogicLayer.Services
@@ -23,13 +24,18 @@ namespace BusinessLogicLayer.Services
         private readonly string _containerName;
         private readonly ILogger<EmployeeFaceService> _logger;
         private readonly string[] _allowedExtensions = { ".jpg", ".jpeg", ".png" };
-        private const int MaxFileSizeInBytes = 1 * 1024 * 1024; // 1MB
+        private const int MaxFileSizeInBytes = 2 * 1024 * 1024; // 2MB
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IScheduledTrainingService _scheduledTrainingService;
 
         public EmployeeFaceService(
             IUnitOfWork unitOfWork,
             IMapper mapper,
             IConfiguration configuration,
-            ILogger<EmployeeFaceService> logger)
+            ILogger<EmployeeFaceService> logger,
+            IHttpContextAccessor httpContextAccessor,
+            IScheduledTrainingService scheduledTrainingService
+            )
         {
             _unitOfWork = unitOfWork;
             _mapper = mapper;
@@ -37,6 +43,8 @@ namespace BusinessLogicLayer.Services
             var connectionString = configuration["AzureStorage:ConnectionString"];
             _containerName = configuration["AzureStorage:TrainingImagesContainer"];
             _blobServiceClient = new BlobServiceClient(connectionString);
+            _httpContextAccessor = httpContextAccessor;
+            _scheduledTrainingService = scheduledTrainingService;
         }
 
         private bool IsValidImage(IFormFile file)
@@ -89,7 +97,7 @@ namespace BusinessLogicLayer.Services
                     // Tạo Face ID và dùng nó làm tên file
                     var faceId = Guid.NewGuid();
                     var fileName = $"{faceId}{fileExtension}";
-                    var blobPath = $"{employee.CompanyID}/enroll/{employeeId}/{fileName}";
+                    var blobPath = $"{employee.CompanyID}/waiting-approval/{employeeId}/{fileName}";
 
                     _logger.LogInformation($"Creating blob at path: {blobPath}");
 
@@ -116,9 +124,8 @@ namespace BusinessLogicLayer.Services
                         EmployeeID = employeeId,
                         FaceImageURL = blobClient.Uri.ToString(),
                         ImageHash = imageHash,
-                        FaceData = "testdata",
                         Quality = FaceQuality.Unknown,
-                        Status = FaceStatus.PendingTraining,
+                        Status = FaceStatus.WaitingApproval,
                         IsTrainedInModel = false,
                         ValidFrom = DateTime.UtcNow,
                         ValidTo = DateTime.UtcNow.AddDays(30),
@@ -159,6 +166,12 @@ namespace BusinessLogicLayer.Services
         {
             try
             {
+                // Kiểm tra quyền truy cập (Chỉ Owner và Admin)
+                if (!await HasAccessPermission(employeeId))
+                {
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Bạn không có quyền truy cập thông tin nhân viên này");
+                }
+
                 var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
                 var faces = await employeeFaceRepository.GetQueryable()
                     .Where(ef => ef.EmployeeID == employeeId && !ef.IsDeleted)
@@ -181,17 +194,456 @@ namespace BusinessLogicLayer.Services
 
         public async Task<BaseResponse<EmployeeFaceResponse>> UpdateFaceStatusAsync(Guid faceId, FaceStatus newStatus)
         {
-            var repository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
-            var face = await repository.GetById(faceId);
-            if (face == null || face.IsDeleted)
-                return BaseResponse<EmployeeFaceResponse>.ErrorResult("Employee face not found or has been deleted!");
+            try
+            {
+                var repository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
+                var face = await repository.GetQueryable()
+                    .Include(f => f.Employee)
+                    .ThenInclude(e => e.Company)
+                    .ThenInclude(c => c.Organization)
+                    .FirstOrDefaultAsync(f => f.Id == faceId);
 
-            face.Status = newStatus;
-            repository.Update(face);
-            await _unitOfWork.SaveChangesAsync();
+                if (face == null || face.IsDeleted)
+                    return BaseResponse<EmployeeFaceResponse>.ErrorResult("Employee face not found or has been deleted!");
 
-            var response = _mapper.Map<EmployeeFaceResponse>(face);
-            return BaseResponse<EmployeeFaceResponse>.SuccessResult(response, "Employee face status updated successfully");
+                // Kiểm tra quyền truy cập (Chỉ Owner và Admin)
+                if (!await HasAccessPermission(face.EmployeeID))
+                {
+                    return BaseResponse<EmployeeFaceResponse>.ErrorResult("Bạn không có quyền cập nhật thông tin khuôn mặt nhân viên này");
+                }
+
+                face.Status = newStatus;
+                repository.Update(face);
+                await _unitOfWork.SaveChangesAsync();
+
+                var response = _mapper.Map<EmployeeFaceResponse>(face);
+                return BaseResponse<EmployeeFaceResponse>.SuccessResult(response, "Employee face status updated successfully");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error updating face status");
+                return BaseResponse<EmployeeFaceResponse>.ErrorResult(
+                    $"Error updating face status: {ex.Message}",
+                    new List<string> { ex.ToString() });
+            }
+        }
+
+        public async Task<BaseListResponse<EmployeeFaceResponse>> GetAllEmployeeFacesPagingAsync(
+            int pageNumber,
+            int pageSize,
+            string sortColumn,
+            bool sortDescending,
+            FaceStatus? status = null,
+            DateTime? validFrom = null,
+            DateTime? validTo = null,
+            Guid? employeeID = null)
+        {
+            try
+            {
+                var isAdmin = await IsUserAdmin();
+                var currentUserId = GetCurrentUserId();
+
+                var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
+
+                // Bắt đầu với truy vấn cơ bản
+                var query = employeeFaceRepository.GetQueryable()
+                    .Include(ef => ef.Employee)
+                    .ThenInclude(e => e.Company)
+                    .ThenInclude(c => c.Organization)
+                    .Where(ef => !ef.IsDeleted);
+
+                // Nếu không phải admin, chỉ lấy các face của employee thuộc công ty mà người dùng sở hữu
+                if (!isAdmin)
+                {
+                    query = query.Where(ef => ef.Employee.Company.Organization.UserID == currentUserId);
+                }
+
+                // Lọc theo employeeID nếu có
+                if (employeeID.HasValue)
+                {
+                    // Nếu có employeeID, kiểm tra quyền truy cập
+                    if (!isAdmin)
+                    {
+                        var hasAccess = await query
+                            .AnyAsync(ef => ef.EmployeeID == employeeID.Value &&
+                                        ef.Employee.Company.Organization.UserID == currentUserId);
+
+                        if (!hasAccess)
+                        {
+                            return BaseListResponse<EmployeeFaceResponse>.ErrorResult(
+                                "Bạn không có quyền truy cập thông tin nhân viên này");
+                        }
+                    }
+
+                    query = query.Where(ef => ef.EmployeeID == employeeID.Value);
+                }
+
+                // Lọc theo status nếu có
+                if (status.HasValue)
+                {
+                    query = query.Where(ef => ef.Status == status.Value);
+                }
+
+                // Lọc theo ValidFrom nếu có
+                if (validFrom.HasValue)
+                {
+                    query = query.Where(ef => ef.ValidFrom >= validFrom.Value);
+                }
+
+                // Lọc theo ValidTo nếu có
+                if (validTo.HasValue)
+                {
+                    query = query.Where(ef => ef.ValidTo <= validTo.Value);
+                }
+
+                // Đếm tổng số bản ghi
+                var totalCount = await query.CountAsync();
+
+                // Áp dụng sắp xếp
+                query = ApplySorting(query, sortColumn, sortDescending);
+
+                // Áp dụng phân trang
+                var faces = await query
+                    .Skip((pageNumber - 1) * pageSize)
+                    .Take(pageSize)
+                    .ToListAsync();
+
+                // Map sang DTO
+                var faceResponses = _mapper.Map<List<EmployeeFaceResponse>>(faces);
+
+                // Trả về kết quả
+                return BaseListResponse<EmployeeFaceResponse>.SuccessResult(
+                    faceResponses,
+                    totalCount,
+                    pageSize,
+                    pageNumber,
+                    "Employee faces retrieved successfully"
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving employee faces with paging");
+                return BaseListResponse<EmployeeFaceResponse>.ErrorResult(
+                    $"Error retrieving employee faces: {ex.Message}",
+                    new List<string> { ex.ToString() });
+            }
+        }
+
+        public async Task<BaseResponse<EmployeeFacesStatusResponse>> GetEmployeeFacesStatusAsync(Guid employeeId)
+        {
+            try
+            {
+                // Kiểm tra quyền truy cập (Chỉ Owner và Admin)
+                if (!await HasAccessPermission(employeeId))
+                {
+                    return BaseResponse<EmployeeFacesStatusResponse>.ErrorResult("Bạn không có quyền truy cập thông tin nhân viên này");
+                }
+
+                var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+                var employee = await employeeRepository.GetQueryable()
+                    .FirstOrDefaultAsync(e => e.Id == employeeId);
+
+                if (employee == null || employee.IsDeleted)
+                    return BaseResponse<EmployeeFacesStatusResponse>.ErrorResult("Employee not found or has been deleted!");
+
+                var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
+                var faces = await employeeFaceRepository.GetQueryable()
+                    .Where(ef => ef.EmployeeID == employeeId && !ef.IsDeleted)
+                    .OrderByDescending(ef => ef.CreatedDate)
+                    .ToListAsync();
+
+                if (!faces.Any())
+                    return BaseResponse<EmployeeFacesStatusResponse>.SuccessResult(
+                        new EmployeeFacesStatusResponse
+                        {
+                            EmployeeId = employeeId,
+                            Faces = new List<EmployeeFaceResponse>(),
+                            Status = EmployeeFacesStatus.WAITING_APPROVAL
+                        },
+                        "No face images found for this employee");
+
+                var response = _mapper.Map<List<EmployeeFaceResponse>>(faces);
+                var statusResponse = new EmployeeFacesStatusResponse
+                {
+                    EmployeeId = employeeId,
+                    Faces = response,
+                    Status = DetermineOverallStatus(faces)
+                };
+
+                return BaseResponse<EmployeeFacesStatusResponse>.SuccessResult(
+                    statusResponse,
+                    "Employee faces and status retrieved successfully");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving employee faces status");
+                return BaseResponse<EmployeeFacesStatusResponse>.ErrorResult(
+                    $"Error retrieving employee faces status: {ex.Message}",
+                    new List<string> { ex.ToString() });
+            }
+        }
+
+        public async Task<BaseResponse<List<EmployeeFaceResponse>>> ApproveOrDeclineEmployeeFacesAsync(
+            Guid employeeId,
+            FaceStatus status)
+        {
+            try
+            {
+                // Kiểm tra quyền truy cập (Chỉ Owner và Admin)
+                if (!await HasAccessPermission(employeeId))
+                {
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Bạn không có quyền phê duyệt/từ chối khuôn mặt cho nhân viên này");
+                }
+
+                if (status != FaceStatus.Active && status != FaceStatus.Failed)
+                {
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
+                        "Status must be either Active (approve) or Failed (decline)");
+                }
+
+                var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+                var employee = await employeeRepository.GetQueryable()
+                    .Include(e => e.Company)
+                    .FirstOrDefaultAsync(e => e.Id == employeeId);
+
+                if (employee == null || employee.IsDeleted)
+                {
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Employee not found or has been deleted!");
+                }
+
+                var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
+                var facesToUpdate = await employeeFaceRepository.GetQueryable()
+                    .Where(ef => ef.EmployeeID == employeeId &&
+                                ef.Status == FaceStatus.WaitingApproval &&
+                                !ef.IsDeleted)
+                    .ToListAsync();
+
+                if (!facesToUpdate.Any())
+                {
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("No faces waiting for approval found for this employee");
+                }
+
+                var updatedFaces = new List<EmployeeFaceResponse>();
+                var containerClient = _blobServiceClient.GetBlobContainerClient(_containerName);
+
+                foreach (var face in facesToUpdate)
+                {
+                    Uri currentUri = new Uri(face.FaceImageURL);
+                    string blobName = currentUri.Segments.Last();
+
+                    string currentBlobPath = currentUri.AbsolutePath.TrimStart('/');
+                    currentBlobPath = currentBlobPath.Substring(currentBlobPath.IndexOf('/') + 1);
+
+                    // Blob nguồn
+                    var sourceBlob = containerClient.GetBlobClient(currentBlobPath);
+
+                    if (status == FaceStatus.Active)
+                    {
+                        string newBlobPath = currentBlobPath.Replace("waiting-approval", "enroll");
+
+                        var targetBlob = containerClient.GetBlobClient(newBlobPath);
+
+                        // Copy blob
+                        await targetBlob.StartCopyFromUriAsync(sourceBlob.Uri);
+
+                        var copyOperation = await targetBlob.StartCopyFromUriAsync(sourceBlob.Uri);
+                        BlobProperties properties = await targetBlob.GetPropertiesAsync();
+                        while (properties.CopyStatus == CopyStatus.Pending)
+                        {
+                            await Task.Delay(500);
+                            properties = await targetBlob.GetPropertiesAsync();
+                        }
+
+                        if (properties.CopyStatus == CopyStatus.Success)
+                        {
+                            await sourceBlob.DeleteAsync();
+
+                            face.FaceImageURL = targetBlob.Uri.ToString();
+                        }
+                        else
+                        {
+                            _logger.LogError($"Failed to copy blob {currentBlobPath} to {newBlobPath}. Status: {properties.CopyStatus}");
+                        }
+                    }
+                    // Trường hợp decline, không cần di chuyển ảnh, chỉ cập nhật trạng thái
+
+                    // Cập nhật trạng thái của face
+                    face.Status = status;
+                    employeeFaceRepository.Update(face);
+
+                    var response = _mapper.Map<EmployeeFaceResponse>(face);
+                    updatedFaces.Add(response);
+                }
+
+                // Lưu thay đổi vào database
+                await _unitOfWork.SaveChangesAsync();
+
+                // Nếu ảnh được duyệt (status = Active), lên lịch train model sau 30 phút
+                if (status == FaceStatus.Active && employee.CompanyID != Guid.Empty)
+                {
+                    try
+                    {
+                        // Trigger the employee faces approved event
+                        var jobId = _scheduledTrainingService.ScheduleTraining(employee.CompanyID);
+                        _logger.LogInformation($"Triggered employee faces approved event for company {employee.CompanyID}");
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, $"Failed to trigger training event after face approval for company {employee.CompanyID}");
+                    }
+                }
+
+                string actionName = status == FaceStatus.Active ? "approved" : "declined";
+                return BaseResponse<List<EmployeeFaceResponse>>.SuccessResult(
+                    updatedFaces,
+                    $"Successfully {actionName} {updatedFaces.Count} employee face(s)");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error {(status == FaceStatus.Active ? "approving" : "declining")} employee faces");
+                return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
+                    $"Error processing employee faces: {ex.Message}",
+                    new List<string> { ex.ToString() });
+            }
+        }
+
+        private EmployeeFacesStatus DetermineOverallStatus(List<EmployeeFace> faces)
+        {
+            if (faces.Any(f => f.Status == FaceStatus.WaitingApproval))
+            {
+                return EmployeeFacesStatus.WAITING_APPROVAL;
+            }
+
+            if (faces.All(f => f.Status == FaceStatus.PendingTraining ||
+                               f.Status == FaceStatus.Active))
+            {
+                return EmployeeFacesStatus.APPROVED;
+            }
+
+            if (faces.Any(f => f.Status == FaceStatus.Failed))
+            {
+                return EmployeeFacesStatus.FAILED;
+            }
+
+            if (faces.Any(f => f.Status == FaceStatus.Inactive))
+            {
+                return EmployeeFacesStatus.FAILED;
+            }
+
+            return EmployeeFacesStatus.WAITING_APPROVAL;
+        }
+
+        private IQueryable<EmployeeFace> ApplySorting(
+            IQueryable<EmployeeFace> query,
+            string sortColumn,
+            bool sortDescending)
+        {
+            switch (sortColumn.ToLower())
+            {
+                case "createddate":
+                    return sortDescending
+                        ? query.OrderByDescending(ef => ef.CreatedDate)
+                        : query.OrderBy(ef => ef.CreatedDate);
+                case "validfrom":
+                    return sortDescending
+                        ? query.OrderByDescending(ef => ef.ValidFrom)
+                        : query.OrderBy(ef => ef.ValidFrom);
+                case "validto":
+                    return sortDescending
+                        ? query.OrderByDescending(ef => ef.ValidTo)
+                        : query.OrderBy(ef => ef.ValidTo);
+                case "status":
+                    return sortDescending
+                        ? query.OrderByDescending(ef => ef.Status)
+                        : query.OrderBy(ef => ef.Status);
+                case "quality":
+                    return sortDescending
+                        ? query.OrderByDescending(ef => ef.Quality)
+                        : query.OrderBy(ef => ef.Quality);
+                case "istrainedinmodel":
+                    return sortDescending
+                        ? query.OrderByDescending(ef => ef.IsTrainedInModel)
+                        : query.OrderBy(ef => ef.IsTrainedInModel);
+                default:
+                    return sortDescending
+                        ? query.OrderByDescending(ef => ef.CreatedDate)
+                        : query.OrderBy(ef => ef.CreatedDate);
+            }
+        }
+
+        /// <summary>
+        /// Kiểm tra quyền truy cập nhân viên (chỉ cho Owner và Admin)
+        /// </summary>
+        private async Task<bool> HasAccessPermission(Guid? employeeId)
+        {
+            try
+            {
+                var isAdmin = await IsUserAdmin();
+                if (isAdmin)
+                {
+                    return true;
+                }
+
+                var currentUserId = GetCurrentUserId();
+
+                // Kiểm tra xem người dùng có phải là chủ sở hữu không
+                var employee = await _unitOfWork.GetRepositoryByEntity<Employee>().GetQueryable()
+                    .Include(e => e.Company)
+                    .ThenInclude(c => c.Organization)
+                    .FirstOrDefaultAsync(e => e.Id == employeeId && !e.IsDeleted);
+
+                if (employee == null)
+                {
+                    return false;
+                }
+
+                return employee.Company.Organization.UserID == currentUserId;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error checking access permission");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Kiểm tra người dùng hiện tại có phải là admin hay không
+        /// </summary>
+        private async Task<bool> IsUserAdmin()
+        {
+            try
+            {
+                var currentUserId = GetCurrentUserId();
+
+                var userRoles = await _unitOfWork.GetRepositoryByEntity<UserRole>().GetQueryable()
+                    .Include(ur => ur.Role)
+                    .Where(ur => ur.UserID == currentUserId)
+                    .Select(ur => ur.Role.RoleName)
+                    .ToListAsync();
+
+                return userRoles.Any(r => r.Equals("ADMIN", StringComparison.OrdinalIgnoreCase));
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Lấy ID của người dùng hiện tại
+        /// </summary>
+        private Guid GetCurrentUserId()
+        {
+            var uidClaim = _httpContextAccessor.HttpContext?.User.Claims
+                .FirstOrDefault(c => c.Type == "uid");
+
+            if (uidClaim == null || !Guid.TryParse(uidClaim.Value, out var userId))
+            {
+                _logger.LogWarning("User ID not found in claims");
+                throw new UnauthorizedAccessException("User ID not found");
+            }
+
+            return userId;
         }
     }
 }

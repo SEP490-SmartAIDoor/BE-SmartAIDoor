@@ -1,4 +1,6 @@
 ﻿using BusinessLogicLayer.Models.Requests;
+using BusinessLogicLayer.Models.Requests.EmployeeRequest;
+using BusinessLogicLayer.Models.Responses.EmployeeResponse;
 using BusinessLogicLayer.ServiceContracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +10,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "CUSTOMER")]
 public class EmployeeController : ControllerBase
 {
     private readonly IEmployeeService _employeeService;
@@ -19,6 +20,7 @@ public class EmployeeController : ControllerBase
     }
 
     [HttpGet("company/{companyId}")]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<IActionResult> GetEmployees(
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 10,
@@ -31,11 +33,16 @@ public class EmployeeController : ControllerBase
         {
             var response = await _employeeService.GetEmployeesByCompanyIdAsync(pageNumber, pageSize, sortBy,
                 sortDirection, searchTerm, companyId);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
             return Ok(response);
         }
         catch (Exception ex)
         {
-            return BadRequest(BaseListResponse<EmployeeResponse>.ErrorResult(
+            return BadRequest(BaseListResponse<EmployeeResponseModel>.ErrorResult(
                 $"Error retrieving employees: {ex.Message}",
                 new List<string> { ex.ToString() }
             ));
@@ -48,6 +55,11 @@ public class EmployeeController : ControllerBase
         try
         {
             var response = await _employeeService.GetByIdAsync(id);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
             return Ok(response);
         }
         catch (Exception ex)
@@ -60,11 +72,17 @@ public class EmployeeController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<IActionResult> CreateEmployee([FromBody] EmployeeCreateOrUpdateRequest request)
     {
         try
         {
             var response = await _employeeService.CreateEmployeeAsync(request);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
             return Ok(response);
         }
         catch (Exception ex)
@@ -77,11 +95,17 @@ public class EmployeeController : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<IActionResult> UpdateEmployee(Guid id, [FromBody] EmployeeCreateOrUpdateRequest request)
     {
         try
         {
             var response = await _employeeService.UpdateEmployeeAsync(id, request);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
             return Ok(response);
         }
         catch (Exception ex)
@@ -94,17 +118,48 @@ public class EmployeeController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<IActionResult> DeleteEmployee(Guid id)
     {
         try
         {
             var response = await _employeeService.DeleteEmployeeAsync(id);
+            if (!response.Success)
+            {
+                return BadRequest(response);
+            }
+
             return Ok(response);
         }
         catch (Exception ex)
         {
             return BadRequest(BaseResponse<string>.ErrorResult(
                 ex.Message,
+                new List<string> { ex.ToString() }
+            ));
+        }
+    }
+
+    [HttpPost("check-access")]
+    public async Task<IActionResult> CheckEmployeeAccess([FromBody] EmployeeAccessRequest request)
+    {
+        try
+        {
+            var response = await _employeeService.CheckEmployeeAccessAsync(request.EmployeeId, request.GateId, request.AccessType);
+
+            if (!response.Success)
+            {
+                // In this case, we still return 200 OK but with success=false since we want to include
+                // detailed information about why access was denied
+                return Ok(response);
+            }
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(BaseResponse<EmployeeAccessResponse>.ErrorResult(
+                $"Error checking employee access: {ex.Message}",
                 new List<string> { ex.ToString() }
             ));
         }

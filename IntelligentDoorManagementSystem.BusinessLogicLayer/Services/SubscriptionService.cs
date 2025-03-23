@@ -59,11 +59,15 @@ public class SubscriptionService
                     $"Không tìm thấy id {request.CompanyTypeID} của loại công ty."
                 );
 
-            Subscription mainSubscriptionMonthly, mainSubscriptionYearly;
+            // Danh sách các subscription sẽ được thêm vào DB
+            var subscriptionsToAdd = new List<Subscription>();
+            Subscription responseSubscription = null;
+            string successMessage = string.Empty;
 
             if (request.SubscriptionType == null)
             {
-                mainSubscriptionMonthly = new Subscription
+                // Tạo gói 1 tháng
+                var mainSubscriptionMonthly = new Subscription
                 {
                     Id = Guid.NewGuid(),
                     CompanyTypeID = request.CompanyTypeID,
@@ -71,7 +75,7 @@ public class SubscriptionService
                     PackageType = request.PackageType,
                     MinEmployees = request.MinEmployees,
                     MaxEmployees = request.MaxEmployees,
-                    SubscriptionType = null,
+                    SubscriptionType = request.SubscriptionType,
                     Description = request.Description,
                     DeviceCount = request.DeviceCount,
                     BasePrice = request.BasePrice,
@@ -82,7 +86,8 @@ public class SubscriptionService
                     LastUpdatedBy = userPersonName
                 };
 
-                mainSubscriptionYearly = new Subscription
+                // Tạo gói 12 tháng
+                var mainSubscriptionYearly = new Subscription
                 {
                     Id = Guid.NewGuid(),
                     CompanyTypeID = request.CompanyTypeID,
@@ -90,7 +95,7 @@ public class SubscriptionService
                     PackageType = request.PackageType,
                     MinEmployees = request.MinEmployees,
                     MaxEmployees = request.MaxEmployees,
-                    SubscriptionType = null,
+                    SubscriptionType = request.SubscriptionType,
                     Description = request.Description,
                     DeviceCount = request.DeviceCount,
                     BasePrice = request.BasePrice * 12,
@@ -100,10 +105,18 @@ public class SubscriptionService
                     CreatedBy = userPersonName,
                     LastUpdatedBy = userPersonName
                 };
+
+                subscriptionsToAdd.Add(mainSubscriptionMonthly);
+                subscriptionsToAdd.Add(mainSubscriptionYearly);
+
+                // Lấy gói hàng tháng làm đối tượng trả về
+                responseSubscription = mainSubscriptionMonthly;
+                successMessage = "Gói Subscription đã tạo thành công! (Bao gồm 1 tháng và 12 tháng)";
             }
             else
             {
-                mainSubscriptionMonthly = new Subscription
+                // Tạo gói phụ nếu có SubscriptionType
+                var subSubscriptionMonthly = new Subscription
                 {
                     Id = Guid.NewGuid(),
                     ParentSubscriptionId = request.ParentSubscriptionId,
@@ -116,24 +129,26 @@ public class SubscriptionService
                     Description = request.Description,
                     DeviceCount = request.DeviceCount,
                     BasePrice = request.BasePrice,
+                    DurationMonths = 1,
                     CreatedDate = GetLocalTime(),
                     IsDeleted = false,
                     CreatedBy = userPersonName,
                     LastUpdatedBy = userPersonName
                 };
+
+                subscriptionsToAdd.Add(subSubscriptionMonthly);
+                responseSubscription = subSubscriptionMonthly;
+                successMessage = "Gói Subscription phụ đã tạo thành công!";
             }
 
             await _unitOfWork.GetRepository<ISubscriptionRepository>()
-                .AddRangeAsync(new List<Subscription> { mainSubscriptionMonthly});
+                .AddRangeAsync(subscriptionsToAdd);
 
             await _unitOfWork.SaveChangesAsync();
 
-            var response = _mapper.Map<SubscriptionResponse>(mainSubscriptionMonthly);
+            var response = _mapper.Map<SubscriptionResponse>(responseSubscription);
 
-            return BaseResponse<SubscriptionResponse>.SuccessResult(
-                response,
-                "Gói Subscription đã tạo thành công! (Bao gồm 1 tháng và 12 tháng)"
-            );
+            return BaseResponse<SubscriptionResponse>.SuccessResult(response, successMessage);
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -172,6 +187,55 @@ public class SubscriptionService
         catch (Exception ex)
         {
             return BaseResponse<List<SubscriptionResponse>>.ErrorResult("Lỗi khi lấy danh sách Subscription.");
+        }
+    }
+
+    public async Task<BaseResponse<List<SubscriptionResponse>>> GetParentSubscriptions()
+    {
+        try
+        {
+            var subscriptions = await _unitOfWork
+                .GetRepository<ISubscriptionRepository>()
+                .GetQueryable()
+                .Where(s => s.ParentSubscription == null && !s.IsDeleted)
+                .Include(s => s.CompanyType)
+                .ToListAsync();
+
+            if (!subscriptions.Any())
+                return BaseResponse<List<SubscriptionResponse>>.ErrorResult(
+                    $"Không tìm thấy gói nào!");
+
+            var responses = _mapper.Map<List<SubscriptionResponse>>(subscriptions);
+            return BaseResponse<List<SubscriptionResponse>>.SuccessResult(responses);
+        }
+        catch (Exception ex)
+        {
+            return BaseResponse<List<SubscriptionResponse>>.ErrorResult(ex.Message);
+        }
+    }
+
+    public async Task<BaseResponse<List<SubscriptionResponse>>> GetSubscriptionsByParentSubscription(Guid Id)
+    {
+        try
+        {
+            var subscriptions = await _unitOfWork
+                .GetRepository<ISubscriptionRepository>()
+                .GetQueryable()
+                .Where(s => s.ParentSubscriptionId == Id && !s.IsDeleted)
+                .Include(s => s.ParentSubscription)
+                .Include(s => s.ChildSubscriptions)
+                .ToListAsync();
+
+            if (!subscriptions.Any())
+                return BaseResponse<List<SubscriptionResponse>>.ErrorResult(
+                    $"Không tìm thấy gói nào!");
+
+            var responses = _mapper.Map<List<SubscriptionResponse>>(subscriptions);
+            return BaseResponse<List<SubscriptionResponse>>.SuccessResult(responses);
+        }
+        catch (Exception ex)
+        {
+            return BaseResponse<List<SubscriptionResponse>>.ErrorResult(ex.Message);
         }
     }
 

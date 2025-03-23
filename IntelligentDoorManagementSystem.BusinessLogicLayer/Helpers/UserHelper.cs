@@ -31,5 +31,16 @@ namespace BusinessLogicLayer.Helpers
 
             return emailClaim;
         }
+
+        public static string GetCurrentEmployeeId(HttpContext httpContext)
+        {
+            var userIdClaim = httpContext.User.FindFirst("empId")?.Value;
+            if (string.IsNullOrEmpty(userIdClaim))
+            {
+                throw new UnauthorizedAccessException("Employee ID not found in token.");
+            }
+
+            return userIdClaim;
+        }
     }
 }

@@ -92,6 +92,20 @@ public class AuthController : ControllerBase
         }
     }
 
+    [HttpPost("login/employee")]
+    public async Task<IActionResult> LoginEmployee([FromBody] EmployeeLoginRequest request)
+    {
+        try
+        {
+            var result = await _authService.EmployeeLoginAsync(request);
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = "Email or code is incorrect" });
+        }
+    }
+
     [HttpPost("token")]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequest refresh)
     {

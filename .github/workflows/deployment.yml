@@ -31,9 +31,6 @@ jobs:
           ASPNETCORE_ENVIRONMENT: Production
         run: dotnet ef migrations script --output migration_script.sql --idempotent --project ./IntelligentDoorManagementSystem.DataAccessLayer/IntelligentDoorManagementSystem.DataAccessLayer.csproj --startup-project ./IntelligentDoorManagementSystem.API/IntelligentDoorManagementSystem.API.csproj
       
-      - name: Check migration script
-        run: cat migration_script.sql
-      
       - name: Download SSL Certificate
         run: |
           curl -o ssl-cert.pem "https://cacerts.digicert.com/DigiCertGlobalRootG2.crt.pem"
@@ -51,13 +48,20 @@ jobs:
           MYSQL_PWD: ${{ secrets.DB_PASSWORD }}
         run: |
           mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem smartaidoor-database < migration_script.sql
-      
-      # Bước này chỉ cần nếu bạn muốn migrate dữ liệu
-      - name: Apply data dump to Production MySQL (Data)
+        
+      - name: Check if data dump exists and apply it
         env:
           MYSQL_PWD: ${{ secrets.DB_PASSWORD }}
         run: |
-          mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem smartaidoor-database < database/SmartDoorAIDB_data_dump.sql
+          if [ -f "SmartDoorAIDB_data_dump.sql" ]; then
+            echo "Data dump found in repository root. Applying..."
+            mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem smartaidoor-database < SmartDoorAIDB_data_dump.sql
+          elif [ -f "database/SmartDoorAIDB_data_dump.sql" ]; then
+            echo "Data dump found in database directory. Applying..."
+            mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem smartaidoor-database < database/SmartDoorAIDB_data_dump.sql
+          else
+            echo "Data dump not found. Skipping data import."
+          fi
       
       - name: Upload migration script as artifact
         uses: actions/upload-artifact@v4

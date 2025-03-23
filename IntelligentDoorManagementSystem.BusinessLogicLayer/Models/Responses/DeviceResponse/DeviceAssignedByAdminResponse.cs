@@ -9,4 +9,5 @@ public class DeviceAssignedByAdminResponse
     public int TotalQuantity { get; set; }
     public Guid? CompanyId { get; set; }
     public CustomerInfoResponse CustomerInfo { get; set; }
+    public List<InstallationInfo> InstallationDates { get; set; } = new List<InstallationInfo>();
 }

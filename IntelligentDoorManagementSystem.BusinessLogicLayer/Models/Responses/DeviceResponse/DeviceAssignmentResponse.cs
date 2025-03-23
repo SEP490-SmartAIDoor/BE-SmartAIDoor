@@ -2,7 +2,8 @@ namespace BusinessLogicLayer.Models.Responses.DeviceResponse;
 
 public record DeviceAssignmentResponse(
     Guid DeviceId,
-    string GateName,
+    string DeviceName,
+    string Model,
     string RoomNumber,
     string Floor,
     Guid? CompanyId,
@@ -13,7 +14,7 @@ public record DeviceAssignmentResponse(
     DateTime? StartDate,
     DateTime? EndDate)
 {
-    public DeviceAssignmentResponse() : this(default, default, default, default
+    public DeviceAssignmentResponse() : this(default, default, default, default, default
         , default, default, default, default, default, default, default)
     {
     }

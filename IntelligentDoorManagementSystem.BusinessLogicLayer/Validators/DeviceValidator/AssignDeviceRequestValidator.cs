@@ -7,8 +7,8 @@ public class AssignDeviceRequestValidator : AbstractValidator<AssignDeviceBatchR
 {
     public AssignDeviceRequestValidator()
     {
-        RuleFor(x => x.GateID)
-            .NotEmpty().WithMessage("ID cổng là bắt buộc");
+        RuleFor(x => x.DeviceID)
+            .NotEmpty().WithMessage("ID thiết bị là bắt buộc");
 
         RuleFor(x => x.StartDate)
             .NotEmpty().WithMessage("Ngày bắt đầu lắp đặt là bắt buộc")

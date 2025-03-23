@@ -51,8 +51,10 @@ public class DeviceMappingProfile : Profile
         CreateMap<GateDevice, DeviceAssignmentResponse>()
             .ForMember(dest => dest.DeviceId,
                 opt => opt.MapFrom(src => src.Device.Id))
-            .ForMember(dest => dest.GateName,
-                opt => opt.MapFrom(src => src.Gate.GateName))
+            .ForMember(dest => dest.DeviceName,
+                opt => opt.MapFrom(src => src.Device.DeviceName))
+            .ForMember(dest => dest.Model,
+                opt => opt.MapFrom(src => src.Device.Model))
             .ForMember(dest => dest.RoomNumber,
                 opt => opt.MapFrom(src => src.Gate.RoomGates.SingleOrDefault().Room.RoomNumber))
             .ForMember(dest => dest.Floor,

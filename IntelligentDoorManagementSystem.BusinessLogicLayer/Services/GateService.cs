@@ -236,6 +236,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                                 .Select(gd => new DeviceAssignmentResponse(
                                     gd.Device.Id,
                                     gd.Device.DeviceName,
+                                    gd.Device.Model,
                                     gd.Device.Company.Location.Rooms.FirstOrDefault().RoomNumber,
                                     gd.Device.Company.Location.Rooms.FirstOrDefault().Floor,
                                     gd.Device.CompanyID,
@@ -358,6 +359,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                                 .Select(gd => new DeviceAssignmentResponse(
                                     gd.Device.Id,
                                     gd.Device.DeviceName,
+                                    gd.Device.Model,
                                     gd.Device.Company.Location.Rooms.FirstOrDefault().RoomNumber,
                                     gd.Device.Company.Location.Rooms.FirstOrDefault().Floor,
                                     gd.Device.CompanyID,

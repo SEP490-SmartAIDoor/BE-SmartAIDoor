@@ -18,7 +18,8 @@ public interface IDeviceService : IBaseService<Device, DeviceDetailResponse, Cre
     Task<BaseResponse<List<CustomerDeviceResponse>>> GetCustomerDevicesAsync();
     Task<BaseResponse<DeviceDetailResponse>> AssignDevicesToCustomerAsync(
         List<AssignDeviceToCustomerRequest> requests);
-    Task<BaseResponse<DeviceDetailResponse>> AssignBatchToGateAsync(Guid id,
+    Task<BaseResponse<DeviceDetailResponse>> AssignBatchToGateAsync(
+        Guid gateId,
         List<AssignDeviceBatchRequest> batchRequest);
     Task<BaseResponse<List<GateDetailResponse>>> GetAllActiveGatesAsync(CancellationToken cancellationToken = default);
     Task EnableDevicesAndGatesAsync(Company company);

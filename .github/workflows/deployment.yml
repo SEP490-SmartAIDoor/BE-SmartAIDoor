@@ -40,7 +40,7 @@ jobs:
           mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -p"${{ secrets.DB_PASSWORD }}" -P 3306 smartaidoor-database < migration_script.sql
       
       - name: Upload migration script as artifact
-        uses: actions/upload-artifact@v2
+        uses: actions/upload-artifact@v4
         with:
           name: migration-script
           path: migration_script.sql

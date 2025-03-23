@@ -1,4 +1,4 @@
-name: Deploy to Azure App Service
+name: Deploy to Azure App Service with Database Migration
 on:
   workflow_dispatch:
   push:
@@ -46,11 +46,18 @@ jobs:
           sudo apt-get install -y mysql-client
           mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem -e "SELECT 1;"
       
-      - name: Apply migrations to Production MySQL
+      - name: Apply migrations to Production MySQL (Schema)
         env:
           MYSQL_PWD: ${{ secrets.DB_PASSWORD }}
         run: |
           mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem smartaidoor-database < migration_script.sql
+      
+      # Bước này chỉ cần nếu bạn muốn migrate dữ liệu
+      - name: Apply data dump to Production MySQL (Data)
+        env:
+          MYSQL_PWD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem smartaidoor-database < database/SmartDoorAIDB_data_dump.sql
       
       - name: Upload migration script as artifact
         uses: actions/upload-artifact@v4

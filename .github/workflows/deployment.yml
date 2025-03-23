@@ -39,14 +39,18 @@ jobs:
           curl -o ssl-cert.pem "https://cacerts.digicert.com/DigiCertGlobalRootG2.crt.pem"
       
       - name: Test MySQL connection
+        env:
+          MYSQL_PWD: ${{ secrets.DB_PASSWORD }}
         run: |
           sudo apt-get update
           sudo apt-get install -y mysql-client
-          mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -p"${{ secrets.DB_PASSWORD }}" -P 3306 --ssl-mode=VERIFY_CA --ssl-ca=ssl-cert.pem -e "SELECT 1;"
+          mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem -e "SELECT 1;"
       
       - name: Apply migrations to Production MySQL
+        env:
+          MYSQL_PWD: ${{ secrets.DB_PASSWORD }}
         run: |
-          mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -p"${{ secrets.DB_PASSWORD }}" -P 3306 --ssl-mode=VERIFY_CA --ssl-ca=ssl-cert.pem smartaidoor-database < migration_script.sql
+          mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem smartaidoor-database < migration_script.sql
       
       - name: Upload migration script as artifact
         uses: actions/upload-artifact@v4

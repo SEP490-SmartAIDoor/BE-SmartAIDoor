@@ -29,7 +29,7 @@ jobs:
       - name: Generate migration script
         env:
           ASPNETCORE_ENVIRONMENT: Production
-        run: dotnet ef migrations script --output migration_script.sql --idempotent --project SEP490.SmartGuardAIOfficeAccess.DataAccessLayer --startup-project IntelligentDoorManagementSystem.API
+        run: dotnet ef migrations script --output migration_script.sql --idempotent --project ./IntelligentDoorManagementSystem.DataAccessLayer/IntelligentDoorManagementSystem.DataAccessLayer.csproj --startup-project ./IntelligentDoorManagementSystem.API/IntelligentDoorManagementSystem.API.csproj
       
       - name: Apply migrations to Production MySQL
         run: |

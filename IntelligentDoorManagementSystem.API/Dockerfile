@@ -22,6 +22,10 @@ RUN dotnet publish "./IntelligentDoorManagementSystem.API.csproj" -c $BUILD_CONF
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
+COPY ["IntelligentDoorManagementSystem.API/appsettings.json", "./"]
+COPY ["IntelligentDoorManagementSystem.API/appsettings.*.json", "./"]
+ENV ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Production}
+ENV ASPNETCORE_URLS=http://+:8080;https://+:8081
 
 USER 1001
 ENTRYPOINT ["dotnet", "IntelligentDoorManagementSystem.API.dll"]

@@ -92,6 +92,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     Model = d.Model,
                     TotalQuantity = d.TotalQuantity,
                     CompanyId = d.CompanyID,
+                    TotalAssigned = d.UserDevices.Where(ud => !ud.IsDeleted).Sum(ud => ud.AssignedQuantity),
                     CustomerInfo = new CustomerInfoResponse
                     {
                         UserId = d.User.Id,
@@ -310,9 +311,10 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             d.Status,
                             d.ManufactureDate,
                             d.TotalQuantity,
-                            d.GateDevices.Sum(da => da.AssignedQuantity),
+                            d.UserDevices.Where(ud => !ud.IsDeleted).Sum(ud => ud.AssignedQuantity) +
+                            d.GateDevices.Where(gd => !gd.IsDeleted).Sum(gd => gd.AssignedQuantity),
                             d.GateDevices.Select(da => new DeviceAssignmentResponse(
-                                da.Device.Id,
+                                da.Gate.Id,
                                 da.Gate.GateName,
                                 da.Gate.Model,
                                 da.Gate.RoomGates.SingleOrDefault(rg => !rg.IsDeleted).Room.RoomNumber,
@@ -722,7 +724,8 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             d.Status,
                             d.ManufactureDate,
                             d.TotalQuantity,
-                            d.GateDevices.Sum(da => da.AssignedQuantity),
+                            d.UserDevices.Where(ud => !ud.IsDeleted).Sum(ud => ud.AssignedQuantity) +
+                            d.GateDevices.Where(gd => !gd.IsDeleted).Sum(gd => gd.AssignedQuantity),
                             d.GateDevices.Select(da => new DeviceAssignmentResponse(
                                 da.Gate.Id,
                                 da.Gate.GateName,
@@ -847,6 +850,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
 
             var device = await _repository.GetQueryable()
                 .Include(d => d.GateDevices)
+                .Include(d => d.UserDevices)
                 .FirstOrDefaultAsync(d => d.Id == id);
 
             if (device == null)
@@ -860,11 +864,19 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     $"Thiết bị với số sê-ri {request.SerialNumber} đã tồn tại");
             }
 
-            int totalAssigned = device.GateDevices.Sum(da => da.AssignedQuantity);
+            int totalAssignedToGates = device.GateDevices.Sum(da => da.AssignedQuantity);
+
+            int totalAssignedToUsers = device.UserDevices
+                .Where(ud => !ud.IsDeleted)
+                .Sum(ud => ud.AssignedQuantity);
+
+            int totalAssigned = totalAssignedToGates + totalAssignedToUsers;
+
             if (request.Quantity < totalAssigned)
             {
                 return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                    $"Không thể giảm số lượng xuống dưới số thiết bị đã được phân công ({totalAssigned})");
+                    $"Không thể giảm số lượng xuống dưới số lượng đã phân công ({totalAssigned}). " +
+                    $"Đã phân công cho cổng: {totalAssignedToGates}, Đã phân công cho khách hàng: {totalAssignedToUsers}");
             }
 
             var adminUser = await GetAdminUser();
@@ -921,7 +933,6 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             }
 
             var allErrors = new List<string>();
-
             foreach (var request in requests)
             {
                 ValidationResult validationResult = await _assignDeviceToCustomerValidator.ValidateAsync(request);
@@ -937,24 +948,26 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 return BaseResponse<DeviceDetailResponse>.ErrorResult($"{string.Join("; ", allErrors)}");
             }
 
-            // Kiểm tra và lấy thông tin company
-            var companyId = requests.FirstOrDefault()?.CompanyId;
-            if (!companyId.HasValue || companyId == Guid.Empty)
-            {
-                return BaseResponse<DeviceDetailResponse>.ErrorResult("ID công ty không hợp lệ");
-            }
-
+            var companyIds = requests.Select(r => r.CompanyId).Distinct().ToList();
             var companyRepo = _unitOfWork.GetRepositoryByEntity<Company>();
-            var company = await companyRepo.GetQueryable()
+            var companies = await companyRepo.GetQueryable()
                 .Include(c => c.Organization)
-                .FirstOrDefaultAsync(c => c.Id == companyId);
+                .Where(c => companyIds.Contains(c.Id))
+                .ToListAsync();
 
-            if (company == null)
+            if (companies.Count != companyIds.Count)
             {
-                return BaseResponse<DeviceDetailResponse>.ErrorResult("Không tìm thấy công ty");
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Một hoặc nhiều công ty không tồn tại");
             }
 
-            var customerId = company.Organization.UserID;
+            // Kiểm tra customerId và đảm bảo tất cả công ty thuộc cùng một customer
+            var customerId = companies.First().Organization.UserID;
+            if (companies.Any(c => c.Organization.UserID != customerId))
+            {
+                return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                    "Các công ty trong danh sách không thuộc cùng một khách hàng");
+            }
+
             var customerUserRepo = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
             var customerUser = await customerUserRepo.GetQueryable()
                 .Include(u => u.UserRoles)
@@ -972,27 +985,47 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     "Người dùng này không phải khách hàng (CUSTOMER)");
             }
 
-            // Kiểm tra subscription của company
-            var activeOrder = await GetActiveOrderForCompany(companyId.Value);
-            if (!activeOrder.Success)
+            var activeOrders = new Dictionary<Guid, Order>();
+            var currentAssignedDevicesByCompany = new Dictionary<Guid, int>();
+            foreach (var company in companies)
             {
-                return BaseResponse<DeviceDetailResponse>.ErrorResult(activeOrder.Message);
+                var activeOrder = await GetActiveOrderForCompany(company.Id);
+                if (!activeOrder.Success)
+                {
+                    return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                        $"Công ty {company.CompanyName}: {activeOrder.Message}");
+                }
+
+                activeOrders[company.Id] = activeOrder.Data;
+
+                var currentAssigned = await GetTotalAssignedDevicesForCompany(company.Id);
+                currentAssignedDevicesByCompany[company.Id] = currentAssigned;
             }
 
-            // Tính toán thiết bị hiện tại và yêu cầu
-            var currentAssignedDevices = await GetTotalAssignedDevicesForCompany(companyId.Value);
-            var requestedTotalDevices = requests.Sum(r => r.Quantity);
+            var requestedDevicesByCompany = requests
+                .GroupBy(r => r.CompanyId)
+                .ToDictionary(g => g.Key, g => g.Sum(r => r.Quantity));
 
-            if (currentAssignedDevices + requestedTotalDevices > activeOrder.Data.TotalDevices)
+            foreach (var companyId in requestedDevicesByCompany.Keys)
             {
-                return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                    $"Vượt quá giới hạn thiết bị của đơn hàng. Đã sử dụng: {currentAssignedDevices}, " +
-                    $"Yêu cầu thêm: {requestedTotalDevices}, Giới hạn: {activeOrder.Data.TotalDevices}");
+                var currentAssigned = currentAssignedDevicesByCompany[companyId];
+                var requestedTotal = requestedDevicesByCompany[companyId];
+                var totalLimit = activeOrders[companyId].TotalDevices;
+
+                if (currentAssigned + requestedTotal > totalLimit)
+                {
+                    var companyName = companies.First(c => c.Id == companyId).CompanyName;
+                    return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                        $"Công ty {companyName}: Vượt quá giới hạn thiết bị của đơn hàng. " +
+                        $"Đã sử dụng: {currentAssigned}, Yêu cầu thêm: {requestedTotal}, Giới hạn: {totalLimit}");
+                }
             }
 
             var deviceRepo = _unitOfWork.GetRepositoryByEntity<Device>();
+            var userDeviceRepo = _unitOfWork.GetRepositoryByEntity<UserDevice>();
             var now = GetLocalTime();
             var adminRoleName = await GetAdminRoleName();
+            var adminUser = await GetAdminUser();
 
             var assignmentResults = new List<string>();
             List<Device> devicesToAssign = new List<Device>();
@@ -1002,60 +1035,91 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 foreach (var request in requests)
                 {
                     var device = await deviceRepo.GetQueryable()
-                        .FirstOrDefaultAsync(d => d.Id == request.DeviceId);
+                        .FirstOrDefaultAsync(d => d.Id == request.DeviceId && d.UserID == adminUser.Id && !d.IsDeleted);
 
                     if (device == null)
                     {
                         throw new Exception($"Không tìm thấy thiết bị với ID {request.DeviceId}");
                     }
 
-                    if (device.TotalQuantity < request.Quantity)
+                    var totalAssigned = await userDeviceRepo.GetQueryable()
+                        .Where(ud => ud.DeviceID == device.Id && !ud.IsDeleted)
+                        .SumAsync(ud => ud.AssignedQuantity);
+                    var availableQuantity = device.TotalQuantity - totalAssigned;
+
+                    if (availableQuantity < request.Quantity)
                     {
-                        throw new Exception($"Thiết bị {device.DeviceName} không đủ số lượng. " +
-                                            $"Có sẵn: {device.TotalQuantity}, Yêu cầu: {request.Quantity}");
+                        throw new Exception($"Thiết bị {device.DeviceName} không đủ số lượng khả dụng. " +
+                                            $"Khả dụng: {availableQuantity}, Yêu cầu: {request.Quantity}");
                     }
 
-                    var newDevice = new Device
-                    {
-                        UserID = customerUser.Id,
-                        CompanyID = companyId.Value,
-                        DeviceName = device.DeviceName,
-                        SerialNumber = $"{device.SerialNumber}-C{customerUser.Id.ToString().Substring(0, 4)}",
-                        Manufacturer = device.Manufacturer,
-                        Model = device.Model,
-                        ManufactureDate = device.ManufactureDate,
-                        Status = DeviceStatus.AVAILABLE,
-                        TotalQuantity = request.Quantity,
-                        CreatedBy = adminRoleName,
-                        CreatedDate = now,
-                        Code = GenerateCode(typeof(Device).Name.ToUpper()),
-                        GateDevices = new List<GateDevice>()
-                    };
+                    var customerDevice = await deviceRepo.GetQueryable()
+                        .FirstOrDefaultAsync(d => d.SerialNumber == device.SerialNumber &&
+                                                  d.UserID == customerUser.Id &&
+                                                  d.CompanyID == request.CompanyId &&
+                                                  !d.IsDeleted);
 
-                    device.TotalQuantity -= request.Quantity;
+                    if (customerDevice == null)
+                    {
+                        customerDevice = new Device
+                        {
+                            UserID = customerUser.Id,
+                            CompanyID = request.CompanyId,
+                            DeviceName = device.DeviceName,
+                            SerialNumber = device.SerialNumber,
+                            Manufacturer = device.Manufacturer,
+                            Model = device.Model,
+                            ManufactureDate = device.ManufactureDate,
+                            Status = DeviceStatus.AVAILABLE,
+                            TotalQuantity = request.Quantity,
+                            CreatedBy = adminRoleName,
+                            CreatedDate = now,
+                            Code = GenerateCode(typeof(Device).Name.ToUpper()),
+                            GateDevices = new List<GateDevice>()
+                        };
+                        await deviceRepo.AddAsync(customerDevice);
+                    }
+                    else
+                    {
+                        customerDevice.TotalQuantity += request.Quantity;
+                        customerDevice.LastUpdatedDate = now;
+                        customerDevice.LastUpdatedBy = adminRoleName;
+                        await deviceRepo.UpdateAsync(customerDevice);
+                    }
+
                     device.LastUpdatedDate = now;
                     device.LastUpdatedBy = adminRoleName;
-
-                    await deviceRepo.AddAsync(newDevice);
                     await deviceRepo.UpdateAsync(device);
 
-                    devicesToAssign.Add(newDevice);
-                    assignmentResults.Add($"Đã gán {request.Quantity} thiết bị {device.DeviceName}");
-                }
+                    var userDevice = await userDeviceRepo.GetQueryable()
+                        .FirstOrDefaultAsync(ud =>
+                            ud.DeviceID == device.Id && ud.UserID == customerUser.Id && !ud.IsDeleted);
 
-                var userDeviceRepo = _unitOfWork.GetRepositoryByEntity<UserDevice>();
-                foreach (var device in devicesToAssign)
-                {
-                    var userDevice = new UserDevice
+                    if (userDevice == null)
                     {
-                        UserID = customerUser.Id,
-                        DeviceID = device.Id,
-                        AssignedQuantity = device.TotalQuantity,
-                        AssignmentDate = now,
-                        CreatedBy = adminRoleName,
-                        CreatedDate = now
-                    };
-                    await userDeviceRepo.AddAsync(userDevice);
+                        userDevice = new UserDevice
+                        {
+                            UserID = customerUser.Id,
+                            DeviceID = device.Id,
+                            AssignedQuantity = request.Quantity,
+                            AssignmentDate = now,
+                            CreatedBy = adminRoleName,
+                            CreatedDate = now
+                        };
+                        await userDeviceRepo.AddAsync(userDevice);
+                    }
+                    else
+                    {
+                        userDevice.AssignedQuantity += request.Quantity;
+                        userDevice.LastUpdatedDate = now;
+                        userDevice.LastUpdatedBy = adminRoleName;
+                        await userDeviceRepo.UpdateAsync(userDevice);
+                    }
+
+                    devicesToAssign.Add(customerDevice);
+                    var companyName = companies.First(c => c.Id == request.CompanyId).CompanyName;
+                    assignmentResults.Add(
+                        $"Đã gán {request.Quantity} thiết bị {device.DeviceName} cho công ty {companyName}");
                 }
 
                 await _unitOfWork.SaveChangesAsync();
@@ -1065,7 +1129,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
 
             return BaseResponse<DeviceDetailResponse>.SuccessResult(
                 null,
-                $"Đã phân công thiết bị cho khách hàng {customerUser.PersonName}, công ty {company.CompanyName}. " +
+                $"Đã phân công thiết bị cho khách hàng {customerUser.PersonName}. " +
                 string.Join(". ", assignmentResults)
             );
         }
@@ -1251,7 +1315,6 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                         await deviceAssignmentRepo.AddAsync(newAssignment);
                     }
 
-                    // Cập nhật trạng thái thiết bị
                     var totalAssigned = device.GateDevices
                         .Where(da => !da.IsDeleted)
                         .Sum(da => da.AssignedQuantity) + request.Quantity;
@@ -1268,14 +1331,12 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 await _unitOfWork.SaveChangesAsync();
             });
 
-            // Xóa cache
             await InvalidateCache(GetAllItemsCacheKey());
             foreach (var deviceId in deviceIds)
             {
                 await InvalidateCache(GetItemCacheKey(deviceId));
             }
 
-            // Gửi thông báo cho admin
             var adminUser = await GetAdminUser();
             if (adminUser != null)
             {
@@ -1376,7 +1437,6 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             var deviceAssignmentRepo = _unitOfWork.GetRepositoryByEntity<GateDevice>();
             var now = GetLocalTime();
 
-            // Store original and calculate remaining quantities
             int originalAssignedQuantity = deviceAssignment.AssignedQuantity;
             int remainingQuantity = originalAssignedQuantity - request.Quantity;
 
@@ -1466,6 +1526,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     "Người dùng này không phải khách hàng (CUSTOMER)");
             }
 
+            // Tìm thiết bị của khách hàng
             var device = await _repository.GetQueryable()
                 .Include(d => d.GateDevices)
                 .Include(d => d.User)
@@ -1482,19 +1543,14 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     "Không thể gỡ bỏ thiết bị đang được phân công cho cổng. Vui lòng gỡ bỏ khỏi các cổng trước");
             }
 
-            if (device.TotalQuantity < request.Quantity)
-            {
-                return BaseResponse<UnassignDeviceFromCustomerResponse>.ErrorResult(
-                    $"Số lượng cần gỡ bỏ ({request.Quantity}) vượt quá số lượng thiết bị ({device.TotalQuantity})");
-            }
-
+            // Tìm thiết bị gốc của admin dựa trên serial number
             var originalSerialNumber = device.SerialNumber;
-            if (originalSerialNumber.Contains("-C"))
+            var adminUser = await GetAdminUser();
+            if (adminUser == null)
             {
-                originalSerialNumber = originalSerialNumber.Substring(0, originalSerialNumber.IndexOf("-C"));
+                return BaseResponse<UnassignDeviceFromCustomerResponse>.ErrorResult("Không tìm thấy người dùng ADMIN");
             }
 
-            var adminUser = await GetAdminUser();
             var originalDevice = await _repository.GetQueryable()
                 .FirstOrDefaultAsync(d =>
                     d.SerialNumber == originalSerialNumber && d.UserID == adminUser.Id && !d.IsDeleted);
@@ -1517,58 +1573,59 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     GateDevices = new List<GateDevice>()
                 };
                 await _repository.AddAsync(originalDevice);
+                await _unitOfWork.SaveChangesAsync();
+            }
+
+            var userDeviceRepo = _unitOfWork.GetRepositoryByEntity<UserDevice>();
+            var userDevice = await userDeviceRepo.GetQueryable()
+                .FirstOrDefaultAsync(ud =>
+                    ud.DeviceID == originalDevice.Id &&
+                    ud.UserID == request.UserID &&
+                    !ud.IsDeleted);
+
+            if (userDevice == null || userDevice.AssignedQuantity < request.Quantity)
+            {
+                return BaseResponse<UnassignDeviceFromCustomerResponse>.ErrorResult(
+                    $"Số lượng cần gỡ bỏ ({request.Quantity}) vượt quá số lượng đã phân công ({userDevice?.AssignedQuantity ?? 0})");
             }
 
             var now = GetLocalTime();
             var adminRoleName = await GetAdminRoleName();
-            var userDeviceRepo = _unitOfWork.GetRepositoryByEntity<UserDevice>();
-
-            // Calculate the remaining quantity
-            int originalQuantity = device.TotalQuantity;
-            int remainingQuantity = originalQuantity - request.Quantity;
 
             await _unitOfWork.ExecuteInTransactionAsync(async () =>
             {
-                if (device.TotalQuantity == request.Quantity)
+                if (userDevice.AssignedQuantity == request.Quantity)
                 {
                     device.IsDeleted = true;
                     device.LastUpdatedDate = now;
                     device.LastUpdatedBy = adminRoleName;
                     await _repository.UpdateAsync(device);
 
-                    var userDevices = await userDeviceRepo.GetQueryable()
-                        .Where(ud => ud.DeviceID == device.Id && !ud.IsDeleted)
-                        .ToListAsync();
-
-                    foreach (var userDevice in userDevices)
-                    {
-                        userDevice.IsDeleted = true;
-                        userDevice.LastUpdatedDate = now;
-                        userDevice.LastUpdatedBy = adminRoleName;
-                        await userDeviceRepo.UpdateAsync(userDevice);
-                    }
+                    userDevice.IsDeleted = true;
+                    userDevice.LastUpdatedDate = now;
+                    userDevice.LastUpdatedBy = adminRoleName;
+                    await userDeviceRepo.UpdateAsync(userDevice);
                 }
                 else
                 {
-                    // Giảm số lượng thiết bị của khách hàng
+                    userDevice.AssignedQuantity -= request.Quantity;
                     device.TotalQuantity -= request.Quantity;
+
+                    if (device.TotalQuantity == 0)
+                    {
+                        device.IsDeleted = true;
+                    }
+
+                    device.Status = DeviceStatus.AVAILABLE;
                     device.LastUpdatedDate = now;
                     device.LastUpdatedBy = adminRoleName;
                     await _repository.UpdateAsync(device);
 
-                    var userDevice = await userDeviceRepo.GetQueryable()
-                        .FirstOrDefaultAsync(ud => ud.DeviceID == device.Id && !ud.IsDeleted);
-
-                    if (userDevice != null)
-                    {
-                        userDevice.AssignedQuantity = device.TotalQuantity;
-                        userDevice.LastUpdatedDate = now;
-                        userDevice.LastUpdatedBy = adminRoleName;
-                        await userDeviceRepo.UpdateAsync(userDevice);
-                    }
+                    userDevice.LastUpdatedDate = now;
+                    userDevice.LastUpdatedBy = adminRoleName;
+                    await userDeviceRepo.UpdateAsync(userDevice);
                 }
 
-                originalDevice.TotalQuantity += request.Quantity;
                 originalDevice.LastUpdatedDate = now;
                 originalDevice.LastUpdatedBy = adminRoleName;
                 await _repository.UpdateAsync(originalDevice);

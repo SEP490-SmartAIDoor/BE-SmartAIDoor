@@ -1,4 +1,5 @@
 version: '3.8'
+
 services:
   mysql:
     image: mysql:latest
@@ -31,10 +32,13 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: always
+    volumes:
+      - ./app:/app
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=http://+:5227
       - ALLOWED_ORIGINS=*
+      - RedisServer=redis:6379,password=Purejoy@123#
     ports:
       - "5227:5227"
     depends_on:

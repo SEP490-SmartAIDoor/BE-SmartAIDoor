@@ -28,7 +28,7 @@ services:
 
   dotnet:
     build:
-      context: ..
+      context: .
       dockerfile: IntelligentDoorManagementSystem.API/Dockerfile
     restart: always
     environment:

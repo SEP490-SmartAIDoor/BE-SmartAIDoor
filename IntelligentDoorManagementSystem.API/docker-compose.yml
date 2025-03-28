@@ -1,22 +1,48 @@
 version: '3.8'
+services:
+  mysql:
+    image: mysql:latest
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: Purejoy@123#
+      MYSQL_DATABASE: smartdoorai-db
+    ports:
+      - '3306:3306'
+    volumes:
+      - ./mysql:/var/lib/mysql
+    networks:
+      - backend-network
+    command:
+      - --bind-address=0.0.0.0
+  
+  redis:
+    image: redis:latest
+    restart: always
+    ports:
+      - '6379:6379'
+    volumes:
+      - ./redis:/data
+    command: redis-server --requirepass Purejoy@123#
+    networks:
+      - backend-network
+
+  dotnet:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:5227
+      - ALLOWED_ORIGINS=*
+    ports:
+      - "5227:5227"
+    depends_on:
+      - mysql
+      - redis
+    networks:
+      - backend-network
 
 networks:
-  smartdoorai-network:
-    external: true
-
-services:
-  intelligentdoormanagementsystem.api:
-    image: intelligentdoormanagementsystem.api
-    build:
-      context: ..
-      dockerfile: IntelligentDoorManagementSystem.API/Dockerfile
-
-  redis:
-    container_name: redis
-    image: redis:latest
-    ports:
-      - "6379:6379"
-    volumes:
-      - D:/SEP490-MainProject/BE-SmartAIDoor/redis-cache:/data
-    networks:
-      - smartdoorai-network
+  backend-network:
+    driver: bridge

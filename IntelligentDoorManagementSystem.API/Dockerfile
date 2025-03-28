@@ -24,5 +24,6 @@ COPY --from=publish /app/publish .
 ENV ASPNETCORE_URLS=http://+:5227
 ENV ASPNETCORE_ENVIRONMENT=Production
 
+COPY ["IntelligentDoorManagementSystem.API/appsettings.json", "/app/"]
 COPY ["IntelligentDoorManagementSystem.API/appsettings.Production.json", "/app/"]
 ENTRYPOINT ["dotnet", "IntelligentDoorManagementSystem.API.dll"]

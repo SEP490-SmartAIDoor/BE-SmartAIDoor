@@ -5,9 +5,9 @@ EXPOSE 5227
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
-COPY ["IntelligentDoorManagementSystem.API/IntelligentDoorManagementSystem.API.csproj", "IntelligentDoorManagementSystem.API/"]
-COPY ["IntelligentDoorManagementSystem.BusinessLogicLayer/IntelligentDoorManagementSystem.BusinessLogicLayer.csproj", "IntelligentDoorManagementSystem.BusinessLogicLayer/"]
-COPY ["IntelligentDoorManagementSystem.DataAccessLayer/IntelligentDoorManagementSystem.DataAccessLayer.csproj", "IntelligentDoorManagementSystem.DataAccessLayer/"]
+COPY ["IntelligentDoorManagementSystem.API.csproj", "IntelligentDoorManagementSystem.API/"]
+COPY ["IntelligentDoorManagementSystem.BusinessLogicLayer.csproj", "IntelligentDoorManagementSystem.BusinessLogicLayer/"]
+COPY ["IntelligentDoorManagementSystem.DataAccessLayer.csproj", "IntelligentDoorManagementSystem.DataAccessLayer/"]
 RUN dotnet restore "./IntelligentDoorManagementSystem.API/IntelligentDoorManagementSystem.API.csproj"
 COPY . .
 WORKDIR "/src/IntelligentDoorManagementSystem.API"
@@ -24,5 +24,6 @@ COPY --from=publish /app/publish .
 ENV ASPNETCORE_URLS=http://+:5227
 ENV ASPNETCORE_ENVIRONMENT=Production
 
-COPY ["IntelligentDoorManagementSystem.API/appsettings.Production.json", "/app/"]
+COPY ["appsettings.json", "/app/"]
+COPY ["appsettings.Production.json", "/app/"]
 ENTRYPOINT ["dotnet", "IntelligentDoorManagementSystem.API.dll"]

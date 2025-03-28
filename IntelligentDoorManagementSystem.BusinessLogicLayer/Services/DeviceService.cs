@@ -1657,6 +1657,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         {
             var device = await _repository.GetQueryable()
                 .Include(d => d.GateDevices)
+                .Include(d => d.UserDevices)
                 .FirstOrDefaultAsync(d => d.Id == id);
 
             if (device == null)
@@ -1667,6 +1668,9 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
 
             if (device.Status == DeviceStatus.INSTALLED)
                 return BaseResponse<bool>.ErrorResult("Không thể xóa thiết bị đã được lắp đặt");
+
+            if (device.UserDevices.Any(ud => !ud.IsDeleted))
+                return BaseResponse<bool>.ErrorResult("Không thể xóa thiết bị đã được phân công cho khách hàng");
 
             var result = await base.DeleteAsync(id);
 

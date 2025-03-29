@@ -39,11 +39,22 @@ builder.Services.AddStackExchangeRedisCache(options =>
 
 builder.Services.AddHostedService<TrainingNotificationService>();
 
-builder.Services.AddHangfire(config => config
-    .SetDataCompatibilityLevel(CompatibilityLevel.Version_170)
-    .UseSimpleAssemblyNameTypeSerializer()
-    .UseRecommendedSerializerSettings()
-    .UseRedisStorage(builder.Configuration["RedisServer"], new RedisStorageOptions { Prefix = "hangfire:" }));
+// Đăng ký IConnectionMultiplexer để sử dụng chung
+builder.Services.AddSingleton<IConnectionMultiplexer>(provider =>
+{
+    return ConnectionMultiplexer.Connect(builder.Configuration["RedisServer"]);
+});
+
+// Sử dụng IConnectionMultiplexer cho Hangfire
+builder.Services.AddHangfire((provider, config) =>
+{
+    var multiplexer = provider.GetRequiredService<IConnectionMultiplexer>();
+    config
+        .SetDataCompatibilityLevel(CompatibilityLevel.Version_170)
+        .UseSimpleAssemblyNameTypeSerializer()
+        .UseRecommendedSerializerSettings()
+        .UseRedisStorage(multiplexer, new RedisStorageOptions { Prefix = "hangfire:" });
+});
 builder.Services.AddHangfireServer();
 
 builder.Services.AddDataAccessLayer(builder.Configuration);
@@ -140,19 +151,6 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 builder.Services.AddCors(p =>
     p.AddPolicy("corspolicy", build => build.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 
-builder.Services.AddSingleton<IConnectionMultiplexer>(provider =>
-{
-    var options = new ConfigurationOptions
-    {
-        EndPoints = { "redis:6379" },
-        Password = "Purejoy@123#",
-        AbortOnConnectFail = false,
-        ConnectTimeout = 10000,
-        SyncTimeout = 10000
-    };
-    return ConnectionMultiplexer.Connect(options);
-});
-
 try
 {
     var redis = ConnectionMultiplexer.Connect(builder.Configuration["RedisServer"]);
@@ -181,6 +179,8 @@ app.MapHub<ModelUpdateHub>("/hubs/modelupdate");
 
 app.UseSwagger();
 app.UseSwaggerUI();
+
+app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();

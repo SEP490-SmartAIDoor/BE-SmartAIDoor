@@ -33,13 +33,18 @@ services:
     restart: always
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      - ASPNETCORE_URLS=http://+:5227
+      - ASPNETCORE_URLS=http://+:5227;https://+:7016
+      - ASPNETCORE_Kestrel__Certificates__Default__Path=/app/certificate.pfx
+      - ASPNETCORE_Kestrel__Certificates__Default__Password=MatKhauAnToan123
       - ALLOWED_ORIGINS=*
     ports:
       - "5227:5227"
+      - "7016:7016"
     depends_on:
       - mysql
       - redis
+    volumes:
+      - ./certificate.pfx:/app/certificate.pfx:ro
     networks:
       - backend-network
 

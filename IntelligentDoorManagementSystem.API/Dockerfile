@@ -1,6 +1,7 @@
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
 WORKDIR /app
 EXPOSE 5227
+EXPOSE 7016
 
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
@@ -21,7 +22,7 @@ FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
 
-ENV ASPNETCORE_URLS=http://+:5227
+ENV ASPNETCORE_URLS=http://+:5227;https://+:7016
 ENV ASPNETCORE_ENVIRONMENT=Production
 
 COPY ["IntelligentDoorManagementSystem.API/appsettings.json", "/app/"]

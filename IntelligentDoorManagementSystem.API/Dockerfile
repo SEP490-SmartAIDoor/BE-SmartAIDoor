@@ -22,6 +22,8 @@ FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
 
+COPY ["IntelligentDoorManagementSystem.API/Templates", "/app/Templates"]
+
 ENV ASPNETCORE_URLS=http://+:5227;https://+:7016
 ENV ASPNETCORE_ENVIRONMENT=Production
 

@@ -1,6 +1,9 @@
 ﻿using System.Text;
 using System.Text.Json.Serialization;
+using BusinessLogicLayer.ServiceContracts;
 using FluentValidation.AspNetCore;
+using Hangfire;
+using Hangfire.MemoryStorage;
 using IntelligentDoorManagementSystem.API.Middlewares;
 using IntelligentDoorManagementSystem.API.OperationFilters;
 using IntelligentDoorManagementSystem.API.SignalR;
@@ -18,6 +21,8 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using StackExchange.Redis;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
 using IntelligentDoorManagementSystem.API.Hubs;
+using Hangfire.Dashboard;
+using IntelligentDoorManagementSystem.API.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -35,12 +40,21 @@ builder.Services.AddStackExchangeRedisCache(options =>
     };
 });
 
+#region Register Background Service
+
+builder.Services.AddHostedService<TrainingNotificationService>();
+
+#endregion
+
+// HangFire
+builder.Services.AddHangfire(config => { config.UseMemoryStorage(); });
+builder.Services.AddHangfireServer();
+
 // Add DAL and BLL services
 builder.Services.AddDataAccessLayer(builder.Configuration);
 builder.Services.AddBusinessLogicLayer(builder.Configuration);
 builder.Services.AddSignalR()
     .AddJsonProtocol(options => { options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()); });
-
 
 builder.Services.AddControllers(options =>
     {
@@ -135,16 +149,25 @@ builder.Services.AddFluentValidationAutoValidation();
 
 // Configure Database
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
+{
+    var env = builder.Environment.EnvironmentName;
+    var connectionString = env.Equals("Production", StringComparison.OrdinalIgnoreCase)
+        ? builder.Configuration.GetConnectionString("production")
+        : builder.Configuration.GetConnectionString("local");
+
+    Console.WriteLine($"Using database connection for environment: {env}");
+
     options.UseMySql(
-        builder.Configuration.GetConnectionString("local"),
+        connectionString,
         new MySqlServerVersion(new Version(8, 0, 21)),
         mySqlOptions => mySqlOptions
             .EnableRetryOnFailure(
                 maxRetryCount: 10,
                 maxRetryDelay: TimeSpan.FromSeconds(30),
                 errorNumbersToAdd: null)
-    )
-);
+            .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)
+    );
+});
 
 #region Config Cors
 
@@ -154,8 +177,8 @@ builder.Services.AddCors(p =>
         build =>
         {
             build.AllowAnyOrigin()
-               .AllowAnyHeader()
-               .AllowAnyMethod();
+                .AllowAnyHeader()
+                .AllowAnyMethod();
         }
     )
 );
@@ -185,6 +208,17 @@ catch (Exception ex)
 
 var app = builder.Build();
 
+app.UseHangfireDashboard("/hangfire", new DashboardOptions
+{
+    Authorization = new[] { new AllowAllConnectionsFilter() }
+});
+
+RecurringJob.AddOrUpdate<INotificationService>(
+    "check-subscription-expirations",
+    service => service.CheckSubscriptionExpirationsAsync(),
+    Cron.Daily(1, 0)
+);
+
 app.UseExceptionHandlingMiddleware();
 
 app.UseRouting();
@@ -195,6 +229,7 @@ app.UseCors("corspolicy");
 // SignalR
 app.MapHub<AccessLogHub>("/accessLogHub");
 app.MapHub<AITrainingHub>("/ai-training-hub");
+app.MapHub<ModelUpdateHub>("/hubs/modelupdate");
 
 // Configure the HTTP request pipeline.
 app.UseSwagger();
@@ -208,3 +243,16 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+#region AllowAllConnectionsFilter
+
+public class AllowAllConnectionsFilter : IDashboardAuthorizationFilter
+{
+    public bool Authorize(DashboardContext context)
+    {
+        // In production, restrict access to admins only
+        return true;
+    }
+}
+
+#endregion

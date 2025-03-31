@@ -23,5 +23,8 @@ FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
 
-USER 1001
+ENV ASPNETCORE_URLS=http://+:8080
+ENV ASPNETCORE_ENVIRONMENT=Production
+
+COPY ["IntelligentDoorManagementSystem.API/appsettings.Production.json", "/app/"]
 ENTRYPOINT ["dotnet", "IntelligentDoorManagementSystem.API.dll"]

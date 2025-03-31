@@ -24,15 +24,18 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             _mapper = mapper;
             _logger = logger;
         }
-        
+
         public async Task<BaseResponse<InvoiceResponse>> GetInvoiceByOrderIdAsync(Guid orderId)
         {
             try
             {
                 var invoice = await _unitOfWork.InvoiceRepository.GetQueryable()
                     .Include(i => i.Order)
-                    .ThenInclude(o => o.OrderSubscriptions)
+                    .ThenInclude(o => o.Company)
+                    .ThenInclude(c => c.Organization)
+                    .Include(i => i.Order.OrderSubscriptions)
                     .ThenInclude(os => os.Subscription)
+                    .Include(i => i.Payment)
                     .FirstOrDefaultAsync(i => i.OrderID == orderId);
 
                 if (invoice == null)
@@ -43,57 +46,34 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Lỗi khi lấy hóa đơn với OrderId: {OrderId}", orderId);
                 return BaseResponse<InvoiceResponse>.ErrorResult("Đã có lỗi xảy ra khi lấy hóa đơn.");
             }
         }
 
-        public Task<BaseResponse<List<InvoiceResponse>>> GetAllAsync(CancellationToken cancellationToken = default)
+        public async Task<BaseResponse<List<InvoiceResponse>>> GetInvoicesByCompanyIdAsync(Guid companyId)
         {
-            throw new NotImplementedException();
-        }
+            try
+            {
+                var invoices = await _unitOfWork.InvoiceRepository.GetQueryable()
+                    .Include(i => i.Order)
+                    .ThenInclude(o => o.Company)
+                    .ThenInclude(c => c.Organization)
+                    .Include(i => i.Order.OrderSubscriptions)
+                    .ThenInclude(os => os.Subscription)
+                    .Include(i => i.Payment)
+                    .Where(i => i.Order.CompanyId == companyId)
+                    .ToListAsync();
 
-        public Task<BaseResponse<InvoiceResponse>> GetByIdAsync(Guid id)
-        {
-            throw new NotImplementedException();
-        }
+                if (invoices == null || invoices.Count == 0)
+                    return BaseResponse<List<InvoiceResponse>>.ErrorResult("Không tìm thấy hóa đơn cho công ty này.");
 
-        public Task<BaseResponse<List<InvoiceResponse>>> GetByIdsAsync(List<Guid> ids)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<BaseResponse<InvoiceResponse>> CreateAsync(InvoiceRequest entity)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<BaseResponse<List<InvoiceResponse>>> CreateRangeAsync(List<InvoiceRequest> entities)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<BaseResponse<InvoiceResponse>> UpdateAsync(Guid id, InvoiceRequest entity)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<BaseResponse<bool>> DeleteAsync(Guid id)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<BaseResponse<bool>> DeleteRangeAsync(List<Guid> ids)
-        {
-            throw new NotImplementedException();
-        }
-
-        public Task<BaseListResponse<InvoiceResponse>> GetPagedListAsync(Expression<Func<Invoice, bool>> filter = null, string searchTerm = "", string orderBy = null,
-            string includeProperties = null, int pageIndex = 1, int pageSize = 10,
-            CancellationToken cancellationToken = default)
-        {
-            throw new NotImplementedException();
+                var response = _mapper.Map<List<InvoiceResponse>>(invoices);
+                return BaseResponse<List<InvoiceResponse>>.SuccessResult(response);
+            }
+            catch (Exception ex)
+            {
+                return BaseResponse<List<InvoiceResponse>>.ErrorResult("Đã có lỗi xảy ra khi lấy hóa đơn.");
+            }
         }
     }
 }
-

@@ -2,7 +2,6 @@
 using System;
 using System.Threading.Tasks;
 using BusinessLogicLayer.ServiceContracts;
-using DataAccessLayer.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace IntelligentDoorManagementSystem.API.Hubs
@@ -20,41 +19,37 @@ namespace IntelligentDoorManagementSystem.API.Hubs
             _logger = logger;
         }
 
-        // Phương thức client gọi để khởi động quá trình training
-        public async Task StartTraining(string companyId)
+        public async Task StartTraining(string companyId, string modelVersion, string modelId)
         {
             try
             {
-                _logger.LogInformation($"StartTraining called via SignalR for company: {companyId}");
+                _logger.LogInformation($"StartTraining called via SignalR for company: {companyId}, model version: {modelVersion}, model ID: {modelId}");
 
-                // Notify all clients that training has started
-                await Clients.All.SendAsync("StartTraining", companyId);
-                await Clients.Caller.SendAsync("TrainingStarted", $"Training started for company {companyId}");
+                // Notify all clients that training has started, now including modelId
+                await Clients.All.SendAsync("StartTraining", companyId, modelVersion, modelId);
+                await Clients.Caller.SendAsync("TrainingStarted", $"Training started for company {companyId} with model version {modelVersion} and model ID {modelId}");
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, $"Error starting training for company {companyId}");
-                await Clients.Caller.SendAsync("TrainingError", $"Error: {ex.Message}");
+                await Clients.Caller.SendAsync("TrainingError", companyId, $"Error: {ex.Message}");
             }
         }
 
-        // Phương thức Python service gọi để cập nhật tiến trình
+        // Remaining methods stay the same
         public async Task UpdateTrainingProgress(string companyId, int progress)
         {
             await _companyAIService.UpdateTrainingProgressAsync(companyId, progress);
             await Clients.All.SendAsync("TrainingProgress", companyId, progress);
         }
 
-        // Phương thức Python service gọi khi hoàn thành training
         public async Task CompleteTraining(string companyId, string trainingResult)
         {
             try
             {
                 _logger.LogInformation($"Training completed for company {companyId}");
-
                 // Update database through service
                 var success = await _companyAIService.CompleteTrainingAsync(companyId, trainingResult);
-
                 if (success)
                 {
                     // Notify clients about completion
@@ -72,14 +67,11 @@ namespace IntelligentDoorManagementSystem.API.Hubs
             }
         }
 
-        // Phương thức Python service gọi khi có lỗi xảy ra
         public async Task TrainingError(string companyId, string errorMessage)
         {
             _logger.LogError($"Training error for company {companyId}: {errorMessage}");
-
             // Update database through service
             await _companyAIService.HandleTrainingErrorAsync(companyId, errorMessage);
-
             // Notify clients about error
             await Clients.All.SendAsync("TrainingError", companyId, errorMessage);
         }

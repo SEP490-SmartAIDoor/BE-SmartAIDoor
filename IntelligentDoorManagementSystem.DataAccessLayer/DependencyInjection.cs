@@ -6,10 +6,10 @@ using DataAccessLayer.Repositories.EmployeeFaceRepo;
 using DataAccessLayer.Repositories.InvoiceRepo;
 using DataAccessLayer.Repositories.LocationRepo;
 using DataAccessLayer.Repositories.OrderRepo;
+using DataAccessLayer.Repositories.OrganizationMemberRepo;
 using DataAccessLayer.Repositories.OrganizationRepo;
 using DataAccessLayer.Repositories.PaymentRepo;
 using DataAccessLayer.Repositories.SubscriptionRepo;
-using DataAccessLayer.Repositories.TransactionRepo;
 using DataAccessLayer.RepositoryContracts;
 using DataAccessLayer.RepositoryContracts.Interfaces;
 using Microsoft.Extensions.Configuration;
@@ -27,7 +27,6 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // AddScoped
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
@@ -38,7 +37,6 @@ public static class DependencyInjection
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
-        services.AddScoped<ITransactionRepository, TransactionRepository>();
         services.AddScoped<ICompanyRepository, CompanyRepository>();
         services.AddScoped<ILocationRepository, LocationRepository>();
         services.AddScoped<IDeviceRepository, DeviceRepository>();
@@ -51,6 +49,9 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeFaceRepository, EmployeeFaceRepository>();
         services.AddScoped<ICompanyModelRepository, CompanyModelRepository>();
         services.AddScoped<IInvoiceRepository, InvoiceRepository>();
+        services.AddScoped<IDeviceAssignmentRepository, DeviceAssignmentRepository>();
+        services.AddScoped<IOrderSubscriptionRepository, OrderSubscriptionRepository>();
+        services.AddScoped<IOrganizationMemberRepository, OrganizationMemberRepository>();
         return services;
     }
 }

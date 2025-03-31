@@ -1,4 +1,5 @@
-﻿using System;
+﻿using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.OrganizationResponse;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -10,6 +11,7 @@ namespace BusinessLogicLayer.Models.Responses.CompanyResponse
         public Guid Id { get; set; }
         public string Code { get; set; }
         public Guid OrganizationID { get; set; }
+        public OrganizationResponse Organization { get; set; }
         public Guid CompanyTypeID { get; set; }
         public string CompanyName { get; set; }
         public LocationResponse.LocationResponse Location { get; set; }

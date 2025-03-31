@@ -8,7 +8,6 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 
 [Route("api/[controller]")]
 [ApiController]
-[Authorize(Roles = "CUSTOMER")]
 public class EmployeeScheduleController : ControllerBase
 {
     private readonly IEmployeeScheduleService _employeeScheduleService;
@@ -22,12 +21,74 @@ public class EmployeeScheduleController : ControllerBase
         _employeeScheduleService = employeeScheduleService;
     }
 
-    [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(Guid id)
+    [HttpGet]
+    [Authorize(Roles = "EMPLOYEE")]
+    public async Task<IActionResult> GetEmployeeSchedules([FromQuery] DateTime? startDate,
+        [FromQuery] DateTime? endDate)
     {
         try
         {
-            var result = await _employeeScheduleService.GetByIdAsync(id);
+            if (!startDate.HasValue)
+            {
+                var today = DateTime.Today;
+                startDate = new DateTime(today.Year, today.Month, 1);
+            }
+
+            if (!endDate.HasValue)
+            {
+                endDate = startDate.Value.AddMonths(1).AddDays(-1);
+            }
+
+            var result = await _employeeScheduleService.GetEmployeeSchedulesAsync(startDate.Value, endDate.Value);
+            if (!result.Success)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting employee schedules");
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                BaseResponse<List<EmployeeScheduleResponse>>.ErrorResult("Internal server error"));
+        }
+    }
+
+    [HttpGet("{id}")]
+    [Authorize(Roles = "EMPLOYEE")]
+    public async Task<IActionResult> EmployeeGetById(Guid id)
+    {
+        try
+        {
+            var result = await _employeeScheduleService.EmployeeGetByIdAsync(id);
+            if (!result.Success)
+            {
+                if (result.Message.Contains("not found", StringComparison.OrdinalIgnoreCase))
+                {
+                    return NotFound(result);
+                }
+
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting schedule for employee: {id}", id);
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                BaseResponse<EmployeeScheduleResponse>.ErrorResult("Internal server error"));
+        }
+    }
+
+    [HttpGet("{id}/customer")]
+    [Authorize(Roles = "CUSTOMER")]
+    public async Task<IActionResult> CustomerGetById(Guid id)
+    {
+        try
+        {
+            var result = await _employeeScheduleService.CustomerGetByIdAsync(id);
             if (!result.Success)
             {
                 if (result.Message.Contains("not found", StringComparison.OrdinalIgnoreCase))
@@ -49,6 +110,7 @@ public class EmployeeScheduleController : ControllerBase
     }
 
     [HttpPost("batch")]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<IActionResult> CreateBatch([FromBody] List<CreateEmployeeScheduleRequest> request)
     {
         try
@@ -75,6 +137,7 @@ public class EmployeeScheduleController : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateEmployeeScheduleRequest request)
     {
         try
@@ -107,6 +170,7 @@ public class EmployeeScheduleController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Roles = "CUSTOMER")]
     public async Task<ActionResult<BaseResponse<bool>>> Delete(Guid id)
     {
         try

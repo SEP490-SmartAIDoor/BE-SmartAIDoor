@@ -17,41 +17,21 @@ public class EmailService : IEmailService
         _cache = cache;
     }
 
-    public async Task SendEmailAsync(string to, string subject, string otp, int expiryMinutes)
+    public async Task SendRegisterOtpAsync(string to, string otp, int expiryMinutes)
     {
         var htmlTemplatePath = Path.Combine(
             Directory.GetCurrentDirectory(),
             "Templates",
-            "OtpEmailTemplate.html"
+            "RegisterOtpEmailTemplate.html"
         );
         var emailBody = await File.ReadAllTextAsync(htmlTemplatePath);
 
-        // Replace placeholders in the email template
         emailBody = emailBody
             .Replace("{{OTP}}", otp)
-            .Replace("{{ExpiryMinutes}}", expiryMinutes.ToString());
+            .Replace("{{ExpiryMinutes}}", expiryMinutes.ToString())
+            .Replace("{{Email}}", to);
 
-        var smtpClient = new SmtpClient
-        {
-            Host = _configuration["SMTP:Host"],
-            Port = int.Parse(_configuration["SMTP:Port"]),
-            Credentials = new System.Net.NetworkCredential(
-                _configuration["SMTP:Username"],
-                _configuration["SMTP:Password"]
-            ),
-            EnableSsl = true,
-        };
-
-        var mailMessage = new MailMessage
-        {
-            From = new MailAddress(_configuration["SMTP:Username"]),
-            Subject = subject,
-            Body = emailBody,
-            IsBodyHtml = true,
-        };
-
-        mailMessage.To.Add(to);
-        await smtpClient.SendMailAsync(mailMessage);
+        await SendEmailInternalAsync(to, "Xác thực OTP đăng ký", emailBody);
     }
 
     public async Task SendEmailsAsync(string to, string subject, string htmlBody)
@@ -79,6 +59,23 @@ public class EmailService : IEmailService
             "Thông Tin Đăng Nhập - Smart AI Door",
             emailBody
         );
+    }
+
+    public async Task SendForgotPasswordCodeAsync(string to, string otp, int expiryMinutes)
+    {
+        var htmlTemplatePath = Path.Combine(
+            Directory.GetCurrentDirectory(),
+            "Templates",
+            "ForgotPasswordEmailTemplate.html"
+        );
+        var emailBody = await File.ReadAllTextAsync(htmlTemplatePath);
+
+        emailBody = emailBody
+            .Replace("{{OTP}}", otp)
+            .Replace("{{ExpiryMinutes}}", expiryMinutes.ToString())
+            .Replace("{{Email}}", to);
+
+        await SendEmailInternalAsync(to, "Mã OTP đặt lại mật khẩu", emailBody);
     }
 
     private async Task SendEmailInternalAsync(string to, string subject, string htmlBody)
@@ -114,6 +111,7 @@ public class EmailService : IEmailService
         {
             throw new FileNotFoundException("Không tìm thấy email template.", templatePath);
         }
+
         var template = await File.ReadAllTextAsync(templatePath);
         return template;
     }

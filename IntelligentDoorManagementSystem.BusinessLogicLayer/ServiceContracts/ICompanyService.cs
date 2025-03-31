@@ -15,5 +15,6 @@ namespace BusinessLogicLayer.ServiceContracts
             Guid organizationId);
         Task<bool> HasLocationManagerPermission(Guid locationId);
         Task<bool> HasCompanyManagerPermission(Guid companyId);
+        Task<Company> GetCompanyByNameAsync(string companyName);
     }
 }

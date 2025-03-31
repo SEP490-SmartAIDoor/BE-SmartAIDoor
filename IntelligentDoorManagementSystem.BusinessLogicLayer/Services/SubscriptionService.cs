@@ -1,11 +1,13 @@
 ﻿using AutoMapper;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.SubscriptionRequest;
+using DataAccessLayer.RepositoryContracts;
 using DataAccessLayer.RepositoryContracts.Interfaces;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.DTO;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
@@ -397,6 +399,80 @@ public class SubscriptionService
         {
             _logger.LogError(ex, "Error retrieving subscription");
             return BaseResponse<SubscriptionResponse>.ErrorResult("Error retrieving subscription");
+        }
+    }
+
+    public async Task<BaseResponse<SubscriptionResponse>> CreateEnterpriseSubscriptionAsync(SubscriptionCreateDto dto)
+    {
+        try
+        {
+            var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
+            var userPersonName = await GetUserPersonName(currentUserId);
+
+            // Tìm Company theo CompanyName
+            var company = await _unitOfWork
+                .GetRepository<ICompanyRepository>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(c => c.CompanyName == dto.CompanyName && !c.IsDeleted);
+
+            if (company == null)
+                return BaseResponse<SubscriptionResponse>.ErrorResult(
+                    $"Không tìm thấy công ty với tên: {dto.CompanyName}"
+                );
+
+            var companyType = await _unitOfWork
+                .GetRepository<ICompanyTypeRepository>()
+                .GetById(company.CompanyTypeID);
+
+            if (companyType == null)
+                return BaseResponse<SubscriptionResponse>.ErrorResult(
+                    $"Không tìm thấy loại công ty của {dto.CompanyName}"
+                );
+
+            // Tạo Subscription
+            var subscription = new Subscription
+            {
+                Id = Guid.NewGuid(),
+                CompanyTypeID = company.CompanyTypeID,
+                SubscriptionName = dto.SubscriptionName,
+                PackageType = PackageType.ENTERPRISE,
+                MinEmployees = 0,
+                MaxEmployees = dto.MaxEmployees,
+                Description = dto.Description,
+                DeviceCount = dto.DeviceCount,
+                BasePrice = dto.BasePrice,
+                DurationMonths = dto.DurationMonths,
+                CreatedDate = GetLocalTime(),
+                IsDeleted = false,
+                CreatedBy = userPersonName,
+                LastUpdatedBy = userPersonName
+            };
+
+            await _unitOfWork.GetRepository<ISubscriptionRepository>()
+                .AddAsync(subscription);
+
+            await _unitOfWork.SaveChangesAsync();
+
+            var response = _mapper.Map<SubscriptionResponse>(subscription);
+
+            return BaseResponse<SubscriptionResponse>.SuccessResult(
+                response,
+                "Gói Subscription ENTERPRISE đã tạo thành công!"
+            );
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return BaseResponse<SubscriptionResponse>.ErrorResult(
+                "Lỗi xác thực: " + ex.Message
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi tạo gói Subscription ENTERPRISE");
+            return BaseResponse<SubscriptionResponse>.ErrorResult(
+                "Đã xuất hiện lỗi khi tạo gói!",
+                new List<string> { ex.Message }
+            );
         }
     }
 

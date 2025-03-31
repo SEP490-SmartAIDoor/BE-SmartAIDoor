@@ -81,6 +81,42 @@ public class EmailService : IEmailService
         );
     }
 
+    public async Task SendApprovalEmailAsync(string to, string fullName, string organizationName, string companyName,
+        Guid orderId)
+    {
+        // Tạo ApprovalLink dựa trên orderId và base URL từ cấu hình (nếu chưa có, sử dụng mặc định)
+        string baseUrl = _configuration["ApprovalBaseUrl"] ?? "https://smartaidoor.com";
+        string approvalLink = $"{baseUrl}/landing/payment/{orderId}";
+
+        // Đọc template email phê duyệt
+        var template = await GetEmailTemplateAsync("ApproveEmailTemplate.html");
+
+        // Thay thế các placeholder trong template
+        template = template.Replace("{{EmployeeName}}", fullName)
+            .Replace("{{OrganizationName}}", organizationName)
+            .Replace("{{CompanyName}}", companyName)
+            .Replace("{{ApprovalLink}}", approvalLink);
+
+        string subject = "Yêu cầu đăng ký của bạn đã được phê duyệt";
+        await SendEmailInternalAsync(to, subject, template);
+    }
+
+    public async Task SendRejectEmailAsync(string to, string fullName, string organizationName, string companyName,
+        string reason)
+    {
+        // Đọc template email từ chối
+        var template = await GetEmailTemplateAsync("RejectEmailTemplate.html");
+
+        // Thay thế các placeholder trong template
+        template = template.Replace("{{EmployeeName}}", fullName)
+            .Replace("{{OrganizationName}}", organizationName)
+            .Replace("{{CompanyName}}", companyName)
+            .Replace("{{Reason}}", reason ?? "Không có lý do cụ thể.");
+
+        string subject = "Yêu cầu đăng ký của bạn đã bị từ chối";
+        await SendEmailInternalAsync(to, subject, template);
+    }
+
     private async Task SendEmailInternalAsync(string to, string subject, string htmlBody)
     {
         var smtpClient = new SmtpClient
@@ -114,6 +150,7 @@ public class EmailService : IEmailService
         {
             throw new FileNotFoundException("Không tìm thấy email template.", templatePath);
         }
+
         var template = await File.ReadAllTextAsync(templatePath);
         return template;
     }

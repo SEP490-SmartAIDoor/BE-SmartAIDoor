@@ -8,6 +8,7 @@ using BusinessLogicLayer.Models.Responses.CompanyResponse;
 using BusinessLogicLayer.ServiceContracts;
 using DataAccessLayer.Entities;
 using DataAccessLayer.Enums;
+using DataAccessLayer.RepositoryContracts;
 using FluentValidation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -756,6 +757,14 @@ namespace BusinessLogicLayer.Services
                 return false;
             }
         }
+        public async Task<Company> GetCompanyByNameAsync(string companyName)
+        {
+            return await _unitOfWork
+                .GetRepository<ICompanyRepository>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(c => c.CompanyName == companyName && !c.IsDeleted);
+        }
+
 
         private IQueryable<Company> BuildBaseQuery()
         {

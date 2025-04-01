@@ -38,6 +38,7 @@ public class AuthService : IAuthService
     private readonly IValidator<SetPasswordRequest> _setPasswordValidator;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<UpdateRoleRequest> _updateRoleValidator;
+    private readonly IValidator<SetForgotPasswordRequest> _setForgotPasswordValidator;
 
     public AuthService(
         IUnitOfWork unitOfWork,
@@ -49,7 +50,8 @@ public class AuthService : IAuthService
         IConnectionMultiplexer redis,
         IEmailService emailService,
         IValidator<RegisterRequest> registerValidator,
-        IValidator<EmployeeLoginRequest> employeeLoginRequest
+        IValidator<EmployeeLoginRequest> employeeLoginRequest,
+        IValidator<SetForgotPasswordRequest> setForgotPasswordValidator
     )
     {
         _loginValidator = loginValidator;
@@ -62,6 +64,7 @@ public class AuthService : IAuthService
         _registerValidator = registerValidator;
         _setPasswordValidator = setPasswordValidator;
         _employeeLoginRequest = employeeLoginRequest;
+        _setForgotPasswordValidator = setForgotPasswordValidator;
         _googleSettings = _configuration.GetSection("GoogleAuthSettings:Google");
     }
 
@@ -163,9 +166,8 @@ public class AuthService : IAuthService
         await userRoleRepository.AddAsync(userRole);
 
         // Gửi mail OTP song song
-        var sendOtpEmailTask = _emailService.SendEmailAsync(
+        var sendOtpEmailTask = _emailService.SendRegisterOtpAsync(
             model.Email,
-            "Your OTP Code",
             otp,
             int.Parse(_configuration["SMTP:expiryInMinutes"])
         );
@@ -848,14 +850,87 @@ public class AuthService : IAuthService
         }
     }
 
+    public async Task<ForgotPasswordResponse> ForgotPasswordAsync(string email)
+    {
+        var user = await GetUserByEmailOrThrow(email);
+
+        var otp = GenerateOtp();
+        await StoreOtpInRedis(email, otp);
+
+        await _emailService.SendForgotPasswordCodeAsync(
+            email,
+            otp,
+            int.Parse(_configuration["SMTP:expiryInMinutes"])
+        );
+
+        return new ForgotPasswordResponse
+        {
+            Message = "Mã OTP đã được gửi tới email của bạn. Vui lòng kiểm tra email để xác nhận và đặt lại mật khẩu."
+        };
+    }
+
+    public async Task<VerifyOtpResponse> VerifyForgotPasswordOtpAsync(VerifyOtpRequest request)
+    {
+        await ValidateOtp(request.Email, request.Otp);
+
+        return new VerifyOtpResponse
+        {
+            Message = "Mã OTP hợp lệ. Bạn có thể thiết lập mật khẩu mới."
+        };
+    }
+
+    public async Task ResetPasswordAsync(SetForgotPasswordRequest request)
+    {
+        await ValidateOtp(request.Email, request.OTP);
+
+        if (request.NewPassword != request.ConfirmPassword)
+            throw new Exception("Mật khẩu mới và xác nhận mật khẩu không khớp.");
+
+        var user = await GetUserByEmailOrThrow(request.Email);
+
+        var redisDb = _redis.GetDatabase();
+        await redisDb.KeyDeleteAsync($"OTP:{request.Email}");
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    #region Helper Method
+
+    private async Task<ApplicationUser> GetUserByEmailOrThrow(string email)
+    {
+        var user = await _unitOfWork.UserRepository.GetQueryable().FirstOrDefaultAsync(u => u.Email == email);
+        if (user == null)
+            throw new Exception("Không tìm thấy người dùng với email này.");
+
+        return user;
+    }
+
+    private async Task StoreOtpInRedis(string email, string otp)
+    {
+        var otpExpiration = TimeSpan.FromMinutes(double.Parse(_configuration["SMTP:expiryInMinutes"]));
+        var redisDb = _redis.GetDatabase();
+        await redisDb.StringSetAsync($"OTP:{email}", otp, otpExpiration);
+    }
+
+    private async Task ValidateOtp(string email, string otp)
+    {
+        var redisDb = _redis.GetDatabase();
+        var storedOtp = await redisDb.StringGetAsync($"OTP:{email}");
+
+        if (storedOtp.IsNullOrEmpty)
+            throw new Exception("Mã OTP không tồn tại hoặc đã hết hạn.");
+
+        if (storedOtp != otp)
+            throw new Exception("Mã OTP không hợp lệ.");
+    }
+
     private static string GenerateCode()
     {
         var random = new Random();
         var number = random.Next(100, 1000);
         return $"US{number}";
     }
-
-    #region Helper Method
 
     private async Task<LoginResponse> GenerateJwtToken(
         ApplicationUser user,

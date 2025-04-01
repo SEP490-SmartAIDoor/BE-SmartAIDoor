@@ -11,11 +11,28 @@ public class SheetsController : ControllerBase
 {
     private readonly ISheetsService _sheetsService;
     private readonly ISubscriptionService _subscriptionService;
+    private readonly IRequestApprovalService _requestApprovalService;
 
-    public SheetsController(ISheetsService sheetsService, ISubscriptionService subscriptionService)
+    public SheetsController(ISheetsService sheetsService, ISubscriptionService subscriptionService,
+        IRequestApprovalService requestApprovalService)
     {
         _sheetsService = sheetsService;
         _subscriptionService = subscriptionService;
+        _requestApprovalService = requestApprovalService;
+    }
+
+    [HttpPost("approve/{requestId}")]
+    public async Task<IActionResult> ApproveRequest(int requestId)
+    {
+        await _requestApprovalService.ApproveRequestAsync(requestId);
+        return Ok($"Đã phê duyệt yêu cầu ID = {requestId} và gửi email xác nhận.");
+    }
+
+    [HttpPost("reject/{requestId}")]
+    public async Task<IActionResult> RejectRequest(int requestId, [FromBody] string reason)
+    {
+        await _requestApprovalService.RejectRequestAsync(requestId, reason);
+        return Ok($"Đã từ chối yêu cầu ID = {requestId} và gửi email thông báo.");
     }
 
     [HttpGet("read")]
@@ -33,7 +50,7 @@ public class SheetsController : ControllerBase
     public async Task<IActionResult> GetRequestById(int id)
     {
         string spreadsheetId = "1IH5n7F1ApIUrDKwxoqCwt-SSTlJe2sEFxMu7oMUE17o";
-        string range = "'Sheet1'!A1:L100"; // Phạm vi tới cột K (có cột ID)
+        string range = "'Sheet1'!A1:M1000"; // Phạm vi tới cột K (có cột ID)
 
         var request = await _sheetsService.GetRequestByIdAsync(spreadsheetId, range, id);
         if (request == null)
@@ -46,7 +63,7 @@ public class SheetsController : ControllerBase
     public async Task<IActionResult> GetAllRequests()
     {
         string spreadsheetId = "1IH5n7F1ApIUrDKwxoqCwt-SSTlJe2sEFxMu7oMUE17o";
-        string range = "'Sheet1'!A1:L1000";
+        string range = "'Sheet1'!A1:M1000";
 
         var requests = await _sheetsService.GetAllRequestsAsync(spreadsheetId, range);
 

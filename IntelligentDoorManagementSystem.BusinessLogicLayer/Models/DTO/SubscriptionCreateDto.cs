@@ -5,8 +5,9 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.DTO
     public class SubscriptionCreateDto
     {
         public string CompanyName { get; set; }
-
-        public string SubscriptionName { get; set; } // Tên gói
+        
+        public string OrganizationName { get; set; }
+        public string SubscriptionName { get; set; }
 
         public int MaxEmployees { get; set; }
 

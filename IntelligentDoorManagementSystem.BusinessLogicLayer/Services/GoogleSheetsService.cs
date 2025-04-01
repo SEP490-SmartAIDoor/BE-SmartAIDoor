@@ -16,13 +16,13 @@ public class GoogleSheetsService : ISheetsService
     {
         // Lấy đường dẫn file JSON credentials từ cấu hình
         var serviceAccountFile = configuration["GoogleSheets:ServiceAccountFile"];
-            
+
         // Tạo GoogleCredential từ file JSON và chỉ định phạm vi cần thiết.
         // Nếu bạn chỉ cần đọc dữ liệu: sử dụng SheetsService.Scope.SpreadsheetsReadonly.
         // Nếu cần ghi dữ liệu: sử dụng SheetsService.Scope.Spreadsheets.
         GoogleCredential credential = GoogleCredential
             .FromFile(serviceAccountFile)
-            .CreateScoped(SheetsService.Scope.SpreadsheetsReadonly);
+            .CreateScoped(SheetsService.Scope.Spreadsheets);
 
         // Khởi tạo SheetsService với credentials vừa tạo.
         _sheetsService = new SheetsService(new BaseClientService.Initializer()
@@ -38,6 +38,46 @@ public class GoogleSheetsService : ISheetsService
         ValueRange response = await request.ExecuteAsync();
         return response.Values;
     }
+
+    public async Task<int?> GetRowIndexByRequestIdAsync(string spreadsheetId, string range, int requestId)
+    {
+        var values = await GetSheetValuesAsync(spreadsheetId, range);
+
+        if (values == null || values.Count <= 1)
+            return null;
+
+        for (int i = 1; i < values.Count; i++) // bỏ header
+        {
+            var row = values[i];
+            if (row.Count < 12)
+                continue;
+
+            if (int.TryParse(row[11]?.ToString(), out var id) && id == requestId)
+            {
+                return i;
+            }
+        }
+
+        return null;
+    }
+
+    public async Task UpdateRequestStatusAsync(string spreadsheetId, int rowIndex, string status)
+    {
+        // Chỗ này giả sử cột Status nằm ở cột M (thứ 13) → cột M
+        string range = $"Sheet1!M{rowIndex + 1}"; // rowIndex bắt đầu từ 0 nên +1
+
+        var valueRange = new ValueRange
+        {
+            Values = new List<IList<object>> { new List<object> { status } }
+        };
+
+        var updateRequest = _sheetsService.Spreadsheets.Values.Update(valueRange, spreadsheetId, range);
+        updateRequest.ValueInputOption =
+            SpreadsheetsResource.ValuesResource.UpdateRequest.ValueInputOptionEnum.USERENTERED;
+
+        await updateRequest.ExecuteAsync();
+    }
+
     public async Task<SubscriptionRequestDto> GetRequestByIdAsync(string spreadsheetId, string range, int requestId)
     {
         var values = await GetSheetValuesAsync(spreadsheetId, range);
@@ -68,13 +108,15 @@ public class GoogleSheetsService : ISheetsService
                     Note = row[7]?.ToString(),
                     DeviceCount = int.TryParse(row[8]?.ToString(), out var device) ? device : 0,
                     EmployeeCount = int.TryParse(row[9]?.ToString(), out var emp) ? emp : 0,
-                    DurationMonths = int.TryParse(row[10]?.ToString(), out var duration) ? duration : 0
+                    DurationMonths = int.TryParse(row[10]?.ToString(), out var duration) ? duration : 0,
+                    Status = row.Count >= 13 ? row[12]?.ToString() : null
                 };
             }
         }
 
         return null;
     }
+
     public async Task<List<SubscriptionRequestDto>> GetAllRequestsAsync(string spreadsheetId, string range)
     {
         var result = new List<SubscriptionRequestDto>();
@@ -116,7 +158,8 @@ public class GoogleSheetsService : ISheetsService
                     Note = row[7]?.ToString(),
                     DeviceCount = deviceCount,
                     EmployeeCount = employeeCount,
-                    DurationMonths = durationMonths
+                    DurationMonths = durationMonths,
+                    Status = row.Count >= 13 ? row[12]?.ToString() : null
                 };
 
                 result.Add(dto);
@@ -132,6 +175,4 @@ public class GoogleSheetsService : ISheetsService
 
         return result;
     }
-
-
 }

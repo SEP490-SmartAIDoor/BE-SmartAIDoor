@@ -409,16 +409,22 @@ public class SubscriptionService
             var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
             var userPersonName = await GetUserPersonName(currentUserId);
 
-            // Tìm Company theo CompanyName
+            // Tìm Company theo CompanyName + OrganizationName
             var company = await _unitOfWork
                 .GetRepository<ICompanyRepository>()
                 .GetQueryable()
-                .FirstOrDefaultAsync(c => c.CompanyName == dto.CompanyName && !c.IsDeleted);
+                .Include(c => c.Organization)
+                .FirstOrDefaultAsync(c =>
+                    c.CompanyName.ToLower().Trim() == dto.CompanyName.ToLower().Trim()
+                    && c.Organization.OrganizationName.ToLower().Trim() == dto.OrganizationName.ToLower().Trim()
+                    && !c.IsDeleted
+                );
 
             if (company == null)
                 return BaseResponse<SubscriptionResponse>.ErrorResult(
-                    $"Không tìm thấy công ty với tên: {dto.CompanyName}"
+                    $"Không tìm thấy công ty '{dto.CompanyName}' thuộc tổ chức '{dto.OrganizationName}'"
                 );
+
 
             var companyType = await _unitOfWork
                 .GetRepository<ICompanyTypeRepository>()

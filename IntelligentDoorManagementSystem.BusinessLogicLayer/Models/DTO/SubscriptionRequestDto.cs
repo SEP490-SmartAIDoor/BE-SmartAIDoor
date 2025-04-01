@@ -15,4 +15,5 @@ public class SubscriptionRequestDto
     public string CreatedDate { get; set; }
     
     public int DurationMonths { get; set; }
+    public string Status { get; set; }
 }

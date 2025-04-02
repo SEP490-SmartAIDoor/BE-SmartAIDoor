@@ -13,7 +13,7 @@ public record GateDetailResponse(
     int TotalAssigned,
     Guid? CompanyID,
     string CompanyName,
-    Guid? OrganizationID, 
+    Guid? OrganizationID,
     string OrganizationName,
     List<GateAssignmentResponse>? GateAssignments,
     List<DeviceAssignmentResponse>? GateDevices

@@ -50,7 +50,6 @@ public class ApplicationDbContext : DbContext
     public DbSet<Gate> Gates { get; set; }
     public DbSet<Invoice> Invoices { get; set; }
     public DbSet<Location> Locations { get; set; }
-    public DbSet<MaintenanceGate> MaintenanceGates { get; set; }
     public DbSet<Order> Orders { get; set; }
     public DbSet<Organization> Organizations { get; set; }
     public DbSet<RefreshToken> RefreshTokens { get; set; }
@@ -58,7 +57,6 @@ public class ApplicationDbContext : DbContext
     public DbSet<Role> Roles { get; set; }
     public DbSet<Room> Rooms { get; set; }
     public DbSet<Subscription> Subscriptions { get; set; }
-    public DbSet<SupportTicket> SupportTickets { get; set; }
     public DbSet<UserRole> UserRoles { get; set; }
     public DbSet<GateDevice> GateDevices { get; set; }
     public DbSet<RoomGate> RoomGates { get; set; }
@@ -96,8 +94,6 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<ScheduleType>());
         modelBuilder.Entity<Gate>().Property(g => g.Status)
             .HasConversion(new EnumToStringConverter<GateStatus>());
-        modelBuilder.Entity<MaintenanceGate>().Property(mg => mg.Status)
-            .HasConversion(new EnumToStringConverter<MaintenanceStatus>());
         modelBuilder.Entity<Order>().Property(o => o.OrderType)
             .HasConversion(new EnumToStringConverter<OrderType>());
         modelBuilder.Entity<Payment>().Property(p => p.Status)
@@ -112,8 +108,6 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<SubscriptionType>());
         modelBuilder.Entity<Subscription>().Property(s => s.PackageType)
             .HasConversion(new EnumToStringConverter<PackageType>());
-        modelBuilder.Entity<SupportTicket>().Property(st => st.TicketType)
-            .HasConversion(new EnumToStringConverter<TicketType>());
         modelBuilder.Entity<CompanyType>().Property(ct => ct.TypeName)
             .HasConversion(new EnumToStringConverter<TypeName>());
         modelBuilder
@@ -200,11 +194,6 @@ public class ApplicationDbContext : DbContext
             .WithMany(g => g.RoomGates)
             .HasForeignKey(da => da.RoomID);
 
-        modelBuilder.Entity<MaintenanceGate>()
-            .HasOne(mg => mg.Gate)
-            .WithMany()
-            .HasForeignKey(mg => mg.GateID);
-
         modelBuilder.Entity<Employee>()
             .HasOne(e => e.Company)
             .WithMany(c => c.Employees)
@@ -289,16 +278,6 @@ public class ApplicationDbContext : DbContext
             .WithMany(s => s.ChildSubscriptions)
             .HasForeignKey(s => s.ParentSubscriptionId)
             .OnDelete(DeleteBehavior.Restrict);
-
-        modelBuilder.Entity<SupportTicket>()
-            .HasOne(st => st.Gate)
-            .WithMany(g => g.SupportTickets)
-            .HasForeignKey(st => st.GateID);
-
-        modelBuilder.Entity<SupportTicket>()
-            .HasOne(st => st.ApplicationUser)
-            .WithMany(u => u.SupportTickets)
-            .HasForeignKey(st => st.UserID);
 
         modelBuilder
             .Entity<Payment>()

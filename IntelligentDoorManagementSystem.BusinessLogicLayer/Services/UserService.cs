@@ -70,7 +70,6 @@ public class UserService : IUserService
             .ThenInclude(o => o.OrderSubscriptions)
             .ThenInclude(os => os.Subscription)
             .Include(u => u.Organizations)
-            .Include(u => u.SupportTickets)
             .FirstOrDefaultAsync(u => u.Id == id);
 
         if (user == null)

@@ -12,5 +12,4 @@ public class Gate : BaseEntity
     public virtual ICollection<AccessLog> AccessLogs { get; set; }
     public virtual ICollection<RoomGate> RoomGates { get; set; }
     public virtual ICollection<GateDevice> GateDevices { get; set; }
-    public virtual ICollection<SupportTicket> SupportTickets { get; set; }
 }

@@ -29,8 +29,6 @@ public class GateMappingProfile : Profile
             .ForMember(dest => dest.AccessLogs,
                 opt => opt.Ignore())
             .ForMember(dest => dest.GateDevices,
-                opt => opt.Ignore())
-            .ForMember(dest => dest.SupportTickets,
                 opt => opt.Ignore());
 
         CreateMap<Gate, GateDetailResponse>()

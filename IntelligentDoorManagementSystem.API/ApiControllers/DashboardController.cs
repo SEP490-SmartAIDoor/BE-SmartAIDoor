@@ -18,7 +18,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
 
         [Authorize(Roles = "ADMIN")]
         [HttpGet]
-        public async Task<ActionResult<BaseResponse<DashboardOverviewDto>>> GetDashboardOverview()  
+        public async Task<ActionResult<BaseResponse<DashboardOverviewDto>>> GetDashboardOverview()
         {
             try
             {

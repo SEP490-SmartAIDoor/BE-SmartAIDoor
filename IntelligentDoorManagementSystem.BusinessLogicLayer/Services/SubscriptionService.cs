@@ -1,6 +1,9 @@
 ﻿using AutoMapper;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.SubscriptionRequest;
+using DataAccessLayer.Entities;
+using DataAccessLayer.Enums;
+using DataAccessLayer.Repositories;
 using DataAccessLayer.RepositoryContracts;
 using DataAccessLayer.RepositoryContracts.Interfaces;
 using Microsoft.AspNetCore.Http;
@@ -44,8 +47,7 @@ public class SubscriptionService
         _logger = logger;
         _httpContextAccessor = httpContextAccessor;
     }
-
-    public override async Task<BaseResponse<SubscriptionResponse>> CreateAsync(
+    public async Task<BaseResponse<SubscriptionResponse>> CreateAsync(
         CreateOrUpdateSubscriptionRequest request)
     {
         try
@@ -61,96 +63,129 @@ public class SubscriptionService
                     $"Không tìm thấy id {request.CompanyTypeID} của loại công ty."
                 );
 
-            // Danh sách các subscription sẽ được thêm vào DB
-            var subscriptionsToAdd = new List<Subscription>();
-            Subscription responseSubscription = null;
-            string successMessage = string.Empty;
-
+            // Kiểm tra SubscriptionType có tồn tại không
             if (request.SubscriptionType == null)
             {
-                // Tạo gói 1 tháng
-                var mainSubscriptionMonthly = new Subscription
-                {
-                    Id = Guid.NewGuid(),
-                    CompanyTypeID = request.CompanyTypeID,
-                    SubscriptionName = request.SubscriptionName,
-                    PackageType = request.PackageType,
-                    MinEmployees = request.MinEmployees,
-                    MaxEmployees = request.MaxEmployees,
-                    SubscriptionType = request.SubscriptionType,
-                    Description = request.Description,
-                    DeviceCount = request.DeviceCount,
-                    BasePrice = request.BasePrice,
-                    DurationMonths = 1,
-                    CreatedDate = GetLocalTime(),
-                    IsDeleted = false,
-                    CreatedBy = userPersonName,
-                    LastUpdatedBy = userPersonName
-                };
+                return BaseResponse<SubscriptionResponse>.ErrorResult(
+                    "Cần phải chỉ định SubscriptionType (DEVICE, EMPLOYEE hoặc BOTH) để tạo gói con."
+                );
+            }
 
-                // Tạo gói 12 tháng
-                var mainSubscriptionYearly = new Subscription
-                {
-                    Id = Guid.NewGuid(),
-                    CompanyTypeID = request.CompanyTypeID,
-                    SubscriptionName = request.SubscriptionName,
-                    PackageType = request.PackageType,
-                    MinEmployees = request.MinEmployees,
-                    MaxEmployees = request.MaxEmployees,
-                    SubscriptionType = request.SubscriptionType,
-                    Description = request.Description,
-                    DeviceCount = request.DeviceCount,
-                    BasePrice = request.BasePrice * 12,
-                    DurationMonths = 12,
-                    CreatedDate = GetLocalTime(),
-                    IsDeleted = false,
-                    CreatedBy = userPersonName,
-                    LastUpdatedBy = userPersonName
-                };
+            // Lấy các FeaturePricing phù hợp với SubscriptionType
+            var featurePricings = new List<FeaturePricing>();
 
-                subscriptionsToAdd.Add(mainSubscriptionMonthly);
-                subscriptionsToAdd.Add(mainSubscriptionYearly);
+            if (request.SubscriptionType == SubscriptionType.BOTH)
+            {
+                // Đối với BOTH, lấy cả Device và Employee
+                var deviceFeatures = await _unitOfWork
+                    .GetRepositoryByEntity<FeaturePricing>()
+                    .GetQueryable()
+                    .Where(fp => fp.FeatureType == FeatureType.Device && !fp.IsDeleted)
+                    .ToListAsync();
 
-                // Lấy gói hàng tháng làm đối tượng trả về
-                responseSubscription = mainSubscriptionMonthly;
-                successMessage = "Gói Subscription đã tạo thành công! (Bao gồm 1 tháng và 12 tháng)";
+                var employeeFeatures = await _unitOfWork
+                    .GetRepositoryByEntity<FeaturePricing>()
+                    .GetQueryable()
+                    .Where(fp => fp.FeatureType == FeatureType.Employee && !fp.IsDeleted)
+                    .ToListAsync();
+
+                featurePricings.AddRange(deviceFeatures);
+                featurePricings.AddRange(employeeFeatures);
             }
             else
             {
-                // Tạo gói phụ nếu có SubscriptionType
-                var subSubscriptionMonthly = new Subscription
+                // Đối với các trường hợp khác, chuyển đổi SubscriptionType sang FeatureType
+                var featureType = GetFeatureTypeFromSubscriptionType(request.SubscriptionType);
+                featurePricings = await _unitOfWork
+                    .GetRepositoryByEntity<FeaturePricing>()
+                    .GetQueryable()
+                    .Where(fp => fp.FeatureType == featureType && !fp.IsDeleted)
+                    .ToListAsync();
+            }
+
+            if (!featurePricings.Any())
+            {
+                return BaseResponse<SubscriptionResponse>.ErrorResult(
+                    "Không tìm thấy thông tin giá cho loại tính năng tương ứng với SubscriptionType"
+                );
+            }
+
+            // Tạo Subscription ID
+            var subscriptionId = Guid.NewGuid();
+
+            // Tạo gói con với SubscriptionType
+            var subSubscription = new Subscription
+            {
+                Id = subscriptionId,
+                CompanyTypeID = request.CompanyTypeID,
+                SubscriptionName = request.SubscriptionName,
+                PackageType = request.PackageType,
+                MaxEmployees = request.MaxEmployees,
+                SubscriptionType = request.SubscriptionType,
+                Description = request.Description,
+                DeviceCount = request.DeviceCount,
+                BasePrice = await CalculateBasePrice(request.SubscriptionType, request.PackageType, request.DeviceCount,
+                    request.MaxEmployees),
+                CreatedDate = GetLocalTime(),
+                IsDeleted = false,
+                CreatedBy = userPersonName,
+                LastUpdatedBy = userPersonName
+            };
+
+            await _unitOfWork.GetRepository<ISubscriptionRepository>()
+                .AddAsync(subSubscription);
+
+            // Tạo các SubscriptionFeature tương ứng
+            var subscriptionFeatures = new List<SubscriptionFeature>();
+
+            foreach (var feature in featurePricings)
+            {
+                subscriptionFeatures.Add(new SubscriptionFeature
                 {
                     Id = Guid.NewGuid(),
-                    ParentSubscriptionId = request.ParentSubscriptionId,
-                    CompanyTypeID = request.CompanyTypeID,
-                    SubscriptionName = request.SubscriptionName,
-                    PackageType = request.PackageType,
-                    MinEmployees = request.MinEmployees,
-                    MaxEmployees = request.MaxEmployees,
-                    SubscriptionType = request.SubscriptionType,
-                    Description = request.Description,
-                    DeviceCount = request.DeviceCount,
-                    BasePrice = request.BasePrice,
-                    DurationMonths = 1,
+                    SubscriptionId = subscriptionId,
+                    FeaturePricingId = feature.Id,
                     CreatedDate = GetLocalTime(),
                     IsDeleted = false,
                     CreatedBy = userPersonName,
                     LastUpdatedBy = userPersonName
-                };
-
-                subscriptionsToAdd.Add(subSubscriptionMonthly);
-                responseSubscription = subSubscriptionMonthly;
-                successMessage = "Gói Subscription phụ đã tạo thành công!";
+                });
             }
 
-            await _unitOfWork.GetRepository<ISubscriptionRepository>()
-                .AddRangeAsync(subscriptionsToAdd);
+            // Thêm các FeaturePricing phổ biến khác (nếu cần)
+            var commonFeatures = await _unitOfWork
+                .GetRepositoryByEntity<FeaturePricing>()
+                .GetQueryable()
+                .Where(fp => fp.FeatureType == FeatureType.Cloud && !fp.IsDeleted)
+                .ToListAsync();
+
+            foreach (var feature in commonFeatures)
+            {
+                // Kiểm tra xem feature đã tồn tại trong danh sách chưa
+                if (!subscriptionFeatures.Any(sf => sf.FeaturePricingId == feature.Id))
+                {
+                    subscriptionFeatures.Add(new SubscriptionFeature
+                    {
+                        Id = Guid.NewGuid(),
+                        SubscriptionId = subscriptionId,
+                        FeaturePricingId = feature.Id,
+                        CreatedDate = GetLocalTime(),
+                        IsDeleted = false,
+                        CreatedBy = userPersonName,
+                        LastUpdatedBy = userPersonName
+                    });
+                }
+            }
+
+            await _unitOfWork.GetRepositoryByEntity<SubscriptionFeature>()
+                .AddRangeAsync(subscriptionFeatures);
 
             await _unitOfWork.SaveChangesAsync();
 
-            var response = _mapper.Map<SubscriptionResponse>(responseSubscription);
+            var response = _mapper.Map<SubscriptionResponse>(subSubscription);
 
-            return BaseResponse<SubscriptionResponse>.SuccessResult(response, successMessage);
+            return BaseResponse<SubscriptionResponse>.SuccessResult(response,
+                "Gói dịch vụ phụ đã tạo thành công!");
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -164,6 +199,85 @@ public class SubscriptionService
                 "Đã xuất hiện lỗi khi tạo gói!",
                 new List<string> { ex.Message }
             );
+        }
+    }
+
+// Phương thức phụ trợ để chuyển đổi từ SubscriptionType sang FeatureType tương ứng
+    private FeatureType GetFeatureTypeFromSubscriptionType(SubscriptionType? subscriptionType)
+    {
+        switch (subscriptionType)
+        {
+            case SubscriptionType.DEVICE:
+                return FeatureType.Device;
+            case SubscriptionType.EMPLOYEE:
+                return FeatureType.Employee;
+            case SubscriptionType.BOTH:
+                // Trong trường hợp BOTH, chúng ta sẽ lấy cả Device, Employee và Cloud feature
+                // Nhưng ở đây chúng ta chỉ trả về một loại, và sẽ xử lý thêm trong phương thức chính
+                return FeatureType.Device;
+            default:
+                return FeatureType.Device; // Mặc định
+        }
+    }
+
+    private async Task<double> CalculateBasePrice(SubscriptionType? subscriptionType, PackageType packageType,
+        int deviceCount, int maxEmployees)
+    {
+        try
+        {
+            // Lấy thông tin giá từ bảng FeaturePricing
+            var deviceFeature = await _unitOfWork
+                .GetRepository<IFeaturePricingRepository>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(fp => fp.FeatureType == FeatureType.Device && !fp.IsDeleted);
+
+            var employeeFeature = await _unitOfWork
+                .GetRepository<IFeaturePricingRepository>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(fp => fp.FeatureType == FeatureType.Employee && !fp.IsDeleted);
+
+            var cloudFeature = await _unitOfWork
+                .GetRepository<IFeaturePricingRepository>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(fp => fp.FeatureType == FeatureType.Cloud && !fp.IsDeleted);
+
+            if (deviceFeature == null || employeeFeature == null || cloudFeature == null)
+            {
+                _logger.LogError("Không tìm thấy thông tin giá từ bảng FeaturePricing");
+                return 0;
+            }
+
+            double basePrice = 0;
+
+            // Tính toán giá dựa trên SubscriptionType
+            switch (subscriptionType)
+            {
+                case SubscriptionType.DEVICE:
+                    // Chỉ tính phí thiết bị
+                    basePrice = deviceCount * deviceFeature.Price;
+                    break;
+
+                case SubscriptionType.EMPLOYEE:
+                    // Chỉ tính phí nhân viên
+                    basePrice = maxEmployees * employeeFeature.Price;
+                    break;
+
+                case SubscriptionType.BOTH:
+                    // Tính cả phí thiết bị và nhân viên
+                    basePrice = (deviceCount * deviceFeature.Price) + (maxEmployees * employeeFeature.Price);
+                    break;
+
+                default:
+                    return 0;
+            }
+
+            // Làm tròn xuống đến triệu
+            return Math.Floor(basePrice / 1000000.0) * 1000000.0;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi tính toán giá từ FeaturePricing");
+            return 0;
         }
     }
 
@@ -188,58 +302,10 @@ public class SubscriptionService
         }
         catch (Exception ex)
         {
-            return BaseResponse<List<SubscriptionResponse>>.ErrorResult("Lỗi khi lấy danh sách Subscription.");
+            return BaseResponse<List<SubscriptionResponse>>.ErrorResult("Lỗi khi lấy danh sách gói dịch vụ.");
         }
     }
 
-    public async Task<BaseResponse<List<SubscriptionResponse>>> GetParentSubscriptions()
-    {
-        try
-        {
-            var subscriptions = await _unitOfWork
-                .GetRepository<ISubscriptionRepository>()
-                .GetQueryable()
-                .Where(s => s.ParentSubscription == null && !s.IsDeleted)
-                .Include(s => s.CompanyType)
-                .ToListAsync();
-
-            if (!subscriptions.Any())
-                return BaseResponse<List<SubscriptionResponse>>.ErrorResult(
-                    $"Không tìm thấy gói nào!");
-
-            var responses = _mapper.Map<List<SubscriptionResponse>>(subscriptions);
-            return BaseResponse<List<SubscriptionResponse>>.SuccessResult(responses);
-        }
-        catch (Exception ex)
-        {
-            return BaseResponse<List<SubscriptionResponse>>.ErrorResult(ex.Message);
-        }
-    }
-
-    public async Task<BaseResponse<List<SubscriptionResponse>>> GetSubscriptionsByParentSubscription(Guid Id)
-    {
-        try
-        {
-            var subscriptions = await _unitOfWork
-                .GetRepository<ISubscriptionRepository>()
-                .GetQueryable()
-                .Where(s => s.ParentSubscriptionId == Id && !s.IsDeleted)
-                .Include(s => s.ParentSubscription)
-                .Include(s => s.ChildSubscriptions)
-                .ToListAsync();
-
-            if (!subscriptions.Any())
-                return BaseResponse<List<SubscriptionResponse>>.ErrorResult(
-                    $"Không tìm thấy gói nào!");
-
-            var responses = _mapper.Map<List<SubscriptionResponse>>(subscriptions);
-            return BaseResponse<List<SubscriptionResponse>>.SuccessResult(responses);
-        }
-        catch (Exception ex)
-        {
-            return BaseResponse<List<SubscriptionResponse>>.ErrorResult(ex.Message);
-        }
-    }
 
     public override async Task<BaseResponse<List<SubscriptionResponse>>> CreateRangeAsync(
         List<CreateOrUpdateSubscriptionRequest> requests
@@ -425,7 +491,6 @@ public class SubscriptionService
                     $"Không tìm thấy công ty '{dto.CompanyName}' thuộc tổ chức '{dto.OrganizationName}'"
                 );
 
-
             var companyType = await _unitOfWork
                 .GetRepository<ICompanyTypeRepository>()
                 .GetById(company.CompanyTypeID);
@@ -435,14 +500,26 @@ public class SubscriptionService
                     $"Không tìm thấy loại công ty của {dto.CompanyName}"
                 );
 
-            // Tạo Subscription
+            // Lấy thông tin các FeaturePricing
+            var featurePricings = await _unitOfWork
+                .GetRepositoryByEntity<FeaturePricing>()
+                .GetQueryable()
+                .Where(fp => !fp.IsDeleted)
+                .ToListAsync();
+
+            if (!featurePricings.Any())
+                return BaseResponse<SubscriptionResponse>.ErrorResult(
+                    "Không tìm thấy thông tin giá tính năng trong hệ thống"
+                );
+
+            // Tạo Subscription với ID mới
+            var subscriptionId = Guid.NewGuid();
             var subscription = new Subscription
             {
-                Id = Guid.NewGuid(),
+                Id = subscriptionId,
                 CompanyTypeID = company.CompanyTypeID,
                 SubscriptionName = dto.SubscriptionName,
                 PackageType = PackageType.ENTERPRISE,
-                MinEmployees = 0,
                 MaxEmployees = dto.MaxEmployees,
                 Description = dto.Description,
                 DeviceCount = dto.DeviceCount,
@@ -456,6 +533,26 @@ public class SubscriptionService
 
             await _unitOfWork.GetRepository<ISubscriptionRepository>()
                 .AddAsync(subscription);
+
+            // Tạo các SubscriptionFeature
+            var subscriptionFeatures = new List<SubscriptionFeature>();
+
+            foreach (var feature in featurePricings)
+            {
+                subscriptionFeatures.Add(new SubscriptionFeature
+                {
+                    Id = Guid.NewGuid(),
+                    SubscriptionId = subscriptionId,
+                    FeaturePricingId = feature.Id,
+                    CreatedDate = GetLocalTime(),
+                    IsDeleted = false,
+                    CreatedBy = userPersonName,
+                    LastUpdatedBy = userPersonName
+                });
+            }
+
+            await _unitOfWork.GetRepositoryByEntity<SubscriptionFeature>()
+                .AddRangeAsync(subscriptionFeatures);
 
             await _unitOfWork.SaveChangesAsync();
 
@@ -505,7 +602,6 @@ public class SubscriptionService
         existingSubscription.BasePrice = request.BasePrice;
         existingSubscription.CompanyTypeID = request.CompanyTypeID;
         existingSubscription.DeviceCount = request.DeviceCount;
-        existingSubscription.MinEmployees = request.MinEmployees;
         existingSubscription.MaxEmployees = request.MaxEmployees;
         //  existingSubscription.FaceCount = request.FaceCount;
         existingSubscription.PackageType = request.PackageType;

@@ -4,9 +4,15 @@ namespace BusinessLogicLayer.ServiceContracts;
 
 public interface ISheetsService
 {
-    Task<IList<IList<object>>> GetSheetValuesAsync(string spreadsheetId, string range);
-    Task<SubscriptionRequestDto> GetRequestByIdAsync(string spreadsheetId, string range, int requestId);
-    Task<List<SubscriptionRequestDto>> GetAllRequestsAsync(string spreadsheetId, string range);
-    Task<int?> GetRowIndexByRequestIdAsync(string spreadsheetId, string range, int requestId);
-    Task UpdateRequestStatusAsync(string spreadsheetId, int rowIndex, string status);
+    Task<BaseResponse<IList<IList<object>>>> GetSheetValuesAsync(string spreadsheetId, string range);
+    Task<BaseResponse<SubscriptionRequestDto>> GetRequestByIdAsync(string spreadsheetId, string range, int requestId);
+    Task<BaseResponse<List<SubscriptionRequestDto>>> GetAllRequestsAsync(string spreadsheetId, string range);
+    Task<BaseResponse<int?>> GetRowIndexByRequestIdAsync(string spreadsheetId, string range, int requestId);
+    Task<BaseResponse<bool>> UpdateRequestStatusAsync(string spreadsheetId, int rowIndex, string status);
+    Task<BaseResponse<bool>> HasNewRowAsync(string spreadsheetId, string range);
+
+    Task<BaseResponse<List<SupportRequestDto>>> GetAllSupportRequestsAsync(string spreadsheetId,
+        string range);
+
+    Task<string> GetFileAsBase64Async(string fileId);
 }

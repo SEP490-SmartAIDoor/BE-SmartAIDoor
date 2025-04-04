@@ -33,8 +33,6 @@ public class UserMappingProfile : Profile
                         : null))
             .ForMember(dest => dest.Payment, opt => opt.MapFrom(src => src.Payment))
             .ForMember(dest => dest.OrderDetailID, opt => opt.Ignore())
-            .ForMember(dest => dest.TotalEmployees,
-                opt => opt.MapFrom(src => src.TotalMinEmployees + src.TotalMaxEmployees))
             .ForMember(dest => dest.TotalDevices, opt => opt.MapFrom(src => src.TotalDevices))
             .ForMember(dest => dest.BasePrice, opt => opt.MapFrom(src => src.TotalPrice))
             .ForMember(dest => dest.AddonQuantity, opt => opt.Ignore());

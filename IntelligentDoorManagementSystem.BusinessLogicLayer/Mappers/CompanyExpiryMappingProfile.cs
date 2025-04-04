@@ -46,7 +46,6 @@ namespace BusinessLogicLayer.Mappers
             CreateMap<Subscription, SubscriptionResponse>()
                 .ForMember(dest => dest.Id, opt => opt.MapFrom(src => src.Id))
                 .ForMember(dest => dest.SubscriptionName, opt => opt.MapFrom(src => src.SubscriptionName))
-                .ForMember(dest => dest.MinEmployees, opt => opt.MapFrom(src => src.MinEmployees))
                 .ForMember(dest => dest.MaxEmployees, opt => opt.MapFrom(src => src.MaxEmployees))
                 .ForMember(dest => dest.PackageType, opt => opt.MapFrom(src => src.PackageType))
                 .ForMember(dest => dest.SubscriptionType, opt => opt.MapFrom(src => src.SubscriptionType))
@@ -87,7 +86,6 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.OrganizationName, opt => opt.MapFrom(src =>
                     src.Company != null && src.Company.Organization != null ?
                     src.Company.Organization.OrganizationName : string.Empty))
-                .ForMember(dest => dest.TotalMinEmployees, opt => opt.MapFrom(src => src.TotalMinEmployees))
                 .ForMember(dest => dest.TotalMaxEmployees, opt => opt.MapFrom(src => src.TotalMaxEmployees))
                 .ForMember(dest => dest.TotalDevices, opt => opt.MapFrom(src => src.TotalDevices))
                 .ForMember(dest => dest.SubscriptionIDs, opt => opt.MapFrom(src =>

@@ -16,7 +16,6 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.Id, opt => opt.Ignore())
                 .ForMember(dest => dest.OrderStatus, opt => opt.Ignore())
                 .ForMember(dest => dest.OrderSubscriptions, opt => opt.Ignore())
-                .ForMember(dest => dest.TotalMinEmployees, opt => opt.Ignore())
                 .ForMember(dest => dest.TotalMaxEmployees, opt => opt.Ignore())
                 .ForMember(dest => dest.TotalDevices, opt => opt.Ignore());
 
@@ -34,8 +33,6 @@ namespace BusinessLogicLayer.Mappers
                     opt => opt.MapFrom(src => src.Company.CompanyName))
                 .ForMember(dest => dest.OrganizationName,
                     opt => opt.MapFrom(src => src.Company.Organization.OrganizationName))
-                .ForMember(dest => dest.TotalMinEmployees,
-                    opt => opt.MapFrom(src => src.OrderSubscriptions.Sum(os => os.Subscription.MinEmployees)))
                 .ForMember(dest => dest.TotalMaxEmployees,
                     opt => opt.MapFrom(src => src.OrderSubscriptions.Sum(os => os.Subscription.MaxEmployees)))
                 .ForMember(dest => dest.TotalDevices,

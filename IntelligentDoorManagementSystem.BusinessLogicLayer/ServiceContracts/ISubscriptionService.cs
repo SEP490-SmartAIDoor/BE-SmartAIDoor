@@ -10,8 +10,5 @@ public interface ISubscriptionService
     : IBaseService<Subscription, SubscriptionResponse, CreateOrUpdateSubscriptionRequest>
 {
     Task<BaseResponse<List<SubscriptionResponse>>> GetSubscriptionByPackageTypeAsync(PackageType packageType);
-    Task<BaseResponse<List<SubscriptionResponse>>> GetSubscriptionsByParentSubscription(Guid Id);
-    Task<BaseResponse<List<SubscriptionResponse>>> GetParentSubscriptions();
     Task<BaseResponse<SubscriptionResponse>> CreateEnterpriseSubscriptionAsync(SubscriptionCreateDto dto);
-
 }

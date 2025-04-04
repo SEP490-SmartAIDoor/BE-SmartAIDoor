@@ -14,11 +14,9 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Mappers
                 .ReverseMap();
 
             CreateMap<Subscription, SubscriptionResponse>()
-                .ForMember(dest => dest.ParentSubscriptionId, opt => opt.MapFrom(src => src.ParentSubscriptionId))
                 .ForMember(dest => dest.CompanyTypeID, opt => opt.MapFrom(src => src.CompanyTypeID))
                 .ForMember(dest => dest.SubscriptionName, opt => opt.MapFrom(src => src.SubscriptionName))
                 .ForMember(dest => dest.PackageType, opt => opt.MapFrom(src => src.PackageType))
-                .ForMember(dest => dest.MinEmployees, opt => opt.MapFrom(src => src.MinEmployees))
                 .ForMember(dest => dest.MaxEmployees, opt => opt.MapFrom(src => src.MaxEmployees))
                 .ForMember(dest => dest.SubscriptionType, opt => opt.MapFrom(src => src.SubscriptionType))
                 .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description))

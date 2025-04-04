@@ -12,7 +12,7 @@ public class AssignDeviceToCustomerRequestValidator : AbstractValidator<AssignDe
 
         RuleFor(x => x.DeviceId)
             .NotEmpty().WithMessage("DeviceID là bắt buộc");
-        
+
         RuleFor(x => x.CompanyId)
             .NotEmpty().WithMessage("DeviceID là bắt buộc");
 

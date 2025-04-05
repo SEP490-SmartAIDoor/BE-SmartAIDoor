@@ -16,7 +16,7 @@ public class Subscription : BaseEntity
     public int DurationMonths { get; set; }
     public virtual CompanyType CompanyType { get; set; }
     public virtual ICollection<OrderSubscription> OrderSubscriptions { get; set; }
-    
+
     public virtual ICollection<SubscriptionFeature> SubscriptionFeatures { get; set; } =
         new List<SubscriptionFeature>();
 }

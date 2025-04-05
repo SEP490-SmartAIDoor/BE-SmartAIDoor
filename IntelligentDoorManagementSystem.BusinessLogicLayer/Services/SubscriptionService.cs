@@ -272,7 +272,7 @@ public class SubscriptionService
             }
 
             // Làm tròn xuống đến triệu
-            return Math.Floor(basePrice / 1000000.0) * 1000000.0;
+            return basePrice;
         }
         catch (Exception ex)
         {

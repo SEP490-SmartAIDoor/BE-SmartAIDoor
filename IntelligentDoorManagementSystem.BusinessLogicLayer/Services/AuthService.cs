@@ -811,6 +811,7 @@ public class AuthService : IAuthService
         if (user == null) throw new Exception("User not found.");
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        user.PhoneNumber = request.PhoneNumber;
         await _unitOfWork.SaveChangesAsync();
     }
 

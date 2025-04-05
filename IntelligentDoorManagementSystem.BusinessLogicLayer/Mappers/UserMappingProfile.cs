@@ -42,8 +42,7 @@ public class UserMappingProfile : Profile
             .ForMember(dest => dest.PasswordHash, opt => opt.Ignore())
             .ForMember(dest => dest.UserRoles, opt => opt.Ignore())
             .ForMember(dest => dest.Orders, opt => opt.Ignore())
-            .ForMember(dest => dest.Organizations, opt => opt.Ignore())
-            .ForMember(dest => dest.SupportTickets, opt => opt.Ignore());
+            .ForMember(dest => dest.Organizations, opt => opt.Ignore());
         CreateMap<Payment, PaymentResponse>()
             .ReverseMap();
         CreateMap<Subscription, SubscriptionResponse>()

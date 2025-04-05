@@ -1,4 +1,5 @@
 ﻿using BusinessLogicLayer.Models.Requests;
+using BusinessLogicLayer.Models.Requests.EmployeeRequest;
 using BusinessLogicLayer.Models.Responses.EmployeeResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeResponse;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
@@ -14,4 +15,5 @@ public interface IEmployeeService
     Task<BaseResponse<EmployeeDetailResponse>> UpdateEmployeeAsync(Guid id, EmployeeCreateOrUpdateRequest request);
     Task<BaseResponse<bool>> DeleteEmployeeAsync(Guid id);
     Task<BaseResponse<EmployeeAccessResponse>> CheckEmployeeAccessAsync(Guid employeeId, Guid gateId, AccessType accessType);
+    Task<BaseResponse<EmployeeImportResponse>> ImportEmployeesFromExcelAsync(EmployeeImportRequest request);
 }

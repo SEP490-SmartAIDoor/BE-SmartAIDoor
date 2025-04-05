@@ -4,7 +4,5 @@ public enum OrderType
 {
     NEW,
     RENEW,
-    EXTEND,
-    UPGRADE,
-    DEVICE,
+    EXPIRED,
 }

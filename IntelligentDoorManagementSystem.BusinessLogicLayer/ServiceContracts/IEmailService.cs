@@ -5,12 +5,23 @@ public interface IEmailService
     Task SendRegisterOtpAsync(string to, string otp, int expiryMinutes);
     Task SendEmployeeLoginCodeAsync(string employeeEmail, string employeeName, string loginCode);
 
-    Task<string> GenerateExpirationEmailContentAsync(string userName, string subscriptionNames, int daysRemaining,
-        DateTime expirationDate, string companyName, Guid companyId, Guid organizationId);
+    Task<string> GenerateExpirationEmailContentAsync(
+        string userName,
+        string subscriptionNames,
+        int daysRemaining,
+        DateTime expirationDate,
+        string companyName,
+        Guid orderId);
 
-    Task<string> GenerateExpiredEmailContentAsync(string userName, string subscriptionNames, DateTime expirationDate,
-        string companyName, Guid companyId, Guid organizationId);
+    Task<string> GenerateExpiredEmailContentAsync(
+        string userName,
+        string subscriptionNames,
+        DateTime expirationDate,
+        string companyName,
+        Guid orderId);
 
     Task SendForgotPasswordCodeAsync(string to, string otp, int expiryMinutes);
     Task SendEmailsAsync(string to, string subject, string htmlBody);
+    Task SendApprovalEmailAsync(string to, string fullName, string organizationName, string companyName, Guid orderId);
+    Task SendRejectEmailAsync(string to, string fullName, string organizationName, string companyName, string reason);
 }

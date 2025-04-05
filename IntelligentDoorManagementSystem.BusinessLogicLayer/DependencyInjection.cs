@@ -57,7 +57,10 @@ public static class DependencyInjection
         services.AddScoped<IOrganizationMemberService, OrganizationMemberService>();
         services.AddSingleton<ITrainingEventService, TrainingEventService>();
         services.AddScoped<IRoomService, RoomService>();
-
+        services.AddScoped<ISheetsService, GoogleSheetsService>();
+        services.AddScoped<IRequestApprovalService, RequestApprovalService>();
+        services.AddScoped<IFeaturePricingService, FeaturePricingService>();
+        
         // HttpContextAccessor
         services.AddHttpContextAccessor();
 

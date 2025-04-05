@@ -200,20 +200,6 @@ public class AuthService : IAuthService
             throw new ArgumentException(errors);
         }
 
-        // Check if the email belongs to an employee
-        var isEmployee = await _unitOfWork.GetRepositoryByEntity<Employee>()
-            .GetQueryable()
-            .AnyAsync(e => e.EmployeeEmail == loginRequest.Email);
-
-        if (isEmployee)
-        {
-            return new LoginResponse
-            {
-                IsSucceed = false,
-                Message = "Employee accounts can only login through the mobile application"
-            };
-        }
-
         var user = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>()
             .GetQueryable()
             .Where((u => u.IsDeleted == false))

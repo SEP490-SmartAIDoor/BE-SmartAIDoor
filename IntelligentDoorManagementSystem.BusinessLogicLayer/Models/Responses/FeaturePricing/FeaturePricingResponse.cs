@@ -8,4 +8,6 @@ public class FeaturePricingResponse
     public string FeatureName { get; set; }
     public double Price { get; set; }
     public FeatureType FeatureType { get; set; }
+    public DateTime? CreatedDate { get; set; }
+    public string? CreatedBy { get; set; }
 }

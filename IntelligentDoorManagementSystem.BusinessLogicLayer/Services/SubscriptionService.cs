@@ -202,7 +202,7 @@ public class SubscriptionService
         }
     }
 
-// Phương thức phụ trợ để chuyển đổi từ SubscriptionType sang FeatureType tương ứng
+    // Phương thức phụ trợ để chuyển đổi từ SubscriptionType sang FeatureType tương ứng
     private FeatureType GetFeatureTypeFromSubscriptionType(SubscriptionType? subscriptionType)
     {
         switch (subscriptionType)

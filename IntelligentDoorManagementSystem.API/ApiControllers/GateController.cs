@@ -21,7 +21,7 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
     {
         _gateService = gateService;
     }
-    
+
     [HttpGet("rooms")]
     [Authorize(Roles = "CUSTOMER")]
     public async Task<ActionResult<BaseResponse<List<GateRoomAssignmentResponse>>>> GetAllAssignedGatesWithRoomDetails(
@@ -34,7 +34,7 @@ public class GateController : BaseController<Gate, GateDetailResponse, CreateOrU
                 searchTerm,
                 cancellationToken
             );
-        
+
             if (!response.Success)
                 return BadRequest(response);
 

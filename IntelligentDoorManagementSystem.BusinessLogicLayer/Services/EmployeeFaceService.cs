@@ -166,11 +166,11 @@ namespace BusinessLogicLayer.Services
         {
             try
             {
-                // Kiểm tra quyền truy cập (Chỉ Owner và Admin)
-                if (!await HasAccessPermission(employeeId))
-                {
-                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Bạn không có quyền truy cập thông tin nhân viên này");
-                }
+                //// Kiểm tra quyền truy cập (Chỉ Owner và Admin)
+                //if (!await HasAccessPermission(employeeId))
+                //{
+                //    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Bạn không có quyền truy cập thông tin nhân viên này");
+                //}
 
                 var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
                 var faces = await employeeFaceRepository.GetQueryable()
@@ -333,11 +333,11 @@ namespace BusinessLogicLayer.Services
         {
             try
             {
-                // Kiểm tra quyền truy cập (Chỉ Owner và Admin)
-                if (!await HasAccessPermission(employeeId))
-                {
-                    return BaseResponse<EmployeeFacesStatusResponse>.ErrorResult("Bạn không có quyền truy cập thông tin nhân viên này");
-                }
+                //// Kiểm tra quyền truy cập (Chỉ Owner và Admin)
+                //if (!await HasAccessPermission(employeeId))
+                //{
+                //    return BaseResponse<EmployeeFacesStatusResponse>.ErrorResult("Bạn không có quyền truy cập thông tin nhân viên này");
+                //}
 
                 var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
                 var employee = await employeeRepository.GetQueryable()

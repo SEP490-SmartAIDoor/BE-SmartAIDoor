@@ -136,23 +136,23 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 }
 
                 // 2.2) Ngược lại, <= 3 ngày => *Renew* (gia hạn)
-// Hủy đơn hàng hiện tại
+                // Hủy đơn hàng hiện tại
                 latestOrder.OrderStatus = OrderStatus.CANCELLED;
                 _unitOfWork.GetRepositoryByEntity<Order>().Update(latestOrder);
 
                 var startDateRenew = DateTime.UtcNow;
 
-// Tính ngày kết thúc dựa trên thời hạn dài nhất của các gói đăng ký
+                // Tính ngày kết thúc dựa trên thời hạn dài nhất của các gói đăng ký
                 var endDateRenew = startDateRenew.AddMonths(subscriptions.Max(s => s.DurationMonths));
 
-// Lấy giá của feature device
+                // Lấy giá của feature device
                 var deviceFeatures = await _unitOfWork
                     .GetRepositoryByEntity<FeaturePricing>()
                     .GetQueryable()
                     .Where(fp => fp.FeatureType == FeatureType.Device && !fp.IsDeleted)
                     .ToListAsync();
 
-// Kiểm tra và tính toán giá thiết bị một cách an toàn
+                // Kiểm tra và tính toán giá thiết bị một cách an toàn
                 double devicePrice = 0;
                 if (deviceFeatures?.Any() == true)
                 {
@@ -165,7 +165,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                     _logger.LogWarning("Không tìm thấy thông tin về giá thiết bị.");
                 }
 
-// Tính toán tổng giá của các subscription, trừ giá thiết bị cho từng subscription trước khi cộng lại
+                // Tính toán tổng giá của các subscription, trừ giá thiết bị cho từng subscription trước khi cộng lại
                 double totalSubscriptionPrice = 0;
                 foreach (var subscription in subscriptions)
                 {
@@ -174,7 +174,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                     totalSubscriptionPrice += subscriptionPriceWithDeviceDiscount;
                 }
 
-// Lưu giá trị gia hạn mới cho đơn hàng
+                // Lưu giá trị gia hạn mới cho đơn hàng
                 var renewOrder = new Order
                 {
                     Id = Guid.NewGuid(),
@@ -195,7 +195,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                     Company = company
                 };
 
-// Gán các Subscription cho Order
+                // Gán các Subscription cho Order
                 renewOrder.OrderSubscriptions = subscriptions.Select(s => new OrderSubscription
                 {
                     OrderId = renewOrder.Id,
@@ -205,10 +205,10 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                 await _unitOfWork.GetRepositoryByEntity<Order>().AddAsync(renewOrder);
                 await _unitOfWork.SaveChangesAsync();
 
-// Kích hoạt thiết bị và cổng
+                // Kích hoạt thiết bị và cổng
                 await _deviceService.EnableDevicesAndGatesAsync(company);
 
-// Tạo phản hồi cho đơn hàng gia hạn
+                // Tạo phản hồi cho đơn hàng gia hạn
                 var responseRenew = _mapper.Map<OrderResponse>(renewOrder);
                 return BaseResponse<OrderResponse>.SuccessResult(
                     responseRenew,

@@ -13,7 +13,7 @@ public class SubscriptionRequestDto
     public int DeviceCount { get; set; }
     public int EmployeeCount { get; set; }
     public string CreatedDate { get; set; }
-    
+
     public int DurationMonths { get; set; }
     public string Status { get; set; }
 }

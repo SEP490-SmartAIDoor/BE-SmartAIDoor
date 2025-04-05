@@ -60,7 +60,7 @@ public static class DependencyInjection
         services.AddScoped<ISheetsService, GoogleSheetsService>();
         services.AddScoped<IRequestApprovalService, RequestApprovalService>();
         services.AddScoped<IFeaturePricingService, FeaturePricingService>();
-        
+
         // HttpContextAccessor
         services.AddHttpContextAccessor();
 

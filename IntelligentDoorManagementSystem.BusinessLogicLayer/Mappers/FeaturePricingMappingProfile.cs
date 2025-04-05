@@ -11,6 +11,8 @@ public class FeaturePricingMappingProfile : Profile
         CreateMap<FeaturePricing, FeaturePricingResponse>()
             .ForMember(dest => dest.FeatureName, opt => opt.MapFrom(src => src.FeatureName))
             .ForMember(dest => dest.Price, opt => opt.MapFrom(src => src.Price))
-            .ForMember(dest => dest.FeatureType, opt => opt.MapFrom(src => src.FeatureType));
+            .ForMember(dest => dest.FeatureType, opt => opt.MapFrom(src => src.FeatureType))
+            .ForMember(dest => dest.CreatedDate, opt => opt.MapFrom(src => src.CreatedDate))
+            .ForMember(dest => dest.CreatedBy, opt => opt.MapFrom(src => src.CreatedBy));
     }
 }

@@ -17,7 +17,6 @@ public class ApplicationUser : BaseEntity
     public virtual ICollection<UserRole> UserRoles { get; set; }
     public virtual ICollection<Order> Orders { get; set; }
     public virtual ICollection<Organization> Organizations { get; set; }
-    public virtual ICollection<SupportTicket> SupportTickets { get; set; }
     public virtual ICollection<Notification> Notifications { get; set; }
     public virtual ICollection<UserDevice> UserDevices { get; set; }
     public virtual ICollection<Device> Devices { get; set; }

@@ -67,11 +67,6 @@ namespace BusinessLogicLayer.Mappers
                                 SubscriptionName = os.Subscription.SubscriptionName
                             }).ToList()
                         : new List<SubscriptionResponse>()))
-                .ForMember(dest => dest.TotalMinEmployees, opt => opt.MapFrom(src =>
-                    src.OrderSubscriptions != null
-                        ? src.OrderSubscriptions.Where(os => os.Subscription != null)
-                            .Sum(os => os.Subscription.MinEmployees)
-                        : 0))
                 .ForMember(dest => dest.TotalMaxEmployees, opt => opt.MapFrom(src =>
                     src.OrderSubscriptions != null
                         ? src.OrderSubscriptions.Where(os => os.Subscription != null)

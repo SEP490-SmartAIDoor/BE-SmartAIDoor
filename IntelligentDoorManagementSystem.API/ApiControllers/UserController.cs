@@ -2,6 +2,7 @@
 using BusinessLogicLayer.ServiceContracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse;
 
 namespace IntelligentDoorManagementSystem.API.ApiControllers
@@ -59,7 +60,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpPut("{id}")]
-        [Authorize(Roles = "ADMIN, MANAGER")]
+        [Authorize]
         public async Task<IActionResult> Update(Guid id, [FromBody] UpdateUserRequest updateModel)
         {
             if (!ModelState.IsValid)
@@ -105,5 +106,32 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 ));
             }
         }
+        [HttpPut("password")]
+        [Authorize]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(BaseResponse<bool>.ErrorResult(
+                    "Dữ liệu không hợp lệ",
+                    ModelState.Values.SelectMany(v => v.Errors.Select(e => e.ErrorMessage)).ToList()
+                ));
+            }
+
+            try
+            {
+                var response = await _userService.ChangePasswordAsync(request);
+                if (!response.Success)
+                    return BadRequest(response);
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(BaseResponse<bool>.ErrorResult(
+                    ex.Message, new List<string> { ex.ToString() }
+                ));
+            }
+        }
+
     }
 }

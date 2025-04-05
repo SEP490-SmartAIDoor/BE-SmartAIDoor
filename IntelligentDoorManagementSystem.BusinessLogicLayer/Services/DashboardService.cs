@@ -114,7 +114,9 @@ namespace BusinessLogicLayer.Services
                     .GetQueryable()
                     .AsNoTracking()
                     .Include(os => os.Subscription)
-                    .Where(os => os.IsDeleted == false && os.Subscription.IsDeleted == false)
+                    .Where(os => os.IsDeleted == false
+                                 && os.Subscription.IsDeleted == false
+                                 && os.Subscription.PackageType != PackageType.ENTERPRISE)
                     .GroupBy(os => new { os.SubscriptionId, os.Subscription.SubscriptionName })
                     .Select(g => new
                     {

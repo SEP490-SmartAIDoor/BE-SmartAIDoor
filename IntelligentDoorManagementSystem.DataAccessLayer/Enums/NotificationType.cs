@@ -5,4 +5,5 @@ public enum NotificationType
     SubscriptionExpiringSoon,
     SubscriptionExpired,
     General,
+    NewSheetRow,
 }

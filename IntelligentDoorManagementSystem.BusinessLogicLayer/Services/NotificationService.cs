@@ -224,8 +224,6 @@ public class NotificationService : INotificationService
             }
 
             var companyName = company.CompanyName;
-            var organizationId = company.OrganizationID;
-            var companyId = company.Id;
 
             var daysRemaining = (order.EndDate.Value - now).TotalDays;
             var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
@@ -264,8 +262,7 @@ public class NotificationService : INotificationService
                         roundedDays,
                         order.EndDate.Value,
                         companyName,
-                        companyId,
-                        organizationId
+                        order.Id
                     );
 
                     await _emailService.SendEmailsAsync(
@@ -307,8 +304,7 @@ public class NotificationService : INotificationService
                         subscriptionNames,
                         order.EndDate.Value,
                         companyName,
-                        companyId,
-                        organizationId
+                        order.Id
                     );
 
                     await _emailService.SendEmailsAsync(
@@ -333,7 +329,8 @@ public class NotificationService : INotificationService
         }
     }
 
-    private async Task CreateNotificationAsync(ApplicationUser user, NotificationType notificationType, string title, string message, Guid? orderId = null)
+    private async Task CreateNotificationAsync(ApplicationUser user, NotificationType notificationType, string title,
+        string message, Guid? orderId = null)
     {
         var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
 

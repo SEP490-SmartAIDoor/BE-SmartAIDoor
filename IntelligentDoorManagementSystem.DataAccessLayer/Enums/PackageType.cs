@@ -5,5 +5,5 @@ public enum PackageType
     BASIC,
     STANDARD,
     PREMIUM,
-    OPTIONAL,
+    ENTERPRISE,
 }

@@ -1,0 +1,127 @@
+﻿<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
+        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html dir="ltr" xmlns="http://www.w3.org/1999/xhtml" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta content="telephone=no" name="format-detection">
+    <title>Từ chối yêu cầu đăng ký - Smart AI Door</title>
+    <style>
+        /* RESET & BASE STYLES */
+        body, table, td, div, p, a {
+            margin: 0;
+            padding: 0;
+            border: 0;
+            font-size: 100%;
+            vertical-align: baseline;
+        }
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            line-height: 1.6;
+            background-color: #121212;
+            color: #ffffff;
+        }
+        /* CONTAINER */
+        .container {
+            max-width: 600px;
+            margin: 30px auto;
+            background: #1E1E1E;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+            padding: 20px;
+        }
+        /* HEADER */
+        .header {
+            text-align: center;
+            padding: 20px 0 10px;
+        }
+        .logo-container {
+            width: 95px;
+            height: 95px;
+            margin: 0 auto;
+            background: #1E1E1E;
+            border-radius: 50%;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(255,0,0,0.3);
+        }
+        .logo {
+            display: block;
+            width: 95px;
+            height: 95px;
+            object-fit: contain;
+        }
+        /* TITLES & TEXT */
+        .title {
+            font-size: 32px;
+            font-weight: bold;
+            color: #ffffff;
+            margin: 20px 0 10px;
+        }
+        .subtitle {
+            font-size: 16px;
+            color: #ffffff;
+            line-height: 24px;
+        }
+        .highlight {
+            font-weight: bold;
+            color: #FF0000;
+        }
+        /* FOOTER */
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #aaaaaa;
+            font-size: 12px;
+            border-top: 1px solid #333333;
+            margin-top: 20px;
+        }
+        a {
+            color: #FF0000;
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+        /* RESPONSIVE */
+        @media only screen and (max-width: 600px) {
+            .title {
+                font-size: 26px !important;
+            }
+        }
+    </style>
+</head>
+<body>
+<div style="background-color:#121212; padding:20px 0;">
+    <table width="100%" cellspacing="0" cellpadding="0" style="margin:0 auto; border-collapse:collapse;">
+        <tr>
+            <td align="center">
+                <!-- CONTAINER -->
+                <div class="container">
+                    <!-- HEADER -->
+                    <div class="header">
+                        <div class="logo-container">
+                            <img class="logo" src="https://i.pinimg.com/736x/02/a6/6c/02a66c379dc472917ef92f89314f4bc4.jpg" alt="Smart AI Door Logo">
+                        </div>
+                    </div>
+
+                    <!-- MAIN CONTENT -->
+                    <h1 class="title">Yêu cầu đăng ký đã bị từ chối</h1>
+                    <p class="subtitle">
+                        Xin chào <strong>{{CustomerName}}</strong>,<br><br>
+                        Yêu cầu đăng ký gói dịch vụ của bạn cho công ty <strong>{{CompanyName}}</strong> thuộc tổ chức <strong>{{OrganizationName}}</strong> đã bị từ chối.<br>
+                        Lý do: <span class="highlight">{{Reason}}</span>
+                    </p>
+
+                    <!-- FOOTER -->
+                    <div class="footer">
+                        © 2025 Smart AI Door. Bảo lưu mọi quyền.<br>
+                        Đây là email tự động, vui lòng không trả lời email này.
+                    </div>
+                </div>
+            </td>
+        </tr>
+    </table>
+</div>
+</body>
+</html>

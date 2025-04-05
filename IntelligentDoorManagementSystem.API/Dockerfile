@@ -1,8 +1,7 @@
-# See https://aka.ms/customizecontainer to learn how to customize your debug container
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
 WORKDIR /app
-EXPOSE 8080
-EXPOSE 8081
+EXPOSE 5227
+EXPOSE 7016
 
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 ARG BUILD_CONFIGURATION=Release
@@ -23,8 +22,11 @@ FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
 
-ENV ASPNETCORE_URLS=http://+:8080
+COPY ["IntelligentDoorManagementSystem.API/Templates", "/app/Templates"]
+
+ENV ASPNETCORE_URLS=http://+:5227;https://+:7016
 ENV ASPNETCORE_ENVIRONMENT=Production
 
+COPY ["IntelligentDoorManagementSystem.API/appsettings.json", "/app/"]
 COPY ["IntelligentDoorManagementSystem.API/appsettings.Production.json", "/app/"]
 ENTRYPOINT ["dotnet", "IntelligentDoorManagementSystem.API.dll"]

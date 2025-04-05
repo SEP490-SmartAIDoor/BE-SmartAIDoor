@@ -75,9 +75,7 @@ public class FeaturePricingService : IFeaturePricingService
         }
     }
 
-    public async Task<BaseResponse<FeaturePricingResponse>> UpdatePriceAsync(
-        Guid id,
-        double price)
+    public async Task<BaseResponse<FeaturePricingResponse>> UpdatePriceAsync(Guid id, double price)
     {
         try
         {

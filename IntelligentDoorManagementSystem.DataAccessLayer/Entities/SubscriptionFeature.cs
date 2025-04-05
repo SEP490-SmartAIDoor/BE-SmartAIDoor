@@ -7,7 +7,7 @@ public class SubscriptionFeature : BaseEntity
 {
     public Guid SubscriptionId { get; set; }
     public Guid FeaturePricingId { get; set; }
-        
+
     public virtual Subscription Subscription { get; set; }
     public virtual FeaturePricing FeaturePricing { get; set; }
 }

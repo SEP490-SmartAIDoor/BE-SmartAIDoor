@@ -565,17 +565,17 @@ public class ApplicationDbContext : DbContext
         int basic12DeviceCount = 10;
         double discount = 0.9; // Giảm giá 10%
 
-// Tính phí thiết bị (không được giảm giá)
+        // Tính phí thiết bị (không được giảm giá)
         double deviceFee = basic12DeviceCount * devicePrice;
 
-// Tính phí hàng tháng (áp dụng giảm giá)
+        // Tính phí hàng tháng (áp dụng giảm giá)
         double monthlyFee = basic12DurationMonths * (basic12MaxEmployees * employeePrice + cloudPrice + mobilePrice);
         double discountedMonthlyFee = monthlyFee * discount;
 
-// Tổng phí = phí thiết bị + phí hàng tháng đã giảm giá
+        // Tổng phí = phí thiết bị + phí hàng tháng đã giảm giá
         double basic12Price = deviceFee + discountedMonthlyFee;
 
-// Tương tự cho gói Standard
+        // Tương tự cho gói Standard
         int standard12DurationMonths = 12;
         int standard12MaxEmployees = 500;
         int standard12DeviceCount = 30;
@@ -585,7 +585,7 @@ public class ApplicationDbContext : DbContext
         discountedMonthlyFee = monthlyFee * discount;
         double standard12Price = deviceFee + discountedMonthlyFee;
 
-// Tương tự cho gói Premium
+        // Tương tự cho gói Premium
         int premium12DurationMonths = 12;
         int premium12MaxEmployees = 1000;
         int premium12DeviceCount = 50;
@@ -596,7 +596,7 @@ public class ApplicationDbContext : DbContext
         double premium12Price = deviceFee + discountedMonthlyFee;
 
         modelBuilder.Entity<Subscription>().HasData(
-// Gói 12 tháng BASIC cho doanh nghiệp nhỏ
+            // Gói 12 tháng BASIC cho doanh nghiệp nhỏ
             new Subscription
             {
                 Id = basic12Id,
@@ -612,7 +612,7 @@ public class ApplicationDbContext : DbContext
                 CreatedDate = DateTime.Now,
                 IsDeleted = false
             },
-// Gói 12 tháng STANDARD cho doanh nghiệp vừa
+            // Gói 12 tháng STANDARD cho doanh nghiệp vừa
             new Subscription
             {
                 Id = standard12Id,
@@ -628,7 +628,7 @@ public class ApplicationDbContext : DbContext
                 CreatedDate = DateTime.Now,
                 IsDeleted = false
             },
-// Gói 12 tháng PREMIUM cho doanh nghiệp lớn
+            // Gói 12 tháng PREMIUM cho doanh nghiệp lớn
             new Subscription
             {
                 Id = premium12Id,

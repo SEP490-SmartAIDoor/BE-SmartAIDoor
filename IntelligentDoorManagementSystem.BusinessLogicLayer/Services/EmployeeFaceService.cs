@@ -428,58 +428,105 @@ namespace BusinessLogicLayer.Services
 
                 foreach (var face in facesToUpdate)
                 {
-                    Uri currentUri = new Uri(face.FaceImageURL);
-                    string blobName = currentUri.Segments.Last();
-
-                    string currentBlobPath = currentUri.AbsolutePath.TrimStart('/');
-                    currentBlobPath = currentBlobPath.Substring(currentBlobPath.IndexOf('/') + 1);
-
-                    // Blob nguồn
-                    var sourceBlob = containerClient.GetBlobClient(currentBlobPath);
-
-                    if (status == FaceStatus.Active)
+                    try
                     {
-                        string newBlobPath = currentBlobPath.Replace("waiting-approval", "enroll");
+                        // Lấy đường dẫn blob hiện tại
+                        Uri currentUri = new Uri(face.FaceImageURL);
+                        string blobName = currentUri.Segments.Last();
 
-                        var targetBlob = containerClient.GetBlobClient(newBlobPath);
+                        // Lấy đường dẫn tương đối trong container
+                        string currentBlobPath = currentUri.AbsolutePath.TrimStart('/');
+                        // Bỏ qua tên container ở đầu đường dẫn
+                        currentBlobPath = currentBlobPath.Substring(currentBlobPath.IndexOf('/') + 1);
 
-                        // Copy blob
-                        await targetBlob.StartCopyFromUriAsync(sourceBlob.Uri);
+                        // Lấy đối tượng blob nguồn
+                        var sourceBlob = containerClient.GetBlobClient(currentBlobPath);
 
-                        var copyOperation = await targetBlob.StartCopyFromUriAsync(sourceBlob.Uri);
-                        BlobProperties properties = await targetBlob.GetPropertiesAsync();
-                        while (properties.CopyStatus == CopyStatus.Pending)
+                        // Kiểm tra xem blob có tồn tại không TRƯỚC khi thực hiện bất kỳ thao tác nào
+                        bool blobExists = await sourceBlob.ExistsAsync();
+
+                        if (!blobExists)
                         {
-                            await Task.Delay(500);
-                            properties = await targetBlob.GetPropertiesAsync();
+                            _logger.LogWarning($"Blob does not exist at path: {currentBlobPath}");
+                            // Cập nhật trạng thái mà không di chuyển blob
+                            face.Status = status;
+                            employeeFaceRepository.Update(face);
+                            var response = _mapper.Map<EmployeeFaceResponse>(face);
+                            updatedFaces.Add(response);
+                            continue;
                         }
 
-                        if (properties.CopyStatus == CopyStatus.Success)
+                        if (status == FaceStatus.Active)
                         {
-                            await sourceBlob.DeleteAsync();
+                            // Tạo đường dẫn mới thay thế waiting-approval bằng enroll
+                            string newBlobPath = currentBlobPath.Replace("waiting-approval", "enroll");
+                            var targetBlob = containerClient.GetBlobClient(newBlobPath);
 
-                            face.FaceImageURL = targetBlob.Uri.ToString();
+                            // Bắt đầu sao chép blob
+                            var copyOperation = await targetBlob.StartCopyFromUriAsync(sourceBlob.Uri);
+
+                            // Chờ cho đến khi quá trình sao chép hoàn tất
+                            BlobProperties properties = await targetBlob.GetPropertiesAsync();
+                            int retryCount = 0;
+                            int maxRetries = 10; // Số lần thử lại tối đa
+                            int delayMs = 500; // Thời gian chờ giữa các lần thử
+
+                            while (properties.CopyStatus == CopyStatus.Pending && retryCount < maxRetries)
+                            {
+                                await Task.Delay(delayMs);
+                                properties = await targetBlob.GetPropertiesAsync();
+                                retryCount++;
+                            }
+
+                            if (properties.CopyStatus == CopyStatus.Success)
+                            {
+                                // Xóa blob nguồn chỉ khi đã sao chép thành công
+                                try
+                                {
+                                    // Kiểm tra lại lần nữa để đảm bảo rằng blob đích đã tồn tại trước khi xóa nguồn
+                                    bool targetExists = await targetBlob.ExistsAsync();
+                                    if (targetExists)
+                                    {
+                                        await sourceBlob.DeleteIfExistsAsync();
+                                        face.FaceImageURL = targetBlob.Uri.ToString();
+                                        _logger.LogInformation($"Successfully moved blob from {currentBlobPath} to {newBlobPath}");
+                                    }
+                                    else
+                                    {
+                                        _logger.LogWarning($"Target blob does not exist after copy operation: {newBlobPath}");
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    _logger.LogError(ex, $"Error deleting source blob {currentBlobPath} after successful copy");
+                                }
+                            }
+                            else
+                            {
+                                _logger.LogError($"Failed to copy blob {currentBlobPath} to {newBlobPath}. Status: {properties.CopyStatus}");
+                            }
                         }
-                        else
-                        {
-                            _logger.LogError($"Failed to copy blob {currentBlobPath} to {newBlobPath}. Status: {properties.CopyStatus}");
-                        }
+                        // Trường hợp decline, không cần di chuyển ảnh, chỉ cập nhật trạng thái
+
+                        // Cập nhật trạng thái của face
+                        face.Status = status;
+                        employeeFaceRepository.Update(face);
+
+                        var faceResponse = _mapper.Map<EmployeeFaceResponse>(face);
+                        updatedFaces.Add(faceResponse);
                     }
-                    // Trường hợp decline, không cần di chuyển ảnh, chỉ cập nhật trạng thái
-
-                    // Cập nhật trạng thái của face
-                    face.Status = status;
-                    employeeFaceRepository.Update(face);
-
-                    var response = _mapper.Map<EmployeeFaceResponse>(face);
-                    updatedFaces.Add(response);
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, $"Error processing face ID {face.Id}");
+                        // Tiếp tục xử lý face tiếp theo thay vì dừng toàn bộ quy trình
+                    }
                 }
 
                 // Lưu thay đổi vào database
                 await _unitOfWork.SaveChangesAsync();
 
                 // Nếu ảnh được duyệt (status = Active), lên lịch train model sau 30 phút
-                if (status == FaceStatus.Active && employee.CompanyID != Guid.Empty)
+                if (status == FaceStatus.Active && employee.CompanyID != Guid.Empty && updatedFaces.Any())
                 {
                     try
                     {

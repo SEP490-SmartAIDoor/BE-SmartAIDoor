@@ -488,12 +488,12 @@ public class EmployeeService : IEmployeeService
                 }
                 else
                 {
-                    accessDeniedReason = "Nhân viên không trong giờ làm việc";
+                    accessDeniedReason = "Out of working schedule range";
                 }
             }
             else
             {
-                accessDeniedReason = "Nhân viên không có lịch làm việc hôm nay";
+                accessDeniedReason = "No working schedule today";
             }
 
             // Create access log

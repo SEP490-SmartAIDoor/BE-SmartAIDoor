@@ -443,24 +443,31 @@ namespace BusinessLogicLayer.Services
                     await ValidateCompanyAccessAsync(companyId);
                 }
 
-                // Get the model to deploy
+                // Get the model to deploy - Cho phép cả model Active và Deployed
                 var companyModelRepository = _unitOfWork.GetRepositoryByEntity<CompanyModel>();
                 var model = await companyModelRepository.GetQueryable()
                     .FirstOrDefaultAsync(cm => cm.Id == modelId &&
                                              cm.CompanyID == companyId &&
                                              !cm.IsDeleted &&
-                                             cm.Status == ModelStatus.Active);
+                                             (cm.Status == ModelStatus.Active || cm.Status == ModelStatus.Deployed));
 
                 if (model == null)
                 {
-                    return (false, "Model not found or not in active state");
+                    return (false, "Model not found or not in a deployable state");
                 }
 
-                // Mark model as deployed
+                if (model.Status == ModelStatus.Deployed)
+                {
+                    _logger.LogInformation($"Model {modelId} redeployed successfully for company {companyId}");
+                    _trainingEventService.RaiseModelDeployed(companyId, modelId);
+
+                    return (true, "Model redeployed successfully");
+                }
+
                 model.Status = ModelStatus.Deployed;
                 companyModelRepository.Update(model);
 
-                // Set all other models for this company as not deployed
+                // Đặt tất cả các model khác của công ty này về trạng thái Active
                 var otherModels = await companyModelRepository.GetQueryable()
                     .Where(cm => cm.CompanyID == companyId &&
                               cm.Id != modelId &&
@@ -475,7 +482,6 @@ namespace BusinessLogicLayer.Services
 
                 await _unitOfWork.SaveChangesAsync();
                 _logger.LogInformation($"Model {modelId} deployed successfully for company {companyId}");
-
                 _trainingEventService.RaiseModelDeployed(companyId, modelId);
 
                 return (true, "Model deployed successfully");

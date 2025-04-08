@@ -6,6 +6,7 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: Purejoy@123#
       MYSQL_DATABASE: smartdoorai-db
+      TZ: Asia/Ho_Chi_Minh
     ports:
       - '3306:3306'
     volumes:
@@ -18,6 +19,8 @@ services:
   redis:
     image: redis:latest
     restart: always
+    environment:
+      TZ: Asia/Ho_Chi_Minh
     ports:
       - '6379:6379'
     volumes:
@@ -37,6 +40,7 @@ services:
       - ASPNETCORE_Kestrel__Certificates__Default__Path=/app/certificate.pfx
       - ASPNETCORE_Kestrel__Certificates__Default__Password=MatKhauAnToan123
       - ALLOWED_ORIGINS=*
+      - TZ=Asia/Ho_Chi_Minh
     ports:
       - "5227:5227"
       - "7016:7016"

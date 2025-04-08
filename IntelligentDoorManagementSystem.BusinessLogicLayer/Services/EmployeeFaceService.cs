@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -409,6 +410,33 @@ namespace BusinessLogicLayer.Services
                 if (employee == null || employee.IsDeleted)
                 {
                     return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Employee not found or has been deleted!");
+                }
+
+                // Kiểm tra subscription đang hoạt động
+                var company = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
+                    .Include(c => c.Orders.Where(o => o.OrderStatus == OrderStatus.COMPLETED && !o.IsDeleted))
+                    .ThenInclude(o => o.OrderSubscriptions)
+                    .ThenInclude(os => os.Subscription)
+                    .FirstOrDefaultAsync(c => c.Id == employee.CompanyID);
+
+                if (company == null)
+                {
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Không tìm thấy thông tin công ty!");
+                }
+
+                var activeOrder = company.Orders
+                    .OrderByDescending(o => o.CreatedDate)
+                    .FirstOrDefault();
+
+                if (activeOrder == null)
+                {
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Công ty chưa có gói dịch vụ hoạt động!");
+                }
+
+                var subscription = activeOrder.OrderSubscriptions?.FirstOrDefault()?.Subscription;
+                if (subscription == null)
+                {
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Không tìm thấy thông tin gói dịch vụ!");
                 }
 
                 var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();

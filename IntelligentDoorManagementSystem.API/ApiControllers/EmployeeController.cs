@@ -3,8 +3,11 @@ using BusinessLogicLayer.Models.Requests.EmployeeRequest;
 using BusinessLogicLayer.Models.Responses.EmployeeResponse;
 using BusinessLogicLayer.ServiceContracts;
 using ClosedXML.Excel;
+using IntelligentDoorManagementSystem.API.SignalR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeResponse;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
@@ -15,10 +18,12 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers;
 public class EmployeeController : ControllerBase
 {
     private readonly IEmployeeService _employeeService;
+    private readonly IHubContext<AccessLogHub> _hubContext;
 
-    public EmployeeController(IEmployeeService employeeService)
+    public EmployeeController(IEmployeeService employeeService, IHubContext<AccessLogHub> hubContext)
     {
         _employeeService = employeeService;
+        _hubContext = hubContext;
     }
 
     [HttpGet("company/{companyId}")]
@@ -155,6 +160,11 @@ public class EmployeeController : ControllerBase
                 // In this case, we still return 200 OK but with success=false since we want to include
                 // detailed information about why access was denied
                 return Ok(response);
+            }
+
+            if (response.Success)
+            {
+                await _hubContext.Clients.All.SendAsync("ReceiveAccessLog", response.Data);
             }
 
             return Ok(response);

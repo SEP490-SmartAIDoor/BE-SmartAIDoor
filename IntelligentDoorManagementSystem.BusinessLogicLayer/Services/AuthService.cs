@@ -804,13 +804,12 @@ public class AuthService : IAuthService
             );
             throw new Exception($"Validation failed: {errorMessages}");
         }
-
         var user = await _unitOfWork
             .UserRepository.GetQueryable()
             .FirstOrDefaultAsync(u => u.Email == request.Email);
         if (user == null) throw new Exception("User not found.");
-
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+        user.PhoneNumber = request.PhoneNumber;
         await _unitOfWork.SaveChangesAsync();
     }
 

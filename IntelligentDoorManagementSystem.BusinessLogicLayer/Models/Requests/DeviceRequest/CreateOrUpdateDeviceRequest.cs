@@ -9,8 +9,6 @@ public class CreateOrUpdateDeviceRequest : BaseRequest
     public DateTime ManufactureDate { get; set; }
     public string Manufacturer { get; set; }
     public string Model { get; set; }
-    public double Price { get; set; }
     public DeviceStatus? Status { get; set; }
-    public DateTime? LastMaintenanceDate { get; set; }
     public int Quantity { get; set; }
 }

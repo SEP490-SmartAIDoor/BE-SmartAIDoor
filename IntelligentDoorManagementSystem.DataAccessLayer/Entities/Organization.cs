@@ -1,7 +1,7 @@
-﻿using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
+﻿using DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
-
 public class Organization : BaseEntity
 {
     public Guid UserID { get; set; }
@@ -13,4 +13,5 @@ public class Organization : BaseEntity
     public string? TaxCode { get; set; }
     public virtual ApplicationUser ApplicationUser { get; set; }
     public virtual ICollection<Company> Companies { get; set; }
+    public virtual ICollection<OrganizationMember> Members { get; set; }
 }

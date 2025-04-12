@@ -1,4 +1,5 @@
-﻿using DataAccessLayer.RepositoryContracts;
+﻿using DataAccessLayer.Repositories;
+using DataAccessLayer.RepositoryContracts;
 using DataAccessLayer.RepositoryContracts.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
 
@@ -22,4 +23,8 @@ public interface IUnitOfWork : IBaseUnitOfWork
     public IGateAssignmentRepository GateAssignmentRepository { get; }
     public IInvoiceRepository InvoiceRepository { get; }
     public ICompanyModelRepository CompanyModelRepository { get; }
+    public IOrderRepository OrderRepository { get; }
+    public IDeviceAssignmentRepository DeviceAssignmentRepository { get; }
+    public IOrderSubscriptionRepository OrderSubscriptionRepository { get; }
+    public IFeaturePricingRepository FeaturePricingRepository { get; }
 }

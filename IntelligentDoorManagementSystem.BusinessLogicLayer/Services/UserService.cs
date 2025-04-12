@@ -1,9 +1,12 @@
 ﻿using System.Linq.Dynamic.Core;
 using AutoMapper;
+using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.UserRequest;
 using BusinessLogicLayer.ServiceContracts;
 using FluentValidation;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
@@ -14,12 +17,15 @@ public class UserService : IUserService
 {
     private readonly IMapper _mapper;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IValidator<UpdateUserRequest> _updateValidator;
 
-    public UserService(IUnitOfWork unitOfWork, IMapper mapper, IValidator<UpdateUserRequest> updateValidator)
+    public UserService(IUnitOfWork unitOfWork, IMapper mapper, IHttpContextAccessor httpContextAccessor,
+        IValidator<UpdateUserRequest> updateValidator)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
+        _httpContextAccessor = httpContextAccessor;
         _updateValidator = updateValidator;
     }
 
@@ -57,13 +63,13 @@ public class UserService : IUserService
     {
         var repository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
         var user = await repository.GetQueryable()
+            .AsSplitQuery()
             .Include(u => u.UserRoles.Where(ur => !ur.IsDeleted))
             .ThenInclude(ur => ur.Role)
             .Include(u => u.Orders)
             .ThenInclude(o => o.OrderSubscriptions)
             .ThenInclude(os => os.Subscription)
             .Include(u => u.Organizations)
-            .Include(u => u.SupportTickets)
             .FirstOrDefaultAsync(u => u.Id == id);
 
         if (user == null)
@@ -125,5 +131,42 @@ public class UserService : IUserService
         await userRepository.UpdateAsync(user);
         await _unitOfWork.SaveChangesAsync();
         return BaseResponse<bool>.SuccessResult(true, "User deleted successfully");
+    }
+
+    public async Task<BaseResponse<bool>> ChangePasswordAsync(ChangePasswordRequest request)
+    {
+        try
+        {
+            var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
+            if (string.IsNullOrWhiteSpace(currentUserId))
+                return BaseResponse<bool>.ErrorResult("Không xác định được UserId từ token.");
+
+            var userRepo = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
+            var user = await userRepo.GetQueryable()
+                .FirstOrDefaultAsync(u => u.Id.ToString() == currentUserId);
+
+            if (user == null)
+                return BaseResponse<bool>.ErrorResult("User không tồn tại.");
+
+            if (user.IsDeleted)
+                return BaseResponse<bool>.ErrorResult("User đã bị xóa.");
+
+            bool isOldPasswordCorrect = BCrypt.Net.BCrypt.Verify(request.OldPassword, user.PasswordHash);
+            if (!isOldPasswordCorrect)
+                return BaseResponse<bool>.ErrorResult("Mật khẩu cũ không chính xác.");
+
+            if (request.NewPassword != request.ConfirmNewPassword)
+                return BaseResponse<bool>.ErrorResult("Mật khẩu mới và xác nhận mật khẩu không khớp.");
+
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+            await userRepo.UpdateAsync(user);
+            await _unitOfWork.SaveChangesAsync();
+
+            return BaseResponse<bool>.SuccessResult(true, "Đổi mật khẩu thành công!");
+        }
+        catch (Exception ex)
+        {
+            return BaseResponse<bool>.ErrorResult("Đã xảy ra lỗi khi đổi mật khẩu.");
+        }
     }
 }

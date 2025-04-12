@@ -21,25 +21,7 @@ namespace BusinessLogicLayer.Validators.Subscription
             RuleFor(x => x.SubscriptionName)
                 .MinimumLength(3)
                 .WithMessage("Name can not be shorter than 3 characters");
-
-            RuleFor(x => x.BasePrice).NotEmpty().WithMessage("Price is required");
-            RuleFor(x => x.BasePrice).GreaterThan(0).WithMessage("Price must be greater than 0");
-
             RuleFor(x => x.SubscriptionType).IsInEnum().WithMessage("Subscription type is invalid");
-
-            RuleFor(x => x.MaxEmployees).NotEmpty().WithMessage("Max employees is required");
-            RuleFor(x => x.MaxEmployees)
-                .GreaterThan(0)
-                .WithMessage("Max employees must be greater than 0");
-
-            RuleFor(x => x.MinEmployees)
-                .GreaterThan(0)
-                .WithMessage("Min employees must be greater than 0");
-            RuleFor(x => x.MinEmployees)
-                .LessThanOrEqualTo(x => x.MaxEmployees)
-                .WithMessage("Min employees must be less than or equal to max employees");
-            RuleFor(x => x.MinEmployees).NotEmpty().WithMessage("Min employees is required");
-
             RuleFor(x => x.CompanyTypeID).NotNull().WithMessage("Company Type is required");
         }
     }

@@ -20,15 +20,15 @@ public class GateMappingProfile : Profile
                 opt => opt.MapFrom(src => false))
             .ForMember(dest => dest.CreatedDate,
                 opt => opt.Ignore())
+            .ForMember(dest => dest.CreatedBy,
+                opt => opt.Ignore())
             .ForMember(dest => dest.Code,
                 opt => opt.Ignore())
-            .ForMember(dest => dest.GateAssignments,
+            .ForMember(dest => dest.RoomGates,
                 opt => opt.Ignore())
             .ForMember(dest => dest.AccessLogs,
                 opt => opt.Ignore())
-            .ForMember(dest => dest.DeviceAssignments,
-                opt => opt.Ignore())
-            .ForMember(dest => dest.SupportTickets,
+            .ForMember(dest => dest.GateDevices,
                 opt => opt.Ignore());
 
         CreateMap<Gate, GateDetailResponse>()
@@ -38,20 +38,17 @@ public class GateMappingProfile : Profile
                 opt => opt.MapFrom(src => src.GateName))
             .ForMember(dest => dest.GateStatus,
                 opt => opt.MapFrom(src => src.Status))
-            .ForMember(dest => dest.Price,
-                opt => opt.MapFrom(src => src.Price))
             .ForMember(dest => dest.Model,
                 opt => opt.MapFrom(src => src.Model))
-            .ForMember(dest => dest.LastMaintenanceDate,
-                opt => opt.MapFrom(src => src.LastMaintenanceDate))
+            .ForMember(dest => dest.CreatedDate, opt => opt.MapFrom(src => src.CreatedDate))
             .ForMember(dest => dest.TotalQuantity,
                 opt => opt.MapFrom(src => src.TotalQuantity))
             .ForMember(dest => dest.TotalAssigned,
-                opt => opt.MapFrom(src => src.GateAssignments.Sum(ga => ga.AssignedQuantity)))
+                opt => opt.MapFrom(src => src.RoomGates.Sum(ga => ga.AssignedQuantity)))
             .ForMember(dest => dest.GateAssignments,
-                opt => opt.MapFrom(src => src.GateAssignments));
+                opt => opt.MapFrom(src => src.RoomGates));
 
-        CreateMap<GateAssignment, GateAssignmentResponse>()
+        CreateMap<RoomGate, GateAssignmentResponse>()
             .ForMember(dest => dest.RoomID,
                 opt => opt.MapFrom(src => src.RoomID))
             .ForMember(dest => dest.RoomNumber,
@@ -64,13 +61,7 @@ public class GateMappingProfile : Profile
                 opt => opt.MapFrom(src => src.Room.Location.Company.CompanyName))
             .ForMember(dest => dest.OrganizationName,
                 opt => opt.MapFrom(src => src.Room.Location.Company.Organization.OrganizationName))
-            .ForMember(dest => dest.InstallDate,
-                opt => opt.MapFrom(src => src.InstallDate))
             .ForMember(dest => dest.AssignedQuantity,
-                opt => opt.MapFrom(src => src.AssignedQuantity))
-            .ForMember(dest => dest.PermissionLevel,
-                opt => opt.MapFrom(src => src.AssignedPermissionLevel))
-            .ForMember(dest => dest.GateDirection,
-                opt => opt.MapFrom(src => src.AssignedGateDirection));
+                opt => opt.MapFrom(src => src.AssignedQuantity));
     }
 }

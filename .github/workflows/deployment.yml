@@ -1,0 +1,137 @@
+name: Deploy to Azure App Service with Database Migration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+env:
+  AZURE_CONTAINER_REGISTRY: mysmartaidoorcicd
+  RESOURCE_GROUP: smartaidoor-be
+  AZURE_WEB_APP_NAME: smartaidoor
+  ASPNETCORE_ENVIRONMENT: Production
+
+jobs:
+  database-migration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up .NET Core
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      
+      - name: Install EF Core tools
+        run: dotnet tool install --global dotnet-ef
+      
+      - name: Restore dependencies
+        run: dotnet restore
+      
+      - name: Generate migration script
+        env:
+          ASPNETCORE_ENVIRONMENT: Production
+        run: dotnet ef migrations script --output migration_script.sql --idempotent --project ./IntelligentDoorManagementSystem.DataAccessLayer/IntelligentDoorManagementSystem.DataAccessLayer.csproj --startup-project ./IntelligentDoorManagementSystem.API/IntelligentDoorManagementSystem.API.csproj
+      
+      - name: Download SSL Certificate
+        run: |
+          curl -o ssl-cert.pem "https://cacerts.digicert.com/DigiCertGlobalRootG2.crt.pem"
+      
+      - name: Test MySQL connection
+        env:
+          MYSQL_PWD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mysql-client
+          mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem -e "SELECT 1;"
+      
+      - name: Apply migrations to Production MySQL (Schema)
+        env:
+          MYSQL_PWD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem smartaidoor-database < migration_script.sql
+        
+      - name: Check if data dump exists and apply it
+        env:
+          MYSQL_PWD: ${{ secrets.DB_PASSWORD }}
+        run: |
+          if [ -f "SmartDoorAIDB_data_dump.sql" ]; then
+            echo "Data dump found in repository root. Applying..."
+            mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem smartaidoor-database < SmartDoorAIDB_data_dump.sql
+          elif [ -f "database/SmartDoorAIDB_data_dump.sql" ]; then
+            echo "Data dump found in database directory. Applying..."
+            mysql -h smartaidoor-database.mysql.database.azure.com -u smartaidoor_database -P 3306 --ssl-mode=REQUIRED --ssl-ca=ssl-cert.pem smartaidoor-database < database/SmartDoorAIDB_data_dump.sql
+          else
+            echo "Data dump not found. Skipping data import."
+          fi
+      
+      - name: Upload migration script as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: migration-script
+          path: migration_script.sql
+
+  build-and-deploy:
+    needs: database-migration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up .NET Core
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      
+      - name: Build with Production configuration
+        run: |
+          dotnet build --configuration Release
+          dotnet publish --configuration Release --output ./publish
+        env:
+          ASPNETCORE_ENVIRONMENT: Production
+      
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      
+      - name: Create appsettings.Production.json
+        run: |
+          if [ ! -f "./publish/appsettings.Production.json" ]; then
+            cp appsettings.Production.json ./publish/appsettings.Production.json
+          fi
+      
+      - name: Log in to ACR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.AZURE_CONTAINER_REGISTRY }}.azurecr.io
+          username: ${{ secrets.AZURE_REGISTRY_USERNAME }}
+          password: ${{ secrets.AZURE_REGISTRY_PASSWORD }}
+      
+      - name: Build and push container image to ACR
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.AZURE_CONTAINER_REGISTRY }}.azurecr.io/${{ env.AZURE_WEB_APP_NAME }}:${{ github.sha }}
+          file: IntelligentDoorManagementSystem.API/Dockerfile
+          build-args: |
+            ASPNETCORE_ENVIRONMENT=Production
+      
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      
+      - name: Deploy to Azure App Service (Container)
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEB_APP_NAME }}
+          images: ${{ env.AZURE_CONTAINER_REGISTRY }}.azurecr.io/${{ env.AZURE_WEB_APP_NAME }}:${{ github.sha }}
+      
+      - name: Configure App Service Environment Variables
+        uses: azure/CLI@v1
+        with:
+          inlineScript: |
+            az webapp config appsettings set --resource-group ${{ env.RESOURCE_GROUP }} --name ${{ env.AZURE_WEB_APP_NAME }} --settings ASPNETCORE_ENVIRONMENT=Production
+      
+      - name: Warmup Application
+        run: |
+          echo "Waiting for application to start..."
+          sleep 30
+          curl -s -o /dev/null -w "%{http_code}" https://${{ env.AZURE_WEB_APP_NAME }}.azurewebsites.net/swagger || true

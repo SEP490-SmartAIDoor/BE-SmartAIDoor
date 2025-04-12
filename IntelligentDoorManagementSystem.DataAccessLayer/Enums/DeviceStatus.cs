@@ -5,5 +5,6 @@ public enum DeviceStatus
     AVAILABLE,
     INSTALLED,
     MAINTENANCE,
-    INACTIVE
+    INACTIVE,
+    OUTOFSTOCK
 }

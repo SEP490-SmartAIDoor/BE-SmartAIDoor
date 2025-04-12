@@ -1,3 +1,4 @@
+using DataAccessLayer.Repositories;
 using DataAccessLayer.RepositoryContracts;
 using DataAccessLayer.RepositoryContracts.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
@@ -25,6 +26,7 @@ public class UnitOfWork : BaseUnitOfWork<ApplicationDbContext>, IUnitOfWork
     public ILocationRepository LocationRepository => GetRepository<ILocationRepository>();
     public ICompanyRepository CompanyRepository => GetRepository<ICompanyRepository>();
     public IDeviceRepository DeviceRepository => GetRepository<IDeviceRepository>();
+    public IDeviceAssignmentRepository DeviceAssignmentRepository => GetRepository<IDeviceAssignmentRepository>();
     public IGateRepository GateRepository => GetRepository<IGateRepository>();
     public IRoomRepository RoomRepository => GetRepository<IRoomRepository>();
     public IGateAssignmentRepository GateAssignmentRepository => GetRepository<IGateAssignmentRepository>();
@@ -33,4 +35,6 @@ public class UnitOfWork : BaseUnitOfWork<ApplicationDbContext>, IUnitOfWork
     public IInvoiceRepository InvoiceRepository => GetRepository<IInvoiceRepository>();
     public IAccessLogRepository AccessLogRepository => GetRepository<IAccessLogRepository>();
     public ICompanyModelRepository CompanyModelRepository => GetRepository<ICompanyModelRepository>();
+    public IOrderSubscriptionRepository OrderSubscriptionRepository => GetRepository<IOrderSubscriptionRepository>();
+    public IFeaturePricingRepository FeaturePricingRepository => GetRepository<IFeaturePricingRepository>();
 }

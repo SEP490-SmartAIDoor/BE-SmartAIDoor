@@ -16,6 +16,7 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Momo;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.Authentication;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.AuthenticationValidator;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.EmployeeValidator;
 
@@ -50,9 +51,15 @@ public static class DependencyInjection
         services.AddScoped<IAccessLogService, AccessLogService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ICompanyAIService, CompanyAIService>();
+        services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IScheduledTrainingService, ScheduledTrainingService>();
         services.AddScoped<AutoDeploymentService>();
+        services.AddScoped<IOrganizationMemberService, OrganizationMemberService>();
         services.AddSingleton<ITrainingEventService, TrainingEventService>();
+        services.AddScoped<IRoomService, RoomService>();
+        services.AddScoped<ISheetsService, GoogleSheetsService>();
+        services.AddScoped<IRequestApprovalService, RequestApprovalService>();
+        services.AddScoped<IFeaturePricingService, FeaturePricingService>();
 
         // HttpContextAccessor
         services.AddHttpContextAccessor();
@@ -69,6 +76,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateCompanyValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateLocationValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateEmployeeRequestValidator>();
+        services.AddValidatorsFromAssemblyContaining<SetForgotPasswordRequestValidator>();
 
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

@@ -59,23 +59,24 @@ public class UserService : IUserService
         );
     }
 
-    public async Task<BaseResponse<UserDetailResponse>> GetByIdAsync(Guid id)
+    public async Task<BaseResponse<UserDetailResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var repository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
         var user = await repository.GetQueryable()
             .AsSplitQuery()
             .Include(u => u.UserRoles.Where(ur => !ur.IsDeleted))
             .ThenInclude(ur => ur.Role)
-            .Include(u => u.Orders)
+            .Include(u => u.Orders.Where(o => !o.IsDeleted)) // Lọc Orders không bị xóa
             .ThenInclude(o => o.OrderSubscriptions)
             .ThenInclude(os => os.Subscription)
-            .Include(u => u.Organizations)
-            .FirstOrDefaultAsync(u => u.Id == id);
+            .Include(u => u.Orders)
+            .ThenInclude(o => o.Payment)
+            .Include(u => u.Organizations.Where(o => !o.IsDeleted)) // Lọc Organizations không bị xóa
+            .ThenInclude(o => o.Companies.Where(c => !c.IsDeleted)) // Lọc Companies không bị xóa
+            .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted, cancellationToken);
 
         if (user == null)
-            return BaseResponse<UserDetailResponse>.ErrorResult("User not found!");
-        if (user.IsDeleted)
-            return BaseResponse<UserDetailResponse>.ErrorResult("User has been deleted!");
+            return BaseResponse<UserDetailResponse>.ErrorResult("User not found or has been deleted!");
 
         var response = _mapper.Map<UserDetailResponse>(user);
         return BaseResponse<UserDetailResponse>.SuccessResult(response, "User retrieved successfully");

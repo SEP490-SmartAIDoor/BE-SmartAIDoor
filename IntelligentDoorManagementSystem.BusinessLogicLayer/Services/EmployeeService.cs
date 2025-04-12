@@ -43,16 +43,16 @@ public class EmployeeService : IEmployeeService
     }
 
     public async Task<BaseListResponse<EmployeeResponseModel>> GetEmployeesByCompanyIdAsync(int pageNumber,
-        int pageSize,
-        string sortBy,
-        string sortDirection, string searchTerm, Guid companyId)
+        int pageSize, string sortBy, string sortDirection, string searchTerm, Guid companyId)
     {
         var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
+        var orderRepository = _unitOfWork.GetRepositoryByEntity<Order>();
+        var companyRepository = _unitOfWork.GetRepositoryByEntity<Company>();
+        var orgMemberRepository = _unitOfWork.GetRepositoryByEntity<OrganizationMember>();
         var currentUserId = GetCurrentUserId();
         var isAdmin = await IsUserAdmin();
-
-        // Lấy thông tin công ty
-        var company = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
+        var currentTime = DateTime.UtcNow;
+        var company = await companyRepository.GetQueryable()
             .AsNoTracking()
             .Include(c => c.Organization)
             .FirstOrDefaultAsync(c => c.Id == companyId && !c.IsDeleted);
@@ -63,15 +63,11 @@ public class EmployeeService : IEmployeeService
         }
 
         var organizationId = company.OrganizationID;
+        var isOwner = company.Organization?.UserID == currentUserId;
 
-        // Kiểm tra người dùng có thuộc tổ chức không (là owner hoặc member)
-        var isOwner = company.Organization.UserID == currentUserId;
-
-        // Kiểm tra quyền xem danh sách nhân viên
         if (!isAdmin && !isOwner)
         {
-            // Kiểm tra xem người dùng có phải là thành viên của tổ chức không
-            var isMember = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+            var isMember = await orgMemberRepository.GetQueryable()
                 .AnyAsync(m => m.OrganizationId == organizationId
                                && m.UserId == currentUserId
                                && m.IsActive
@@ -84,28 +80,82 @@ public class EmployeeService : IEmployeeService
             }
         }
 
-        var query = employeeRepository.GetQueryable();
+        int? maxEmployeesFromSubscription = null;
+
+        var activeCompletedOrder = await orderRepository.GetQueryable()
+            .AsNoTracking()
+            .Include(o => o.OrderSubscriptions)
+            .ThenInclude(os => os.Subscription)
+            .Where(o => o.CompanyId == companyId &&
+                        o.OrderStatus == OrderStatus.COMPLETED &&
+                        o.StartDate <= currentTime &&
+                        o.EndDate >= currentTime)
+            .OrderByDescending(o => o.EndDate)
+            .FirstOrDefaultAsync();
+
+        if (activeCompletedOrder != null &&
+            activeCompletedOrder.OrderSubscriptions != null &&
+            activeCompletedOrder.OrderSubscriptions.Any() &&
+            activeCompletedOrder.OrderSubscriptions.First().Subscription != null)
+        {
+            maxEmployeesFromSubscription = activeCompletedOrder.OrderSubscriptions.First().Subscription.MaxEmployees;
+        }
+
+        var query = employeeRepository.GetQueryable()
+            .Where(e => e.CompanyID == companyId && !e.IsDeleted);
+
         if (!string.IsNullOrWhiteSpace(searchTerm))
-            query = query.Where(e => e.EmployeeName.Contains(searchTerm) || e.PhoneNumber.Contains(searchTerm));
-        query = query.Where(e => e.Company.Id == companyId && e.IsDeleted == false);
-        query = query.OrderByDescending(e => e.CreatedDate);
-        query = query.Include(e => e.EmployeeFaces);
+        {
+            query = query.Where(e => e.EmployeeName.Contains(searchTerm) ||
+                                     (e.PhoneNumber != null && e.PhoneNumber.Contains(searchTerm)) ||
+                                     (e.EmployeeEmail != null && e.EmployeeEmail.Contains(searchTerm)));
+        }
+
         var totalCount = await query.CountAsync();
         if (!string.IsNullOrWhiteSpace(sortBy))
         {
-            sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
-            query = query.OrderBy($"{sortBy} {sortDirection}");
+            var validSortColumns = new[]
+                { "EmployeeName", "EmployeeEmail", "PhoneNumber", "Status", "Position", "CreatedDate" };
+            if (validSortColumns.Contains(sortBy, StringComparer.OrdinalIgnoreCase))
+            {
+                sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
+                query = query.OrderBy($"{sortBy} {sortDirection}");
+            }
+            else
+            {
+                query = query.OrderByDescending(e => e.CreatedDate);
+            }
+        }
+        else
+        {
+            query = query.OrderByDescending(e => e.CreatedDate);
         }
 
-        query = query.Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize);
-        var employees = await query.ToListAsync();
-        var mappedEmployee = _mapper.Map<IEnumerable<EmployeeResponseModel>>(employees);
-        return BaseListResponse<EmployeeResponseModel>.SuccessResult(
-            mappedEmployee.ToList(),
-            totalCount,
-            pageSize,
-            pageNumber,
+        var employeesData = await query
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .Include(e => e.EmployeeFaces)
+            .Select(e => new EmployeeResponseModel
+            {
+                Id = e.Id,
+                CompanyId = e.CompanyID,
+                EmployeeName = e.EmployeeName,
+                EmployeeEmail = e.EmployeeEmail,
+                PhoneNumber = e.PhoneNumber,
+                Status = e.Status,
+                Position = e.Position,
+                MaxEmployee = maxEmployeesFromSubscription,
+                EmployeeFaces = (e.EmployeeFaces != null)
+                    ? e.EmployeeFaces.Select(ef => new EmployeeFaceResponse
+                    {
+                        Id = ef.Id,
+                        FaceImageURL = ef.FaceImageURL,
+                    }).ToList()
+                    : new List<EmployeeFaceResponse>()
+            })
+            .ToListAsync();
+
+        return BaseListResponse<EmployeeResponseModel>.SuccessResult(employeesData, totalCount, pageSize, pageNumber,
             "Lấy danh sách nhân viên thành công"
         );
     }
@@ -114,6 +164,7 @@ public class EmployeeService : IEmployeeService
     {
         var repository = _unitOfWork.GetRepositoryByEntity<Employee>();
         var employee = await repository.GetQueryable()
+            .AsSplitQuery()
             .Include(e => e.EmployeeFaces)
             .Include(e => e.AccessLogs)
             .Include(e => e.EmployeeSchedules.Where(es => es.IsDeleted == false))

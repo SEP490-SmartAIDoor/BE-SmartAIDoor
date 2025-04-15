@@ -27,7 +27,7 @@ namespace BusinessLogicLayer.Services
 
         private readonly ILogger<BaseService<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>>
             _logger;
-
+        private readonly IDistributedCache _cache;
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IValidator<CreateOrUpdateOrganizationRequest> _organizationValidator;
 
@@ -44,13 +44,15 @@ namespace BusinessLogicLayer.Services
             _logger = logger;
             _httpContextAccessor = httpContextAccessor;
             _organizationValidator = organizationValidator;
+            _cache = cache;
         }
 
         public override async Task<BaseResponse<List<OrganizationResponse>>> GetAllAsync(
-        CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default)
         {
             try
             {
+                await InvalidateCache(GetAllItemsCacheKey());
                 var cacheKey = GetAllItemsCacheKey();
                 var organizations = await GetFromCacheOrDatabase<List<OrganizationResponse>>(
                     cacheKey,
@@ -68,14 +70,15 @@ namespace BusinessLogicLayer.Services
 
                         if (!isAdmin)
                         {
-                            // Chỉ lấy các tổ chức mà người dùng là thành viên trong OrganizationMember
+                            // Lấy các tổ chức mà người dùng là thành viên
                             var memberOrgIds = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>()
                                 .GetQueryable()
                                 .Where(m => m.UserId == currentUserId && !m.IsDeleted && m.IsActive)
                                 .Select(m => m.OrganizationId)
                                 .ToListAsync(cancellationToken);
 
-                            query = query.Where(o => memberOrgIds.Contains(o.Id));
+                            // Lấy tổ chức do người dùng tạo HOẶC người dùng là thành viên
+                            query = query.Where(o => o.UserID == currentUserId || memberOrgIds.Contains(o.Id));
                         }
 
                         var orgs = await query
@@ -103,11 +106,28 @@ namespace BusinessLogicLayer.Services
         {
             try
             {
-                // Kiểm tra quyền truy cập tổ chức - cho phép thành viên xem thông tin
-                var hasAccess = await HasAccessToOrganization(id);
-                if (!hasAccess)
+                await InvalidateCache(GetAllItemsCacheKey());
+                // Kiểm tra quyền truy cập tổ chức - cho phép thành viên hoặc người tạo xem thông tin
+                var currentUserId = GetCurrentUserId();
+                var isAdmin = IsUserAdmin();
+
+                if (!isAdmin)
                 {
-                    return BaseResponse<OrganizationResponse>.ErrorResult("Bạn không có quyền truy cập tổ chức này");
+                    var hasAccess = await _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable()
+                        .AnyAsync(o => o.Id == id && o.UserID == currentUserId && !o.IsDeleted);
+
+                    if (!hasAccess)
+                    {
+                        // Nếu không phải người tạo, kiểm tra xem có phải thành viên không
+                        hasAccess = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                            .AnyAsync(m => m.OrganizationId == id && m.UserId == currentUserId &&
+                                          !m.IsDeleted && m.IsActive);
+
+                        if (!hasAccess)
+                        {
+                            return BaseResponse<OrganizationResponse>.ErrorResult("Bạn không có quyền truy cập tổ chức này");
+                        }
+                    }
                 }
 
                 var cacheKey = GetItemCacheKey(id);
@@ -141,16 +161,17 @@ namespace BusinessLogicLayer.Services
         }
 
         public override async Task<BaseListResponse<OrganizationResponse>> GetPagedListAsync(
-        Expression<Func<Organization, bool>> filter = null,
-        string searchTerm = null,
-        string orderBy = null,
-        string includeProperties = null,
-        int pageIndex = 1,
-        int pageSize = 10,
-        CancellationToken cancellationToken = default)
+            Expression<Func<Organization, bool>> filter = null,
+            string searchTerm = null,
+            string orderBy = null,
+            string includeProperties = null,
+            int pageIndex = 1,
+            int pageSize = 10,
+            CancellationToken cancellationToken = default)
         {
             try
             {
+                await InvalidatePagedCache();
                 var cacheKey = GetPagedCacheKey(pageIndex, pageSize, filter?.ToString(), orderBy, searchTerm);
 
                 var pagedResult = await GetFromCacheOrDatabase<BaseListResponse<OrganizationResponse>>(
@@ -169,14 +190,15 @@ namespace BusinessLogicLayer.Services
 
                         if (!isAdmin)
                         {
-                            // Chỉ lấy các tổ chức mà người dùng là thành viên
+                            // Lấy các tổ chức mà người dùng là thành viên
                             var memberOrgIds = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>()
                                 .GetQueryable()
                                 .Where(m => m.UserId == currentUserId && !m.IsDeleted && m.IsActive)
                                 .Select(m => m.OrganizationId)
                                 .ToListAsync(cancellationToken);
 
-                            query = query.Where(o => memberOrgIds.Contains(o.Id));
+                            // Lấy tổ chức do người dùng tạo HOẶC người dùng là thành viên
+                            query = query.Where(o => o.UserID == currentUserId || memberOrgIds.Contains(o.Id));
                         }
 
                         if (!string.IsNullOrWhiteSpace(searchTerm))
@@ -491,6 +513,15 @@ namespace BusinessLogicLayer.Services
                     return true;
                 }
 
+                // Kiểm tra xem người dùng có phải là người tạo tổ chức không
+                var isCreator = await _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable()
+                    .AnyAsync(o => o.Id == organizationId && o.UserID == currentUserId && !o.IsDeleted);
+
+                if (isCreator)
+                {
+                    return true;
+                }
+
                 // Kiểm tra xem người dùng có phải là thành viên của tổ chức không
                 var isMember = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
                     .AnyAsync(m => m.OrganizationId == organizationId &&
@@ -504,8 +535,7 @@ namespace BusinessLogicLayer.Services
             {
                 return false;
             }
-
-            #endregion
         }
+        #endregion
     }
 }

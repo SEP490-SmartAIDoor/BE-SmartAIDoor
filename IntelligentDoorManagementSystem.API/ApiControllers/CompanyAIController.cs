@@ -63,7 +63,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
-        [HttpGet("{companyId}/models")]
+        [HttpGet("{companyId}/company")]
         [Authorize(Roles = "CUSTOMER,ADMIN")]
         public async Task<IActionResult> GetCompanyModels(Guid companyId)
         {

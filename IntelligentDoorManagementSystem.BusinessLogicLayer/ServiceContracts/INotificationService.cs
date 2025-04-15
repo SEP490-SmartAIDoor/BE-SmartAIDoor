@@ -19,4 +19,5 @@ public interface INotificationService
     Task<bool> SendTrainingPartialSuccessNotificationAsync(Guid companyId, Guid modelId, int successCount, int failedCount, List<string> failedEmployees);
     Task<bool> SendTrainingFailedNotificationAsync(Guid companyId, string errorMessage);
     Task<bool> SendModelDeployedNotificationAsync(Guid companyId, Guid modelId);
+    Task<bool> SendAITrainingErrorToAdminAsync(string errorMessage, Guid? companyId = null);
 }

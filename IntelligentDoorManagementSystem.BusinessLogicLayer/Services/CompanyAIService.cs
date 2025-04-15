@@ -110,15 +110,15 @@ namespace BusinessLogicLayer.Services
                 {
                     Id = Guid.NewGuid(),
                     CompanyID = companyId,
-                    ModelName = $"FaceRecognition_{DateTime.UtcNow:yyyyMMdd}",
+                    ModelName = $"FaceRecognition_{DateTime.Now:yyyyMMdd}",
                     Version = modelVersion,
                     ModelPath = string.Empty,
                     Status = ModelStatus.Training,
-                    TrainedDate = DateTime.UtcNow,
+                    TrainedDate = DateTime.Now,
                     TrainingMetrics = string.Empty,
                     TotalFacesCount = 0,
                     TotalEmployeesCount = 0,
-                    CreatedDate = DateTime.UtcNow,
+                    CreatedDate = DateTime.Now,
                     IsDeleted = false
                 };
 
@@ -203,7 +203,7 @@ namespace BusinessLogicLayer.Services
 
                 // Cập nhật tiến trình và thời gian cập nhật
                 metricsData["progress"] = progress;
-                metricsData["last_updated"] = DateTime.UtcNow.ToString("o");
+                metricsData["last_updated"] = DateTime.Now.ToString("o");
 
                 // Lưu lại vào model
                 model.TrainingMetrics = JsonSerializer.Serialize(metricsData);
@@ -381,15 +381,15 @@ namespace BusinessLogicLayer.Services
                     {
                         Id = Guid.NewGuid(),
                         CompanyID = companyId,
-                        ModelName = $"FaceRecognition_{DateTime.UtcNow:yyyyMMdd}",
+                        ModelName = $"FaceRecognition_{DateTime.Now:yyyyMMdd}",
                         Version = result.ModelVersion,
                         ModelPath = result.ModelPath,
                         Status = ModelStatus.Active,
-                        TrainedDate = DateTime.UtcNow,
+                        TrainedDate = DateTime.Now,
                         TrainingMetrics = JsonSerializer.Serialize(metricsObj),
                         TotalFacesCount = result.TotalFacesCount,
                         TotalEmployeesCount = result.TotalEmployeesCount,
-                        CreatedDate = DateTime.UtcNow,
+                        CreatedDate = DateTime.Now,
                         IsDeleted = false
                     };
 
@@ -888,12 +888,32 @@ namespace BusinessLogicLayer.Services
             }
 
             // Check if the user has permission to access this company
-            if (company.Organization.UserID != userId && !IsUserAdmin())
+            if (IsUserAdmin())
             {
-                throw new UnauthorizedAccessException("Bạn không có quyền truy cập vào công ty này");
+                return company;
             }
 
-            return company;
+            // Check if user is the owner of the organization
+            if (company.Organization.UserID == userId)
+            {
+                return company;
+            }
+
+            // Check if user is a member of the organization with appropriate role
+            var isMember = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                .AnyAsync(m => m.OrganizationId == company.OrganizationID &&
+                               m.UserId == userId &&
+                               m.IsActive &&
+                               !m.IsDeleted &&
+                               (m.MemberRole == OrganizationMemberRole.CompanyManager ||
+                                m.MemberRole == OrganizationMemberRole.LocationManager));
+
+            if (isMember)
+            {
+                return company;
+            }
+
+            throw new UnauthorizedAccessException("Bạn không có quyền truy cập vào công ty này");
         }
 
         // Phương thức hỗ trợ để tải file từ local storage

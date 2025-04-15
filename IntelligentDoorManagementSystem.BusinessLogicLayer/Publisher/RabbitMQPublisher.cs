@@ -47,7 +47,7 @@ namespace BusinessLogicLayer.Publisher
                 CompanyId = companyId,
                 ModelId = modelId
             };
-            return Publish("ai_model_deployed", payload);
+            return PublishToExchange("model.deployment.exchange", "", payload);
         }
 
         private bool Publish(string queueName, object message)
@@ -84,6 +84,46 @@ namespace BusinessLogicLayer.Publisher
             catch (Exception ex)
             {
                 _logger.LogError(ex, $"Failed to publish message to {queueName}");
+                return false;
+            }
+        }
+
+        private bool PublishToExchange(string exchangeName, string routingKey, object message)
+        {
+            try
+            {
+                var factory = new ConnectionFactory()
+                {
+                    HostName = _configuration["RabbitMQ:Hostname"],
+                    UserName = _configuration["RabbitMQ:Username"],
+                    Password = _configuration["RabbitMQ:Password"],
+                    Port = int.Parse(_configuration["RabbitMQ:Port"]),
+                    RequestedConnectionTimeout = TimeSpan.FromSeconds(5)
+                };
+
+                using var connection = factory.CreateConnection();
+                using var channel = connection.CreateModel();
+
+                // Khai báo exchange, ví dụ kiểu fanout
+                channel.ExchangeDeclare(exchange: exchangeName, type: ExchangeType.Fanout, durable: true);
+
+                var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message));
+
+                // Publish message lên exchange với routing key (rỗng ở fanout)
+                channel.BasicPublish(exchange: exchangeName, routingKey: routingKey, basicProperties: null, body: body);
+
+                _logger.LogInformation($"Published message to exchange '{exchangeName}' with payload: {JsonSerializer.Serialize(message)}");
+
+                return true;
+            }
+            catch (BrokerUnreachableException ex)
+            {
+                _logger.LogError(ex, $"RabbitMQ broker unreachable when publishing to exchange '{exchangeName}'");
+                return false;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Failed to publish message to exchange '{exchangeName}'");
                 return false;
             }
         }

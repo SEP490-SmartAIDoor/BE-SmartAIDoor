@@ -37,10 +37,10 @@ public class NotificationService : INotificationService
     {
         try
         {
-            _logger.LogInformation("Starting subscription expiration check at {Time}", DateTime.UtcNow);
+            _logger.LogInformation("Starting subscription expiration check at {Time}", DateTime.Now);
 
             var orderRepo = _unitOfWork.GetRepositoryByEntity<Order>();
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
 
             const int batchSize = 100;
             var skip = 0;
@@ -70,7 +70,7 @@ public class NotificationService : INotificationService
             }
 
             await _unitOfWork.SaveChangesAsync();
-            _logger.LogInformation("Completed subscription expiration check at {Time}", DateTime.UtcNow);
+            _logger.LogInformation("Completed subscription expiration check at {Time}", DateTime.Now);
         }
         catch (Exception ex)
         {
@@ -345,7 +345,7 @@ public class NotificationService : INotificationService
                 Message = message,
                 IsRead = false,
                 IsDismissed = false,
-                CreatedDate = DateTime.UtcNow,
+                CreatedDate = DateTime.Now,
                 IsDeleted = false
             };
 
@@ -504,6 +504,78 @@ public class NotificationService : INotificationService
         }
     }
 
+    public async Task<bool> SendAITrainingErrorToAdminAsync(string errorMessage, Guid? companyId = null)
+    {
+        try
+        {
+            // Tìm người dùng Admin
+            var adminRole = await _unitOfWork.GetRepositoryByEntity<Role>().GetQueryable()
+                .FirstOrDefaultAsync(r => r.RoleName == "ADMIN");
+
+            if (adminRole == null)
+            {
+                _logger.LogError("Admin role not found");
+                return false;
+            }
+
+            var adminUser = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>().GetQueryable()
+                .FirstOrDefaultAsync(u => u.UserRoles.Any(ur => ur.RoleID == adminRole.Id));
+
+            if (adminUser == null)
+            {
+                _logger.LogError("No admin user found");
+                return false;
+            }
+
+            // Làm sạch thông báo lỗi
+            string cleanedErrorMessage = errorMessage.Length > 200
+                ? errorMessage.Substring(0, 200) + "..."
+                : errorMessage;
+
+            string title = "Lỗi Đào Tạo Mô Hình AI";
+            string message = "Đã xảy ra lỗi trong quá trình đào tạo mô hình AI: " + cleanedErrorMessage;
+
+            // Nếu có companyId, thêm thông tin công ty vào thông báo
+            if (companyId.HasValue)
+            {
+                var company = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
+                    .FirstOrDefaultAsync(c => c.Id == companyId.Value);
+
+                if (company != null)
+                {
+                    message += $"\nCông ty: {company.CompanyName}";
+                }
+            }
+
+            var notificationRepository = _unitOfWork.GetRepositoryByEntity<Notification>();
+
+            var notification = new Notification
+            {
+                Id = Guid.NewGuid(),
+                UserId = adminUser.Id,
+                NotificationType = NotificationType.General,
+                Title = title,
+                Message = message,
+                IsRead = false,
+                IsDismissed = true,
+                CreatedDate = DateTime.Now,
+                IsDeleted = false,
+                EndDate = DateTime.Now.AddDays(30) // Thông báo tồn tại trong 30 ngày
+            };
+
+            await notificationRepository.AddAsync(notification);
+            await _unitOfWork.SaveChangesAsync();
+
+            _logger.LogInformation($"AI Training Error Notification sent to admin user {adminUser.Id}");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send AI training error notification to admin");
+            return false;
+        }
+    }
+
     private async Task CreateNotificationAsync(ApplicationUser user, NotificationType notificationType, string title,
         string message, Guid? orderId = null)
     {
@@ -516,11 +588,11 @@ public class NotificationService : INotificationService
             NotificationType = notificationType,
             Title = title,
             Message = message,
-            CreatedDate = DateTime.UtcNow,
+            CreatedDate = DateTime.Now,
             IsRead = false,
             EndDate = notificationType == NotificationType.SubscriptionExpiringSoon
-                ? DateTime.UtcNow.AddDays(8)
-                : DateTime.UtcNow.AddDays(30)
+                ? DateTime.Now.AddDays(8)
+                : DateTime.Now.AddDays(30)
         };
 
         await notificationRepo.AddAsync(notification);

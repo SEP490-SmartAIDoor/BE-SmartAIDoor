@@ -40,7 +40,7 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
         _repository = _unitOfWork.GetRepositoryByEntity<TEntity>();
         _cache = cache;
         _entityName = typeof(TEntity).Name.ToLower();
-        _cacheExpiration = cacheExpiration ?? TimeSpan.FromMinutes(30);
+        _cacheExpiration = cacheExpiration ?? TimeSpan.FromMinutes(1);
         _jsonSettings = new JsonSerializerSettings
         {
             ReferenceLoopHandling = ReferenceLoopHandling.Ignore,
@@ -198,7 +198,7 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
 
                     if (!string.IsNullOrWhiteSpace(searchTerm))
                     {
-                        // Lưu ý: Đoạn này bạn cần override trong các service con 
+                        // Lưu ý: Đoạn này bạn cần override trong các service con
                         // vì mỗi entity sẽ có các trường search khác nhau
                         searchTerm = searchTerm.Trim().ToLower();
                         Expression<Func<TEntity, bool>> searchFilter = BuildSearchTermFilter(searchTerm);
@@ -522,20 +522,63 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
     {
         try
         {
-            var pattern = $"paged_{_entityName}_*";
-            var tasks = new List<Task>();
+            // Thay vì tìm kiếm key theo pattern (không hiệu quả với Redis),
+            // hãy sử dụng một danh sách các key đã được lưu trữ
 
-            // Get all existing keys that match the pattern
-            var keys = await GetCacheKeysByPattern(pattern);
+            // Ví dụ: Sử dụng một key chung để lưu trữ các key cache của entity
+            string entityCacheKeysKey = $"{_entityName}_cache_keys";
 
-            if (keys.Any())
+            // Lấy danh sách các key
+            var cachedKeys = await _cache.GetStringAsync(entityCacheKeysKey);
+
+            if (!string.IsNullOrEmpty(cachedKeys))
             {
-                await InvalidateCache(keys.ToArray());
+                var keys = JsonConvert.DeserializeObject<List<string>>(cachedKeys);
+
+                if (keys != null && keys.Any())
+                {
+                    await InvalidateCache(keys.ToArray());
+
+                    // Xóa danh sách key sau khi invalidate
+                    await _cache.RemoveAsync(entityCacheKeysKey);
+                }
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error invalidating paged cache for {EntityType}", typeof(TEntity).Name);
+        }
+    }
+
+    // Khi set cache, thêm key vào danh sách
+    protected async Task AddCacheKey(string cacheKey)
+    {
+        try
+        {
+            string entityCacheKeysKey = $"{_entityName}_cache_keys";
+
+            // Lấy danh sách hiện tại
+            var cachedKeys = await _cache.GetStringAsync(entityCacheKeysKey);
+            var keys = string.IsNullOrEmpty(cachedKeys)
+                ? new List<string>()
+                : JsonConvert.DeserializeObject<List<string>>(cachedKeys);
+
+            // Thêm key mới nếu chưa tồn tại
+            if (keys != null && !keys.Contains(cacheKey))
+            {
+                keys.Add(cacheKey);
+
+                // Lưu lại danh sách
+                await _cache.SetStringAsync(
+                    entityCacheKeysKey,
+                    JsonConvert.SerializeObject(keys),
+                    new DistributedCacheEntryOptions().SetAbsoluteExpiration(TimeSpan.FromDays(1))
+                );
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error adding cache key for {EntityType}", typeof(TEntity).Name);
         }
     }
 

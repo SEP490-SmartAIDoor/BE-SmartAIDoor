@@ -15,9 +15,5 @@ public class AssignDeviceToCustomerRequestValidator : AbstractValidator<AssignDe
 
         RuleFor(x => x.CompanyId)
             .NotEmpty().WithMessage("DeviceID là bắt buộc");
-
-        RuleFor(x => x.Quantity)
-            .NotEmpty().WithMessage("Số lượng là bắt buộc")
-            .GreaterThan(0).WithMessage("Số lượng phải lớn hơn 0");
     }
 }

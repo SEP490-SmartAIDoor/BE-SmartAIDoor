@@ -221,14 +221,14 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
         }
     }
 
-    [HttpPost]
+    [HttpPost("batch")]
     [Authorize(Roles = "ADMIN")]
-    public override async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> Create(
-        [FromBody] CreateOrUpdateDeviceRequest request)
+    public async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> Create(
+        [FromBody] List<CreateOrUpdateDeviceRequest> request)
     {
         try
         {
-            var response = await _service.CreateAsync(request);
+            var response = await _deviceService.CreateBatchAsync(request);
             if (!response.Success)
                 return BadRequest(response);
 

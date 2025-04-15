@@ -15,8 +15,6 @@ public class DeviceMappingProfile : Profile
             .ForMember(dest => dest.Id, opt => opt.Ignore())
             .ForMember(dest => dest.Status,
                 opt => opt.MapFrom(src => src.Status ?? DeviceStatus.AVAILABLE))
-            .ForMember(dest => dest.TotalQuantity,
-                opt => opt.MapFrom(src => src.Quantity))
             .ForMember(dest => dest.IsDeleted,
                 opt => opt.MapFrom(src => false))
             .ForMember(dest => dest.CreatedDate,
@@ -37,14 +35,12 @@ public class DeviceMappingProfile : Profile
                 opt => opt.MapFrom(src => src.Manufacturer))
             .ForMember(dest => dest.Model,
                 opt => opt.MapFrom(src => src.Model))
+            .ForMember(dest => dest.CreatedDate,
+                opt => opt.MapFrom(src => src.CreatedDate))
             .ForMember(dest => dest.Status,
                 opt => opt.MapFrom(src => src.Status))
             .ForMember(dest => dest.ManufactureDate,
                 opt => opt.MapFrom(src => src.ManufactureDate))
-            .ForMember(dest => dest.TotalQuantity,
-                opt => opt.MapFrom(src => src.TotalQuantity))
-            .ForMember(dest => dest.TotalAssigned,
-                opt => opt.MapFrom(src => src.GateDevices.Sum(da => da.AssignedQuantity)))
             .ForMember(dest => dest.DeviceAssignments,
                 opt => opt.MapFrom(src => src.GateDevices));
 
@@ -63,8 +59,6 @@ public class DeviceMappingProfile : Profile
                 opt => opt.MapFrom(src => src.Gate.RoomGates.SingleOrDefault().Room.Location.Company.CompanyName))
             .ForMember(dest => dest.OrganizationName,
                 opt => opt.MapFrom(src => src.Gate.RoomGates.SingleOrDefault().Room.Location.Company.Organization.OrganizationName))
-            .ForMember(dest => dest.AssignedQuantity,
-                opt => opt.MapFrom(src => src.AssignedQuantity))
             .ForMember(dest => dest.StartDate,
                 opt => opt.MapFrom(src => src.StartDate))
             .ForMember(dest => dest.EndDate,

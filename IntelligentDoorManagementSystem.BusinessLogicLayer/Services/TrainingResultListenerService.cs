@@ -31,10 +31,10 @@ namespace BusinessLogicLayer.Services
 
             var factory = new ConnectionFactory()
             {
-                HostName = config["RabbitMQ:Hostname"] ?? "localhost",
-                Port = int.Parse(config["RabbitMQ:Port"] ?? "5672"),
-                UserName = config["RabbitMQ:Username"] ?? "guest",
-                Password = config["RabbitMQ:Password"] ?? "guest"
+                HostName = config["RabbitMQ:Hostname"],
+                Port = int.Parse(config["RabbitMQ:Port"]),
+                UserName = config["RabbitMQ:Username"],
+                Password = config["RabbitMQ:Password"]
             };
 
             _connection = factory.CreateConnection();
@@ -74,8 +74,8 @@ namespace BusinessLogicLayer.Services
                             ModelVersion = result.Result.ModelVersion,
                             ModelPath = result.Result.ModelPath,
                             Metrics = JsonSerializer.Serialize(result.Result.Metrics ?? new Dictionary<string, object>()),
-                            TotalFacesCount = 0,
-                            TotalEmployeesCount = 0,
+                            TotalFacesCount = result.Result.TotalFacesCount,
+                            TotalEmployeesCount = result.Result.TotalEmployeesCount,
                             FaceResults = new List<object>()
                         });
 

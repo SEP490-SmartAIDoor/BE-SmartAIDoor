@@ -215,7 +215,7 @@ namespace BusinessLogicLayer.Services
                 // Kiểm tra quyền truy cập (Chỉ Owner và Admin)
                 if (!await HasAccessPermission(face.EmployeeID))
                 {
-                    return BaseResponse<EmployeeFaceResponse>.ErrorResult("Bạn không có quyền cập nhật thông tin khuôn mặt nhân viên này");
+                    return BaseResponse<EmployeeFaceResponse>.ErrorResult("Bạn không có quyền cập nhật thông tin khuôn mặt nhân viên này. Chỉ Admin, Chủ sở hữu tổ chức hoặc Quản lý công ty mới có quyền này.");
                 }
 
                 face.Status = newStatus;
@@ -277,7 +277,7 @@ namespace BusinessLogicLayer.Services
                         if (!hasAccess)
                         {
                             return BaseListResponse<EmployeeFaceResponse>.ErrorResult(
-                                "Bạn không có quyền truy cập thông tin nhân viên này");
+                                "Bạn không có quyền truy cập thông tin nhân viên này. Chỉ Admin, Chủ sở hữu tổ chức hoặc Quản lý công ty mới có quyền này.");
                         }
                     }
 
@@ -395,10 +395,9 @@ namespace BusinessLogicLayer.Services
         {
             try
             {
-                // Kiểm tra quyền truy cập (Chỉ Owner và Admin)
                 if (!await HasAccessPermission(employeeId))
                 {
-                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Bạn không có quyền phê duyệt/từ chối khuôn mặt cho nhân viên này");
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Bạn không có quyền phê duyệt/từ chối khuôn mặt cho nhân viên này. Chỉ Admin, Chủ sở hữu tổ chức hoặc Quản lý công ty mới có quyền này.");
                 }
 
                 if (status != FaceStatus.Active && status != FaceStatus.Failed)
@@ -677,7 +676,20 @@ namespace BusinessLogicLayer.Services
                     return false;
                 }
 
-                return employee.Company.Organization.UserID == currentUserId;
+                // Nếu người dùng là owner của tổ chức
+                if (employee.Company.Organization.UserID == currentUserId)
+                {
+                    return true;
+                }
+
+                // Kiểm tra xem người dùng có phải là Company Manager của tổ chức này không
+                var isCompanyManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                    .AnyAsync(om => om.UserId == currentUserId
+                        && om.OrganizationId == employee.Company.OrganizationID
+                        && om.MemberRole == OrganizationMemberRole.CompanyManager
+                        && om.IsActive);
+
+                return isCompanyManager;
             }
             catch (Exception ex)
             {

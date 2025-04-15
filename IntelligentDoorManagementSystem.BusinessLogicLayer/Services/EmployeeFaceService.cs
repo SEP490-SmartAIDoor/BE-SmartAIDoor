@@ -4,6 +4,7 @@ using Azure.Storage.Blobs.Models;
 using BusinessLogicLayer.Models.Requests.EmployeeFaceRequest;
 using BusinessLogicLayer.Models.Responses.EmployeeFaceResponse;
 using BusinessLogicLayer.ServiceContracts;
+using DataAccessLayer.Entities;
 using DataAccessLayer.Enums;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -28,6 +29,7 @@ namespace BusinessLogicLayer.Services
         private const int MaxFileSizeInBytes = 2 * 1024 * 1024; // 2MB
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IScheduledTrainingService _scheduledTrainingService;
+        private readonly IMessageQueueService _messageQueueService;
 
         public EmployeeFaceService(
             IUnitOfWork unitOfWork,
@@ -35,17 +37,20 @@ namespace BusinessLogicLayer.Services
             IConfiguration configuration,
             ILogger<EmployeeFaceService> logger,
             IHttpContextAccessor httpContextAccessor,
-            IScheduledTrainingService scheduledTrainingService
+            IScheduledTrainingService scheduledTrainingService,
+            IMessageQueueService messageQueueService
             )
         {
             _unitOfWork = unitOfWork;
             _mapper = mapper;
             _logger = logger;
+            _httpContextAccessor = httpContextAccessor;
+            _scheduledTrainingService = scheduledTrainingService;
+            _messageQueueService = messageQueueService;
+
             var connectionString = configuration["AzureStorage:ConnectionString"];
             _containerName = configuration["AzureStorage:TrainingImagesContainer"];
             _blobServiceClient = new BlobServiceClient(connectionString);
-            _httpContextAccessor = httpContextAccessor;
-            _scheduledTrainingService = scheduledTrainingService;
         }
 
         private bool IsValidImage(IFormFile file)
@@ -210,7 +215,7 @@ namespace BusinessLogicLayer.Services
                 // Kiểm tra quyền truy cập (Chỉ Owner và Admin)
                 if (!await HasAccessPermission(face.EmployeeID))
                 {
-                    return BaseResponse<EmployeeFaceResponse>.ErrorResult("Bạn không có quyền cập nhật thông tin khuôn mặt nhân viên này");
+                    return BaseResponse<EmployeeFaceResponse>.ErrorResult("Bạn không có quyền cập nhật thông tin khuôn mặt nhân viên này. Chỉ Admin, Chủ sở hữu tổ chức hoặc Quản lý công ty mới có quyền này.");
                 }
 
                 face.Status = newStatus;
@@ -272,7 +277,7 @@ namespace BusinessLogicLayer.Services
                         if (!hasAccess)
                         {
                             return BaseListResponse<EmployeeFaceResponse>.ErrorResult(
-                                "Bạn không có quyền truy cập thông tin nhân viên này");
+                                "Bạn không có quyền truy cập thông tin nhân viên này. Chỉ Admin, Chủ sở hữu tổ chức hoặc Quản lý công ty mới có quyền này.");
                         }
                     }
 
@@ -390,10 +395,9 @@ namespace BusinessLogicLayer.Services
         {
             try
             {
-                // Kiểm tra quyền truy cập (Chỉ Owner và Admin)
                 if (!await HasAccessPermission(employeeId))
                 {
-                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Bạn không có quyền phê duyệt/từ chối khuôn mặt cho nhân viên này");
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Bạn không có quyền phê duyệt/từ chối khuôn mặt cho nhân viên này. Chỉ Admin, Chủ sở hữu tổ chức hoặc Quản lý công ty mới có quyền này.");
                 }
 
                 if (status != FaceStatus.Active && status != FaceStatus.Failed)
@@ -558,13 +562,13 @@ namespace BusinessLogicLayer.Services
                 {
                     try
                     {
-                        // Trigger the employee faces approved event
-                        var jobId = _scheduledTrainingService.ScheduleTraining(employee.CompanyID);
-                        _logger.LogInformation($"Triggered employee faces approved event for company {employee.CompanyID}");
+                        _scheduledTrainingService.ScheduleTraining(employee.CompanyID);
+
+                        _logger.LogInformation($"[RabbitMQ] Training request published for company {employee.CompanyID}");
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, $"Failed to trigger training event after face approval for company {employee.CompanyID}");
+                        _logger.LogError(ex, $"[RabbitMQ] Failed to publish training request for company {employee.CompanyID}");
                     }
                 }
 
@@ -672,7 +676,20 @@ namespace BusinessLogicLayer.Services
                     return false;
                 }
 
-                return employee.Company.Organization.UserID == currentUserId;
+                // Nếu người dùng là owner của tổ chức
+                if (employee.Company.Organization.UserID == currentUserId)
+                {
+                    return true;
+                }
+
+                // Kiểm tra xem người dùng có phải là Company Manager của tổ chức này không
+                var isCompanyManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                    .AnyAsync(om => om.UserId == currentUserId
+                        && om.OrganizationId == employee.Company.OrganizationID
+                        && om.MemberRole == OrganizationMemberRole.CompanyManager
+                        && om.IsActive);
+
+                return isCompanyManager;
             }
             catch (Exception ex)
             {

@@ -423,7 +423,7 @@ public class EmployeeService : IEmployeeService
             if (employee == null)
             {
                 return BaseResponse<EmployeeAccessResponse>.ErrorResult(
-                    "Không tìm thấy nhân viên hoặc nhân viên đã bị xóa!");
+                    "We cannot recognize the face in our system!");
             }
 
             // Check if employee status is active
@@ -448,7 +448,7 @@ public class EmployeeService : IEmployeeService
             var gate = await gateRepository.GetById(gateId);
             if (gate == null)
             {
-                return BaseResponse<EmployeeAccessResponse>.ErrorResult("Không tìm thấy thông tin cửa!");
+                return BaseResponse<EmployeeAccessResponse>.ErrorResult("Cannot find the gate in our system!");
             }
 
             // Check employee schedule for today
@@ -510,7 +510,7 @@ public class EmployeeService : IEmployeeService
             if (hasAccessPermission)
             {
                 return BaseResponse<EmployeeAccessResponse>.SuccessResult(accessResponse,
-                    "Nhân viên có quyền truy cập cửa");
+                    "You have access permission");
             }
             else
             {

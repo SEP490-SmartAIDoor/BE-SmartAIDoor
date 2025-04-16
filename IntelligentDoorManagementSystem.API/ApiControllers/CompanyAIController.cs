@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.StaticFiles;
-using IntelligentDoorManagementSystem.API.Hubs;
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -17,27 +16,18 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
     [Route("api/models")]
     public class CompanyAIController : ControllerBase
     {
-        private readonly IHubContext<AITrainingHub> _trainingHubContext;
-        private readonly IHubContext<ModelUpdateHub> _modelUpdateHubContext;
         private readonly ICompanyAIService _companyAIService;
-        private readonly ITrainingEventService _trainingEventService;
         private readonly ILogger<CompanyAIController> _logger;
         private readonly IConfiguration _configuration;
 
         public CompanyAIController(
-            IHubContext<AITrainingHub> trainingHubContext,
-            IHubContext<ModelUpdateHub> modelUpdateHubContext,
             ICompanyAIService companyAIService,
-            ITrainingEventService trainingEventService,
             ILogger<CompanyAIController> logger,
             IConfiguration configuration)
         {
-            _trainingHubContext = trainingHubContext;
-            _modelUpdateHubContext = modelUpdateHubContext;
             _companyAIService = companyAIService;
             _logger = logger;
             _configuration = configuration;
-            _trainingEventService = trainingEventService;
         }
 
         [HttpPost("{companyId}/train")]
@@ -73,7 +63,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
-        [HttpGet("{companyId}/models")]
+        [HttpGet("{companyId}/company")]
         [Authorize(Roles = "CUSTOMER,ADMIN")]
         public async Task<IActionResult> GetCompanyModels(Guid companyId)
         {

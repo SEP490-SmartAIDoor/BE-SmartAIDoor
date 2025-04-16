@@ -18,10 +18,8 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using StackExchange.Redis;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
-using IntelligentDoorManagementSystem.API.Hubs;
 using Hangfire.Dashboard;
 using Hangfire.Redis.StackExchange;
-using IntelligentDoorManagementSystem.API.Services;
 using Microsoft.OpenApi.Any;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -44,8 +42,6 @@ builder.Services.AddStackExchangeRedisCache(options =>
         AbortOnConnectFail = false
     };
 });
-
-builder.Services.AddHostedService<TrainingNotificationService>();
 
 // Đăng ký IConnectionMultiplexer để sử dụng chung
 builder.Services.AddSingleton<IConnectionMultiplexer>(provider =>
@@ -182,8 +178,6 @@ app.UseRouting();
 app.UseCors("corspolicy");
 
 app.MapHub<AccessLogHub>("/accessLogHub");
-app.MapHub<AITrainingHub>("/ai-training-hub");
-app.MapHub<ModelUpdateHub>("/hubs/modelupdate");
 
 app.UseSwagger();
 app.UseSwaggerUI();

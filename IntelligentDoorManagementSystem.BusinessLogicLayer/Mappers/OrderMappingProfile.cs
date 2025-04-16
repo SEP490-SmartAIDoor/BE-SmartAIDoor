@@ -5,6 +5,7 @@ using BusinessLogicLayer.Models.Responses.OrderResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.OrganizationResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace BusinessLogicLayer.Mappers
 {
@@ -36,7 +37,13 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.TotalMaxEmployees,
                     opt => opt.MapFrom(src => src.OrderSubscriptions.Sum(os => os.Subscription.MaxEmployees)))
                 .ForMember(dest => dest.TotalDevices,
-                    opt => opt.MapFrom(src => src.OrderSubscriptions.Sum(os => os.Subscription.DeviceCount)));
+                    opt => opt.MapFrom(src => src.OrderSubscriptions.Sum(os => os.Subscription.DeviceCount)))
+                .ForMember(dest => dest.MonthlyPrice, opt => opt.MapFrom((src, dest, _, context) =>
+                {
+                    double devicePrice = context.Items.ContainsKey("DevicePrice") ? (double)context.Items["DevicePrice"] : 0;
+                    double monthlyPrice = src.TotalPrice - (src.TotalDevices * devicePrice);
+                    return monthlyPrice < 0 ? 0 : monthlyPrice;
+                }));
 
             CreateMap<Company, CompanyResponse>();
 

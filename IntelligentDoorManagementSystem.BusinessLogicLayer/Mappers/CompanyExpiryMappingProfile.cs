@@ -9,8 +9,7 @@ using System.Collections.Generic;
 using System.Linq;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse;
 using OrderResponse = BusinessLogicLayer.Models.Responses.OrderResponse.OrderResponse;
-using SubscriptionResponse =
-    SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription.SubscriptionResponse;
+using SubscriptionResponse = SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription.SubscriptionResponse;
 
 namespace BusinessLogicLayer.Mappers
 {
@@ -51,7 +50,21 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.SubscriptionType, opt => opt.MapFrom(src => src.SubscriptionType))
                 .ForMember(dest => dest.DeviceCount, opt => opt.MapFrom(src => src.DeviceCount))
                 .ForMember(dest => dest.BasePrice, opt => opt.MapFrom(src => src.BasePrice))
-                .ForMember(dest => dest.DurationMonths, opt => opt.MapFrom(src => src.DurationMonths));
+                .ForMember(dest => dest.DurationMonths, opt => opt.MapFrom(src => src.DurationMonths))
+                .ForMember(dest => dest.Code, opt => opt.MapFrom(src => src.Code))
+                .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description))
+                .ForMember(dest => dest.IsDeleted, opt => opt.MapFrom(src => src.IsDeleted))
+                .ForMember(dest => dest.CreatedDate, opt => opt.MapFrom(src => src.CreatedDate))
+                .ForMember(dest => dest.CreatedBy, opt => opt.MapFrom(src => src.CreatedBy))
+                .ForMember(dest => dest.LastUpdatedBy, opt => opt.MapFrom(src => src.LastUpdatedBy))
+                .ForMember(dest => dest.CompanyTypeID, opt => opt.MapFrom(src => src.CompanyTypeID))
+                .ForMember(dest => dest.CompanyType, opt => opt.MapFrom(src => src.CompanyType))
+                .ForMember(dest => dest.MonthlyPrice, opt => opt.MapFrom((src, dest, _, context) =>
+                {
+                    double devicePrice = context.Items.ContainsKey("DevicePrice") ? (double)context.Items["DevicePrice"] : 0;
+                    double monthlyPrice = src.BasePrice - (src.DeviceCount * devicePrice);
+                    return monthlyPrice < 0 ? 0 : monthlyPrice;
+                }));
 
             // Map Company to CompanyExpiryResponse
             CreateMap<Company, CompanyExpiryResponse>()
@@ -64,8 +77,7 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.CreatedDate, opt => opt.MapFrom(src => src.CreatedDate ?? DateTime.UtcNow))
                 .ForMember(dest => dest.CreatedBy, opt => opt.MapFrom(src => src.CreatedBy ?? string.Empty))
                 .ForMember(dest => dest.IsDeleted, opt => opt.MapFrom(src => src.IsDeleted))
-                .ForMember(dest => dest.LastUpdatedDate,
-                    opt => opt.MapFrom(src => src.LastUpdatedDate ?? DateTime.UtcNow))
+                .ForMember(dest => dest.LastUpdatedDate, opt => opt.MapFrom(src => src.LastUpdatedDate ?? DateTime.UtcNow))
                 .ForMember(dest => dest.LastUpdatedBy, opt => opt.MapFrom(src => src.LastUpdatedBy ?? string.Empty))
                 .ForMember(dest => dest.Orders, opt => opt.MapFrom(src => src.Orders ?? new List<Order>()));
 
@@ -98,7 +110,13 @@ namespace BusinessLogicLayer.Mappers
                     src.OrderSubscriptions.Where(os => os.Subscription != null)
                         .Select(os => os.Subscription).ToList() :
                     new List<Subscription>()))
-                .ForMember(dest => dest.Payment, opt => opt.MapFrom(src => src.Payment));
+                .ForMember(dest => dest.Payment, opt => opt.MapFrom(src => src.Payment))
+                .ForMember(dest => dest.MonthlyPrice, opt => opt.MapFrom((src, dest, _, context) =>
+                {
+                    double devicePrice = context.Items.ContainsKey("DevicePrice") ? (double)context.Items["DevicePrice"] : 0;
+                    double monthlyPrice = src.TotalPrice - (src.TotalDevices * devicePrice);
+                    return monthlyPrice < 0 ? 0 : monthlyPrice;
+                }));
         }
     }
 }

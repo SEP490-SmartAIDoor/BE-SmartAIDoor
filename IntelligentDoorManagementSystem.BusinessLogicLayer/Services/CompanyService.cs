@@ -8,6 +8,7 @@ using BusinessLogicLayer.Models.Responses.CompanyResponse;
 using BusinessLogicLayer.ServiceContracts;
 using DataAccessLayer.Entities;
 using DataAccessLayer.Enums;
+using DataAccessLayer.Repositories;
 using DataAccessLayer.RepositoryContracts;
 using FluentValidation;
 using Microsoft.AspNetCore.Http;
@@ -166,8 +167,12 @@ namespace BusinessLogicLayer.Services
                     cacheKey,
                     async () =>
                     {
-                        var query = BuildBaseQuery()
+                        var query = _repository.GetQueryable()
+                            .AsSplitQuery()
                             .AsNoTracking()
+                            .Include(c => c.Organization)
+                            .Include(c => c.CompanyType)
+                            .Include(c => c.Location)
                             .Where(c => !c.IsDeleted);
 
                         if (!IsUserAdmin())
@@ -197,12 +202,28 @@ namespace BusinessLogicLayer.Services
                         // Apply ordering
                         query = ApplySorting(query, orderBy);
 
-                        // Apply pagination
-                        var companies = await query
-                            .Skip((pageIndex - 1) * pageSize)
-                            .Take(pageSize)
-                            .Select(c => _mapper.Map<CompanyResponse>(c))
-                            .ToListAsync(cancellationToken);
+                        // Apply pagination and map
+                        List<CompanyResponse> companies;
+                        try
+                        {
+                            var companyEntities = await query
+                                .Skip((pageIndex - 1) * pageSize)
+                                .Take(pageSize)
+                                .ToListAsync(cancellationToken);
+
+                            _logger.LogInformation(
+                                "Retrieved {CompanyCount} companies for paged list (page {PageIndex}, size {PageSize})",
+                                companyEntities.Count, pageIndex, pageSize);
+
+                            companies = _mapper.Map<List<CompanyResponse>>(companyEntities);
+                        }
+                        catch (AutoMapperMappingException ex)
+                        {
+                            _logger.LogError(ex,
+                                "AutoMapper failed to map List<Company> to List<CompanyResponse> in GetPagedListAsync. Inner exception: {InnerException}",
+                                ex.InnerException?.Message);
+                            throw;
+                        }
 
                         return BaseListResponse<CompanyResponse>.SuccessResult(
                             data: companies,
@@ -217,7 +238,7 @@ namespace BusinessLogicLayer.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error in GetPagedListAsync for Company");
-                return BaseListResponse<CompanyResponse>.ErrorResult("Error retrieving paged company list");
+                return BaseListResponse<CompanyResponse>.ErrorResult("Lỗi khi truy xuất danh sách công ty phân trang.");
             }
         }
 
@@ -575,14 +596,40 @@ namespace BusinessLogicLayer.Services
                     .ToListAsync();
 
                 var filteredCompanies = FilterCompaniesWithExpiringSubscriptions(companies, today);
-                var responses = _mapper.Map<List<CompanyExpiryResponse>>(filteredCompanies);
+                if (!filteredCompanies.Any())
+                {
+                    return BaseResponse<List<CompanyExpiryResponse>>.SuccessResult(new List<CompanyExpiryResponse>());
+                }
+
+                var deviceFeature = await _unitOfWork
+                    .GetRepository<IFeaturePricingRepository>()
+                    .GetQueryable()
+                    .FirstOrDefaultAsync(fp => fp.FeatureType == FeatureType.Device && !fp.IsDeleted);
+
+                if (deviceFeature == null)
+                {
+                    return BaseResponse<List<CompanyExpiryResponse>>.ErrorResult(
+                        "Không thể tính giá hàng tháng vì thiếu thông tin FeaturePricing cho thiết bị.");
+                }
+
+                List<CompanyExpiryResponse> responses;
+                try
+                {
+                    responses = _mapper.Map<List<CompanyExpiryResponse>>(filteredCompanies,
+                        opts => { opts.Items["DevicePrice"] = deviceFeature.Price; });
+                }
+                catch (AutoMapperMappingException ex)
+                {
+                    return BaseResponse<List<CompanyExpiryResponse>>.ErrorResult(
+                        "Lỗi khi ánh xạ dữ liệu công ty. Vui lòng liên hệ hỗ trợ.");
+                }
 
                 return BaseResponse<List<CompanyExpiryResponse>>.SuccessResult(responses);
             }
             catch (Exception ex)
             {
                 return BaseResponse<List<CompanyExpiryResponse>>.ErrorResult(
-                    $"Error retrieving company list: {ex.Message}");
+                    "Lỗi trong quá trình truy xuất danh sách công ty.");
             }
         }
 

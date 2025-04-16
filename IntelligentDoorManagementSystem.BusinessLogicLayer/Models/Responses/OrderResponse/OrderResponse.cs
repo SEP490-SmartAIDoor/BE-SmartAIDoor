@@ -23,4 +23,5 @@ public class OrderResponse
     public int TotalMaxEmployees { get; set; } = 0;
     public int TotalDevices { get; set; } = 0;
     public PaymentResponse Payment { get; set; }
+    public double MonthlyPrice { get; set; }
 }

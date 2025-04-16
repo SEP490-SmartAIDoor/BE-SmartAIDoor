@@ -1,6 +1,6 @@
 ﻿using BusinessLogicLayer.ServiceContracts;
-using IntelligentDoorManagementSystem.API;
 using Microsoft.AspNetCore.Connections;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using RabbitMQ.Client;
 using System;
@@ -14,32 +14,33 @@ namespace BusinessLogicLayer.Services
 {
     public class MessageQueueService : IMessageQueueService
     {
-        private readonly RabbitMQSettings _settings;
         private readonly IConnection _connection;
+        private readonly string _trainingMessage;
+        private readonly string _clientNotifyQueue;
 
-        public MessageQueueService(IOptions<RabbitMQSettings> options)
+        public MessageQueueService(IConfiguration config)
         {
-            _settings = options.Value;
-
             var factory = new ConnectionFactory()
             {
-                HostName = _settings.HostName,
-                Port = _settings.Port,
-                UserName = _settings.UserName,
-                Password = _settings.Password
+                HostName = config["RabbitMQ:Hostname"],
+                Port = int.Parse(config["RabbitMQ:Port"]),
+                UserName = config["RabbitMQ:Username"],
+                Password = config["RabbitMQ:Password"]
             };
 
             _connection = factory.CreateConnection();
+            _trainingMessage = config["RabbitMQ:TrainQueue"];
+            _clientNotifyQueue = config["RabbitMQ:ClientNotifyQueue"];
         }
 
         public void SendTrainingRequest(object message)
         {
-            SendMessage(_settings.TrainQueue, message);
+            SendMessage(_trainingMessage, message);
         }
 
         public void SendClientNotify(object message)
         {
-            SendMessage(_settings.ClientNotifyQueue, message);
+            SendMessage(_clientNotifyQueue, message);
         }
 
         private void SendMessage(string queue, object message)

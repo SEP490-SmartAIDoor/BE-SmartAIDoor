@@ -7,18 +7,20 @@ public record DeviceDetailResponse(
     Guid DeviceID,
     string DeviceName,
     string SerialNumber,
+    string Code,
     string Manufacturer,
     string Model,
+    DateTime? CreatedDate,
     DeviceStatus Status,
     DateTime ManufactureDate,
-    int TotalQuantity,
-    int TotalAssigned,
-    List<DeviceAssignmentResponse>? DeviceAssignments
+    List<DeviceAssignmentResponse>? DeviceAssignments, 
+    CustomerInfoResponse CustomerInfo,
+    List<InstallationInfo> InstallationDates
 )
 {
     public DeviceDetailResponse() : this(
         default, default, default, default, default, default
-        , default, default, default, default)
+        , default, default, default, default, default, default)
     {
     }
 }

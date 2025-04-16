@@ -12,6 +12,7 @@ using DataAccessLayer.Enums;
 using FluentValidation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
@@ -32,6 +33,7 @@ public class EmployeeService : IEmployeeService
         IUnitOfWork unitOfWork,
         IMapper mapper,
         IValidator<EmployeeCreateOrUpdateRequest> validator,
+        IDistributedCache cache,
         IHttpContextAccessor httpContextAccessor,
         IEmailService emailService)
     {

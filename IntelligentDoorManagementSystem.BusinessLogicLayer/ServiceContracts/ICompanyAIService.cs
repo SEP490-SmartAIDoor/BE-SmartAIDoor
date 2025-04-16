@@ -22,7 +22,7 @@ namespace BusinessLogicLayer.ServiceContracts
         /// <param name="companyId">The ID of the company as string</param>
         /// <param name="progress">The progress percentage (0-100)</param>
         /// <returns>Success status</returns>
-        Task<bool> UpdateTrainingProgressAsync(string companyId, int progress);
+        Task<bool> UpdateTrainingProgressAsync(Guid companyId, int progress);
 
         /// <summary>
         /// Completes the training process and updates model data
@@ -30,7 +30,7 @@ namespace BusinessLogicLayer.ServiceContracts
         /// <param name="companyId">The ID of the company as string</param>
         /// <param name="trainingResult">JSON string containing training results</param>
         /// <returns>Success status</returns>
-        Task<bool> CompleteTrainingAsync(string companyId, string trainingResult);
+        Task<bool> CompleteTrainingAsync(Guid companyId, string trainingResult);
 
         /// <summary>
         /// Handles errors that occur during training

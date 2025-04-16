@@ -143,7 +143,7 @@ public class AccessLogService : IAccessLogService
         accessLog.Id = Guid.NewGuid();
         accessLog.Timestamp = DateTime.Now;
         accessLog.IsDeleted = false;
-        accessLog.CreatedDate = DateTime.UtcNow;
+        accessLog.CreatedDate = DateTime.Now;
 
         await accessLogRepository.AddAsync(accessLog);
         await _unitOfWork.SaveChangesAsync();

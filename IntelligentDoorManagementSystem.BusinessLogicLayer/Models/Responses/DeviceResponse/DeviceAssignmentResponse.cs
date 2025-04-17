@@ -10,9 +10,9 @@ public record DeviceAssignmentResponse(
     string CompanyName,
     Guid? OrganizationId,
     string OrganizationName,
-    int AssignedQuantity,
     DateTime? StartDate,
-    DateTime? EndDate)
+    DateTime? EndDate,
+    Guid? RoomId)
 {
     public DeviceAssignmentResponse() : this(default, default, default, default, default
         , default, default, default, default, default, default, default)

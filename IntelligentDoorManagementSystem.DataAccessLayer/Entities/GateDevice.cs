@@ -4,7 +4,6 @@ public class GateDevice : BaseEntity
 {
     public Guid DeviceID { get; set; }
     public Guid GateID { get; set; }
-    public int AssignedQuantity { get; set; }
     public string? InstalledBy { get; set; }
 
     public virtual Device Device { get; set; }

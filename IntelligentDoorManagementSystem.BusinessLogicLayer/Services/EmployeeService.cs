@@ -13,6 +13,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
@@ -24,6 +25,7 @@ namespace BusinessLogicLayer.Services;
 public class EmployeeService : IEmployeeService
 {
     private readonly IMapper _mapper;
+    private readonly ILogger<EmployeeService> _logger;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<EmployeeCreateOrUpdateRequest> _validator;
     private readonly IHttpContextAccessor _httpContextAccessor;
@@ -35,13 +37,15 @@ public class EmployeeService : IEmployeeService
         IValidator<EmployeeCreateOrUpdateRequest> validator,
         IDistributedCache cache,
         IHttpContextAccessor httpContextAccessor,
-        IEmailService emailService)
+        IEmailService emailService,
+        ILogger<EmployeeService> logger)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
         _validator = validator;
         _httpContextAccessor = httpContextAccessor;
         _emailService = emailService;
+        _logger = logger;
     }
 
     public async Task<BaseListResponse<EmployeeResponseModel>> GetEmployeesByCompanyIdAsync(int pageNumber,
@@ -157,103 +161,84 @@ public class EmployeeService : IEmployeeService
 
     public async Task<BaseResponse<EmployeeDetailResponse>> CreateEmployeeAsync(EmployeeCreateOrUpdateRequest request)
     {
-        // Kiểm tra quyền tạo nhân viên - chỉ Admin, Owner và CompanyManager
+        // 1. Check permission
         var currentUserId = GetCurrentUserId();
         var isAdmin = await IsUserAdmin();
 
-        // Lấy thông tin công ty để kiểm tra
-        var companyInfo = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
+        var companyInfo = await _unitOfWork.GetRepositoryByEntity<Company>()
+            .GetQueryable()
             .Include(c => c.Organization)
             .FirstOrDefaultAsync(c => c.Id == request.CompanyId && !c.IsDeleted);
 
         if (companyInfo == null)
-        {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult("Không tìm thấy công ty");
-        }
 
         var isOwner = companyInfo.Organization.UserID == currentUserId;
-
-        // Kiểm tra xem có phải là CompanyManager không
-        var isCompanyManager = false;
         if (!isAdmin && !isOwner)
         {
-            isCompanyManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
-                .AnyAsync(m => m.OrganizationId == companyInfo.OrganizationID
-                               && m.UserId == currentUserId
-                               && m.IsActive
-                               && !m.IsDeleted
-                               && m.MemberRole == OrganizationMemberRole.CompanyManager);
+            var isCompanyManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>()
+                .GetQueryable()
+                .AnyAsync(m =>
+                    m.OrganizationId == companyInfo.OrganizationID &&
+                    m.UserId == currentUserId &&
+                    m.IsActive &&
+                    !m.IsDeleted &&
+                    m.MemberRole == OrganizationMemberRole.CompanyManager);
 
             if (!isCompanyManager)
-            {
-                return BaseResponse<EmployeeDetailResponse>.ErrorResult(
-                    "Bạn không có quyền tạo nhân viên trong công ty này");
-            }
+                return BaseResponse<EmployeeDetailResponse>.ErrorResult("Bạn không có quyền tạo nhân viên trong công ty này");
         }
 
-        var validationResult = await _validator.ValidateAsync(request);
-        if (!validationResult.IsValid)
+        // 2. Validate request
+        var validation = await _validator.ValidateAsync(request);
+        if (!validation.IsValid)
         {
-            var errorMessages = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
-            return BaseResponse<EmployeeDetailResponse>.ErrorResult($"Lỗi xác thực: {errorMessages}");
+            var errors = string.Join(", ", validation.Errors.Select(e => e.ErrorMessage));
+            return BaseResponse<EmployeeDetailResponse>.ErrorResult($"Lỗi xác thực: {errors}");
         }
 
-        var companyRepository = _unitOfWork.GetRepositoryByEntity<Company>();
-        var company = await companyRepository.GetQueryable()
+        // 3. Load company with subscriptions & current employees
+        var company = await _unitOfWork.GetRepositoryByEntity<Company>()
+            .GetQueryable()
             .AsSplitQuery()
             .Include(c => c.Employees)
-            .Include(c => c.Orders)
-            .ThenInclude(o => o.OrderSubscriptions)
-            .ThenInclude(os => os.Subscription)
+            .Include(c => c.Orders.Where(o => o.OrderStatus == OrderStatus.COMPLETED && !o.IsDeleted))
+                .ThenInclude(o => o.OrderSubscriptions)
+                    .ThenInclude(os => os.Subscription)
             .FirstOrDefaultAsync(c => c.Id == request.CompanyId);
 
         if (company == null)
-        {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult("Không tìm thấy công ty!");
-        }
 
         var activeOrder = company.Orders
-            .Where(o => o.OrderStatus == OrderStatus.COMPLETED && o.IsDeleted == false)
             .OrderByDescending(o => o.CreatedDate)
             .FirstOrDefault();
 
         if (activeOrder == null)
-        {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult("Công ty chưa có gói dịch vụ hoạt động!");
-        }
 
         var sub = activeOrder.OrderSubscriptions?.FirstOrDefault()?.Subscription;
         if (sub == null)
-        {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult("Không tìm thấy thông tin gói dịch vụ!");
-        }
 
         if (company.Employees.Count >= sub.MaxEmployees)
-        {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult(
                 $"Công ty đã đạt giới hạn {sub.MaxEmployees} nhân viên của gói hiện tại!");
-        }
 
-        var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
-        var existingEmployee = await employeeRepository.GetQueryable()
-            .FirstOrDefaultAsync(e => e.EmployeeEmail == request.EmployeeEmail && !e.IsDeleted);
-
-        if (existingEmployee != null)
+        // 4. Check duplicates
+        var empRepo = _unitOfWork.GetRepositoryByEntity<Employee>();
+        if (await empRepo.GetQueryable().AnyAsync(e => e.EmployeeEmail == request.EmployeeEmail && !e.IsDeleted))
         {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult(
                 $"Nhân viên với email '{request.EmployeeEmail}' đã tồn tại.");
         }
 
-        var userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
-
-        var existingUser = await userRepository.GetQueryable()
-            .Include(u => u.UserRoles)
-            .ThenInclude(ur => ur.Role)
-            .FirstOrDefaultAsync(u =>
+        var userRepo = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
+        if (await userRepo.GetQueryable()
+            .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
+            .AnyAsync(u =>
                 u.Email == request.EmployeeEmail &&
-                u.UserRoles.Any(ur => ur.Role.RoleName.ToUpper() == "CUSTOMER"));
-
-        if (existingUser != null)
+                u.UserRoles.Any(ur => ur.Role.RoleName.Equals("CUSTOMER", StringComparison.OrdinalIgnoreCase))))
         {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult(
                 $"Tài khoản với email '{request.EmployeeEmail}' đã tồn tại cho một khách hàng.");
@@ -261,44 +246,37 @@ public class EmployeeService : IEmployeeService
 
         var employee = _mapper.Map<Employee>(request);
         employee.Id = Guid.NewGuid();
-        employee.IsDeleted = false;
         employee.CustomerID = currentUserId;
         employee.EmployeeLoginCode = GenerateEmployeeLoginCode();
         employee.CreatedDate = DateTime.UtcNow;
-        await employeeRepository.AddAsync(employee);
+        employee.IsDeleted = false;
 
-        bool emailSent = false;
-        string emailErrorMessage = string.Empty;
+        await empRepo.AddAsync(employee);
 
-        try
+        // 6. Save changes first
+        await _unitOfWork.SaveChangesAsync();
+
+        // 7. Fire‑and‑forget gửi email login code
+        _ = Task.Run(async () =>
         {
-            await _emailService.SendEmployeeLoginCodeAsync(
-                employee.EmployeeEmail,
-                employee.EmployeeName,
-                employee.EmployeeLoginCode
-            );
-            emailSent = true;
-        }
-        catch (Exception ex)
-        {
-            emailErrorMessage = ex.Message;
-            Console.WriteLine($"Failed to send login email: {ex.Message}");
-        }
+            try
+            {
+                await _emailService.SendEmployeeLoginCodeAsync(
+                    employee.EmployeeEmail,
+                    employee.EmployeeName,
+                    employee.EmployeeLoginCode);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send employee login email");
+            }
+        });
 
-        var savedSuccessfully = await _unitOfWork.SaveChangesAsync();
-        var response = _mapper.Map<EmployeeDetailResponse>(employee);
-
-        string successMessage;
-        if (emailSent)
-        {
-            successMessage = "Tạo nhân viên thành công và đã gửi thông tin đăng nhập vào email của họ.";
-        }
-        else
-        {
-            successMessage = $"Tạo nhân viên thành công nhưng không gửi được email: {emailErrorMessage}";
-        }
-
-        return BaseResponse<EmployeeDetailResponse>.SuccessResult(response, successMessage);
+        // 8. Build response
+        var responseDto = _mapper.Map<EmployeeDetailResponse>(employee);
+        return BaseResponse<EmployeeDetailResponse>.SuccessResult(
+            responseDto,
+            "Tạo nhân viên thành công và đang gửi email thông tin đăng nhập.");
     }
 
     public async Task<BaseResponse<EmployeeDetailResponse>> UpdateEmployeeAsync(Guid id,
@@ -423,7 +401,7 @@ public class EmployeeService : IEmployeeService
             if (employee == null)
             {
                 return BaseResponse<EmployeeAccessResponse>.ErrorResult(
-                    "Không tìm thấy nhân viên hoặc nhân viên đã bị xóa!");
+                    "We cannot recognize the face in our system!");
             }
 
             // Check if employee status is active
@@ -448,7 +426,7 @@ public class EmployeeService : IEmployeeService
             var gate = await gateRepository.GetById(gateId);
             if (gate == null)
             {
-                return BaseResponse<EmployeeAccessResponse>.ErrorResult("Không tìm thấy thông tin cửa!");
+                return BaseResponse<EmployeeAccessResponse>.ErrorResult("Cannot find the gate in our system!");
             }
 
             // Check employee schedule for today
@@ -510,7 +488,7 @@ public class EmployeeService : IEmployeeService
             if (hasAccessPermission)
             {
                 return BaseResponse<EmployeeAccessResponse>.SuccessResult(accessResponse,
-                    "Nhân viên có quyền truy cập cửa");
+                    "You have access permission");
             }
             else
             {

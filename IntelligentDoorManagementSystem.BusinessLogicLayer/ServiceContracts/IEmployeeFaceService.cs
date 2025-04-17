@@ -24,6 +24,7 @@ namespace BusinessLogicLayer.ServiceContracts
             DateTime? validFrom = null,
             DateTime? validTo = null,
             Guid? employeeID = null);
-        Task<BaseResponse<List<EmployeeFaceResponse>>> ApproveOrDeclineEmployeeFacesAsync(Guid employeeId, FaceStatus status);
+        Task<BaseResponse<List<EmployeeFaceResponse>>> ApproveOrDeclineEmployeeFacesAsync(Guid employeeId, FaceStatus status, string? declineReason = null);
+        Task InvalidateExpiredFacesAsync();
     }
 }

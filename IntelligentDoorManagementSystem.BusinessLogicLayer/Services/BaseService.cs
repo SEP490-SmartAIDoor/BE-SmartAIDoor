@@ -78,6 +78,7 @@ public abstract class BaseService<TEntity, TResponse, T> : IBaseService<TEntity,
                     .SetAbsoluteExpiration(_cacheExpiration);
 
                 await _cache.SetStringAsync(cacheKey, compressedData, options);
+                await AddCacheKey(cacheKey);
             }
 
             return data;

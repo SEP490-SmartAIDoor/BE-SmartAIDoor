@@ -20,7 +20,6 @@ public class RoomMapperProfile : Profile
             .ForMember(dest => dest.RoomNumber, opt => opt.MapFrom(src => src.RoomNumber))
             .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description))
             .ForMember(dest => dest.RoomType, opt => opt.MapFrom(src => src.RoomType))
-            .ForMember(dest => dest.Capacity, opt => opt.MapFrom(src => src.Capacity))
             .ForMember(dest => dest.Floor, opt => opt.MapFrom(src => src.Floor));
 
         CreateMap<RoomRequest, Room>()
@@ -28,7 +27,6 @@ public class RoomMapperProfile : Profile
             .ForMember(dest => dest.RoomNumber, opt => opt.MapFrom(src => src.RoomNumber))
             .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description))
             .ForMember(dest => dest.RoomType, opt => opt.MapFrom(src => src.RoomType))
-            .ForMember(dest => dest.Capacity, opt => opt.MapFrom(src => src.Capacity))
             .ForMember(dest => dest.Floor, opt => opt.MapFrom(src => src.Floor));
     }
 }

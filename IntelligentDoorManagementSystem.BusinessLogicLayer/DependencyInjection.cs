@@ -11,7 +11,6 @@ using BusinessLogicLayer.Validators.Organization;
 using BusinessLogicLayer.Validators.Subscription;
 using FluentValidation;
 using Hangfire;
-using IntelligentDoorManagementSystem.API;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
@@ -32,7 +31,6 @@ public static class DependencyInjection
     )
     {
         services.AddHttpClient<IMomoService, MomoService>();
-        services.Configure<RabbitMQSettings>(configuration.GetSection("RabbitMQ"));
         services.AddSingleton<IMessageQueueService, MessageQueueService>();
         services.AddHostedService<TrainingResultListenerService>();
         services.AddSingleton<RabbitMQPublisher>();

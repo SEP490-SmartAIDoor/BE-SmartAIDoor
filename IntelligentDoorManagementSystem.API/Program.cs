@@ -21,6 +21,7 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
 using Hangfire.Dashboard;
 using Hangfire.Redis.StackExchange;
 using Microsoft.OpenApi.Any;
+using BusinessLogicLayer.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,6 +34,14 @@ QuestPDF.Settings.License = LicenseType.Community;
 builder.Services.AddStackExchangeRedisCache(options =>
 {
     options.Configuration = builder.Configuration["RedisServer"];
+    options.ConfigurationOptions = new StackExchange.Redis.ConfigurationOptions
+    {
+        ConnectTimeout = 500,
+        SyncTimeout = 1000,
+        ResponseTimeout = 1000,
+        ConnectRetry = 1,
+        AbortOnConnectFail = false
+    };
 });
 
 // Đăng ký IConnectionMultiplexer để sử dụng chung
@@ -164,6 +173,11 @@ app.UseHangfireDashboard("/hangfire",
 
 RecurringJob.AddOrUpdate<INotificationService>("check-subscription-expirations",
     service => service.CheckSubscriptionExpirationsAsync(), Cron.Daily(1, 0));
+
+RecurringJob.AddOrUpdate<EmployeeFaceService>(
+    "invalidate-expired-employee-faces",
+    service => service.InvalidateExpiredFacesAsync(),
+    Cron.Daily(1, 0));
 
 app.UseExceptionHandlingMiddleware();
 app.UseRouting();

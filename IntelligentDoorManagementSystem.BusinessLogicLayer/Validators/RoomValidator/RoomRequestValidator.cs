@@ -21,9 +21,6 @@ public class RoomRequestValidator : AbstractValidator<RoomRequest>
         RuleFor(x => x.RoomType)
             .IsInEnum().WithMessage("Loại phòng phải là một loại hợp lệ.");
 
-        RuleFor(x => x.Capacity)
-            .GreaterThanOrEqualTo(0).WithMessage("Sức chứa phải là giá trị không âm.");
-
         RuleFor(x => x.Floor)
             .NotEmpty().WithMessage("Tầng là bắt buộc.")
             .MaximumLength(20).WithMessage("Tầng không được vượt quá 20 ký tự.");

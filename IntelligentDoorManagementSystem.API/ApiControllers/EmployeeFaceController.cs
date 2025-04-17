@@ -130,7 +130,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                     ));
                 }
 
-                var response = await _employeeFaceService.ApproveOrDeclineEmployeeFacesAsync(employeeId, request.Status);
+                var response = await _employeeFaceService.ApproveOrDeclineEmployeeFacesAsync(employeeId, request.Status, request.DeclineReason);
 
                 if (!response.Success)
                     return BadRequest(response);
@@ -144,6 +144,20 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                     new List<string> { ex.ToString() }
                 ));
             }
+        }
+
+        /// <summary>
+        /// Manual trigger invalidate all expired Employee Faces
+        /// </summary>
+        [HttpPost("invalidate")]
+        [Authorize(Roles = "ADMIN")]
+        public async Task<IActionResult> InvalidateExpiredFaces()
+        {
+            await _employeeFaceService.InvalidateExpiredFacesAsync();
+            return Ok(new
+            {
+                message = "Đã chạy invalidate expired faces thành công."
+            });
         }
     }
 }

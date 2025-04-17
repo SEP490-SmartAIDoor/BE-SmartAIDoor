@@ -19,9 +19,24 @@ public interface IEmailService
         DateTime expirationDate,
         string companyName,
         Guid orderId);
-
     Task SendForgotPasswordCodeAsync(string to, string otp, int expiryMinutes);
     Task SendEmailsAsync(string to, string subject, string htmlBody);
     Task SendApprovalEmailAsync(string to, string fullName, string organizationName, string companyName, Guid orderId);
     Task SendRejectEmailAsync(string to, string fullName, string organizationName, string companyName, string reason);
+    Task SendEmployeeFaceApprovalEmailAsync(
+        string employeeEmail,
+        string employeeName,
+        string organizationName,
+        string companyName);
+    Task SendEmployeeFaceRejectEmailAsync(
+        string employeeEmail,
+        string employeeName,
+        string organizationName,
+        string companyName,
+        string declineReason);
+    Task SendEmployeeFaceExpiredEmailAsync(
+            string employeeEmail,
+            string employeeName,
+            string organizationName,
+            string companyName);
 }

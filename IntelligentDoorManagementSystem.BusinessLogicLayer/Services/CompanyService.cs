@@ -1,5 +1,6 @@
 ﻿using System.Linq.Expressions;
 using System.Security.Claims;
+using System.Text.Json;
 using AutoMapper;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.CompanyRequest;
@@ -57,30 +58,30 @@ namespace BusinessLogicLayer.Services
             _userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
             _organizationMemberRepository = _unitOfWork.GetRepositoryByEntity<OrganizationMember>();
         }
-
+        
         public override async Task<BaseResponse<CompanyResponse>> CreateAsync(CreateOrUpdateCompanyRequest request)
         {
             try
             {
                 if (request == null)
                     throw new ArgumentNullException(nameof(request));
-
+        
                 // Validate các trường bắt buộc
                 if (string.IsNullOrWhiteSpace(request.CompanyName))
                     return BaseResponse<CompanyResponse>.ErrorResult("Tên công ty không được để trống.");
-
+        
                 if (request.OrganizationID == Guid.Empty)
                     return BaseResponse<CompanyResponse>.ErrorResult("Tổ chức không hợp lệ.");
-
+        
                 if (request.CompanyTypeID == Guid.Empty)
                     return BaseResponse<CompanyResponse>.ErrorResult("Loại công ty không hợp lệ.");
-
+        
                 if (request.Location == null)
                     return BaseResponse<CompanyResponse>.ErrorResult("Địa chỉ công ty không được để trống.");
-
+        
                 // Lấy người dùng hiện tại
                 var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
-
+        
                 // Kiểm tra quyền tạo công ty trong tổ chức
                 var hasPermission =
                     await HasPermissionForOrganization(request.OrganizationID, Guid.Parse(currentUserId), false);
@@ -88,23 +89,23 @@ namespace BusinessLogicLayer.Services
                 {
                     return BaseResponse<CompanyResponse>.ErrorResult("Bạn không có quyền tạo công ty cho tổ chức này.");
                 }
-
+        
                 var userPersonName = await GetUserPersonName(currentUserId);
-
+        
                 // Kiểm tra Organization
                 var organization = await _organizationRepository.GetQueryable()
                     .FirstOrDefaultAsync(o => o.Id == request.OrganizationID && !o.IsDeleted);
-
+        
                 if (organization == null)
                     return BaseResponse<CompanyResponse>.ErrorResult("Tổ chức không tồn tại.");
-
+        
                 // Kiểm tra CompanyType
                 var companyType = await _companyTypeRepository.GetQueryable()
                     .FirstOrDefaultAsync(ct => ct.Id == request.CompanyTypeID && !ct.IsDeleted);
-
+        
                 if (companyType == null)
                     return BaseResponse<CompanyResponse>.ErrorResult("Loại công ty không tồn tại.");
-
+        
                 // Kiểm tra trùng tên công ty toàn hệ thống
                 var existingCompany = await _unitOfWork
                     .GetRepositoryByEntity<Company>()
@@ -113,14 +114,14 @@ namespace BusinessLogicLayer.Services
                         c.CompanyName.ToLower().Trim() == request.CompanyName.ToLower().Trim()
                         && !c.IsDeleted
                     );
-
+        
                 if (existingCompany != null)
                 {
                     return BaseResponse<CompanyResponse>.ErrorResult(
                         $"Tên công ty '{request.CompanyName}' đã tồn tại trong hệ thống."
                     );
                 }
-
+        
                 // Mapping
                 var company = _mapper.Map<Company>(request);
                 company.Code = GenerateCode(typeof(Company).Name.ToUpper());
@@ -130,7 +131,7 @@ namespace BusinessLogicLayer.Services
                 company.LastUpdatedDate = GetLocalTime();
                 company.IsDeleted = false;
                 company.CompanyTypeID = request.CompanyTypeID;
-
+        
                 var location = _mapper.Map<Location>(request.Location);
                 location.Code = GenerateCode(typeof(Location).Name.ToUpper());
                 location.CompanyID = company.Id;
@@ -139,21 +140,21 @@ namespace BusinessLogicLayer.Services
                 location.CreatedDate = GetLocalTime();
                 location.LastUpdatedDate = GetLocalTime();
                 location.IsDeleted = false;
-
+        
                 // Lưu transaction
                 CompanyResponse response = null;
                 await _unitOfWork.ExecuteInTransactionAsync(async () =>
                 {
                     await _unitOfWork.GetRepositoryByEntity<Company>().AddAsync(company);
                     await _unitOfWork.SaveChangesAsync();
-
+        
                     location.CompanyID = company.Id;
                     await _unitOfWork.GetRepositoryByEntity<Location>().AddAsync(location);
                     await _unitOfWork.SaveChangesAsync();
-
+        
                     response = _mapper.Map<CompanyResponse>(company);
                 });
-
+        
                 await InvalidateAllCompanyCache();
                 return BaseResponse<CompanyResponse>.SuccessResult(response, "Tạo công ty thành công.");
             }
@@ -360,35 +361,25 @@ namespace BusinessLogicLayer.Services
                             .Take(pageSize)
                             .ToListAsync(cancellationToken);
 
-                        // Log dữ liệu trước khi ánh xạ
-                        foreach (var company in companies)
+                        var devicePrice = await GetDevicePriceAsync(cancellationToken);
+                        _logger.LogInformation("DevicePrice for mapping: {DevicePrice}", devicePrice);
+
+                        var companyResponses = _mapper.Map<List<CompanyResponse>>(companies, opts =>
+                            opts.Items["DevicePrice"] = devicePrice);
+
+                        _logger.LogInformation("Found {Count} companies after mapping", companyResponses.Count);
+                        foreach (var companyResponse in companyResponses)
                         {
-                            _logger.LogInformation("Company {CompanyName} has {OrderCount} orders", company.CompanyName,
-                                company.Orders?.Count ?? 0);
-                            if (company.Orders != null)
+                            if (companyResponse.Orders != null)
                             {
-                                foreach (var order in company.Orders)
+                                foreach (var orderResponse in companyResponse.Orders)
                                 {
-                                    _logger.LogInformation("Order {OrderId} has {SubscriptionCount} subscriptions",
-                                        order.Id, order.OrderSubscriptions?.Count ?? 0);
-                                    if (order.OrderSubscriptions != null)
-                                    {
-                                        foreach (var os in order.OrderSubscriptions)
-                                        {
-                                            _logger.LogInformation(
-                                                "Subscription {SubscriptionId}: BasePrice={BasePrice}, DurationMonths={DurationMonths}, MaxEmployees={MaxEmployees}, DeviceCount={DeviceCount}",
-                                                os.Subscription?.Id, os.Subscription?.BasePrice,
-                                                os.Subscription?.DurationMonths, os.Subscription?.MaxEmployees,
-                                                os.Subscription?.DeviceCount);
-                                        }
-                                    }
+                                    _logger.LogInformation(
+                                        "OrderResponse {OrderId}: TotalPrice={TotalPrice}, MonthlyPrice={MonthlyPrice}",
+                                        orderResponse.Id, orderResponse.TotalPrice, orderResponse.MonthlyPrice);
                                 }
                             }
                         }
-
-                        var companyResponses = _mapper.Map<List<CompanyResponse>>(companies);
-
-                        _logger.LogInformation("Found {Count} companies after mapping", companyResponses.Count);
 
                         return BaseListResponse<CompanyResponse>.SuccessResult(
                             data: companyResponses,
@@ -405,6 +396,34 @@ namespace BusinessLogicLayer.Services
                 _logger.LogError(ex, "Error in GetPagedListAsync for Company");
                 return BaseListResponse<CompanyResponse>.ErrorResult("Error retrieving paged company list");
             }
+        }
+
+        private async Task<double> GetDevicePriceAsync(CancellationToken cancellationToken = default)
+        {
+            var cacheKey = "DeviceFeaturePrice";
+            var cachedPrice = await _cache.GetStringAsync(cacheKey, cancellationToken);
+            if (!string.IsNullOrEmpty(cachedPrice) && double.TryParse(cachedPrice, out var price))
+            {
+                return price;
+            }
+
+            var deviceFeature = await _unitOfWork
+                .GetRepository<IFeaturePricingRepository>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(fp => fp.FeatureType == FeatureType.Device && !fp.IsDeleted, cancellationToken);
+
+            if (deviceFeature == null)
+            {
+                _logger.LogError("Không tìm thấy FeaturePricing cho FeatureType.Device");
+                return 0;
+            }
+
+            await _cache.SetStringAsync(cacheKey, deviceFeature.Price.ToString(), new DistributedCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1)
+            }, cancellationToken);
+
+            return deviceFeature.Price;
         }
 
         public override async Task<BaseResponse<CompanyResponse>> UpdateAsync(

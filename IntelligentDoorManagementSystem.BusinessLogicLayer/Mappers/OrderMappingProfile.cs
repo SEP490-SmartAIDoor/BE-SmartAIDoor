@@ -5,6 +5,7 @@ using BusinessLogicLayer.Models.Responses.LocationResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.OrganizationResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using OrderResponse = BusinessLogicLayer.Models.Responses.OrderResponse.OrderResponse;
 using SubscriptionResponse = SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription.SubscriptionResponse;
 
@@ -90,13 +91,21 @@ namespace BusinessLogicLayer.Mappers
                             Status = src.Payment.Status
                         }
                         : null))
-                .ForMember(dest => dest.MonthlyPrice, opt => opt.MapFrom(src =>
-                    src.OrderSubscriptions != null && src.OrderSubscriptions.Any(os => os.Subscription != null && os.Subscription.DurationMonths > 0)
+                .ForMember(dest => dest.MonthlyPrice, opt => opt.MapFrom((src, dest, member, context) =>
+                {
+                    double devicePrice = 0.0;
+                    if (context.TryGetItems(out var items) && items != null && items.ContainsKey("DevicePrice"))
+                    {
+                        devicePrice = (double)items["DevicePrice"];
+                    }
+                    var totalDevices = src.OrderSubscriptions != null
                         ? src.OrderSubscriptions
-                            .Where(os => os.Subscription != null && os.Subscription.DurationMonths > 0)
-                            .Sum(os => os.Subscription.BasePrice / os.Subscription.DurationMonths)
-                        : 0.0));
-
+                            .Where(os => os.Subscription != null)
+                            .Sum(os => os.Subscription.DeviceCount)
+                        : 0;
+                    return src.TotalPrice - (totalDevices * devicePrice);
+                }));
+            
             // Map Company to CompanyResponse
             CreateMap<Company, CompanyResponse>()
                 .ForMember(dest => dest.Id, opt => opt.MapFrom(src => src.Id))

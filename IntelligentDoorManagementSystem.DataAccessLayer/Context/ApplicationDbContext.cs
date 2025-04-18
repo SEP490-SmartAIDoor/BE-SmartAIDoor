@@ -355,41 +355,40 @@ public class ApplicationDbContext : DbContext
     private void SeedFeaturePricing(ModelBuilder modelBuilder)
     {
         // Seed data cho FeaturePricing với giá theo VND:
-        // Employee Access = 10.000, Cloud Storage = 2.000.000, Device License = 2.000.000
         modelBuilder.Entity<FeaturePricing>().HasData(
             new FeaturePricing
             {
                 Id = Guid.Parse("58c48184-ec5e-46c0-a4cb-68dce5564656"),
-                FeatureName = "Employee Access",
+                FeatureName = "Giá từng nhân viên",
                 FeatureType = FeatureType.Employee,
-                Price = 10000.0, // Giá 10.000 VND
+                Price = 10000.0,
                 CreatedDate = DateTime.Now,
                 IsDeleted = false
             },
             new FeaturePricing
             {
                 Id = Guid.Parse("acb0dcbb-7348-4292-87f0-195104817c56"),
-                FeatureName = "Cloud Storage",
+                FeatureName = " Giá Cloud Storage",
                 FeatureType = FeatureType.Cloud,
-                Price = 2000000.0, // Giá 2.000.000 VND
+                Price = 2000000.0,
                 CreatedDate = DateTime.Now,
                 IsDeleted = false
             },
             new FeaturePricing
             {
                 Id = Guid.Parse("634ca964-38cb-4062-ba23-54349357ff40"),
-                FeatureName = "Device License",
+                FeatureName = "Giá từng thiết bị",
                 FeatureType = FeatureType.Device,
-                Price = 5000000.0, // Giá 2.000.000 VND
+                Price = 4000000.0,
                 CreatedDate = DateTime.Now,
                 IsDeleted = false
             },
             new FeaturePricing
             {
                 Id = Guid.Parse("6de93ae8-7b24-4747-9979-1cc1b93bb7aa"),
-                FeatureName = "Mobile Maintenance",
+                FeatureName = "Giá bảo trì Mobile",
                 FeatureType = FeatureType.MobileMaintenance,
-                Price = 0.0, // Giá 0 VND
+                Price = 0.0,
                 CreatedDate = DateTime.Now,
                 IsDeleted = false
             }
@@ -479,7 +478,7 @@ public class ApplicationDbContext : DbContext
 
         // Giá của các tính năng (đơn vị VND)
         double employeePrice = 10000.0; // Employee Feature
-        double devicePrice = 5000000.0; // Device Feature
+        double devicePrice = 4000000.0; // Device Feature
         double cloudPrice = 2000000.0; // Cloud Feature
         double mobilePrice = 0.0; // Mobile Maintenance
 

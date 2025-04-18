@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using BusinessLogicLayer.ServiceContracts;
+using DataAccessLayer.Entities;
 using DataAccessLayer.Enums;
 using Microsoft.EntityFrameworkCore;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses;
@@ -91,9 +92,12 @@ public class FeaturePricingService : IFeaturePricingService
                 );
             }
 
-            // Chỉ cập nhật giá
+            // Cập nhật giá
             featurePricing.Price = price;
             featurePricing.LastUpdatedDate = DateTime.UtcNow;
+
+            // Cập nhật giá của các Subscription liên quan
+            await UpdateRelatedSubscriptionsAsync(featurePricing);
 
             await _unitOfWork.SaveChangesAsync();
 
@@ -101,7 +105,7 @@ public class FeaturePricingService : IFeaturePricingService
 
             return BaseResponse<FeaturePricingResponse>.SuccessResult(
                 response,
-                "Cập nhật giá thành công!"
+                "Cập nhật giá và các gói đăng ký liên quan thành công!"
             );
         }
         catch (Exception ex)
@@ -111,5 +115,83 @@ public class FeaturePricingService : IFeaturePricingService
                 new List<string> { ex.Message }
             );
         }
+    }
+
+    private async Task UpdateRelatedSubscriptionsAsync(FeaturePricing featurePricing)
+    {
+        // Tìm tất cả SubscriptionFeature liên quan đến FeaturePricing
+        var subscriptionFeatures = await _unitOfWork
+            .GetRepositoryByEntity<SubscriptionFeature>()
+            .GetQueryable()
+            .Where(sf => sf.FeaturePricingId == featurePricing.Id && !sf.IsDeleted)
+            .Include(sf => sf.Subscription)
+            .ToListAsync();
+
+        // Lấy danh sách các Subscription cần cập nhật
+        var subscriptionsToUpdate = subscriptionFeatures
+            .Select(sf => sf.Subscription)
+            .Where(s => !s.IsDeleted)
+            .Distinct()
+            .ToList();
+
+        // Cập nhật BasePrice cho từng Subscription
+        foreach (var subscription in subscriptionsToUpdate)
+        {
+            // Tính toán lại BasePrice
+            double newBasePrice = await CalculateBasePriceForSubscription(subscription);
+            subscription.BasePrice = Math.Round(newBasePrice, 2);
+            subscription.LastUpdatedDate = DateTime.UtcNow;
+
+            _unitOfWork.GetRepositoryByEntity<Subscription>().Update(subscription);
+        }
+    }
+
+    private async Task<double> CalculateBasePriceForSubscription(Subscription subscription)
+    {
+        // Lấy tất cả FeaturePricing liên quan đến Subscription
+        var subscriptionFeatures = await _unitOfWork
+            .GetRepositoryByEntity<SubscriptionFeature>()
+            .GetQueryable()
+            .Where(sf => sf.SubscriptionId == subscription.Id && !sf.IsDeleted)
+            .Include(sf => sf.FeaturePricing)
+            .ToListAsync();
+
+        double basePrice = 0;
+
+        // Tính giá dựa trên các FeaturePricing
+        foreach (var subscriptionFeature in subscriptionFeatures)
+        {
+            var featurePricing = subscriptionFeature.FeaturePricing;
+            switch (featurePricing.FeatureType)
+            {
+                case FeatureType.Employee:
+                    basePrice += subscription.MaxEmployees * featurePricing.Price * subscription.DurationMonths;
+                    break;
+                case FeatureType.Device:
+                    basePrice += subscription.DeviceCount * featurePricing.Price;
+                    break;
+                case FeatureType.Cloud:
+                    basePrice += featurePricing.Price * subscription.DurationMonths;
+                    break;
+                case FeatureType.MobileMaintenance:
+                    basePrice += featurePricing.Price * subscription.DurationMonths;
+                    break;
+            }
+        }
+
+        // Áp dụng chiết khấu 10% nếu DurationMonths = 12
+        if (subscription.DurationMonths == 12)
+        {
+            double deviceFee = subscriptionFeatures
+                .Where(sf => sf.FeaturePricing.FeatureType == FeatureType.Device)
+                .Sum(sf => subscription.DeviceCount * sf.FeaturePricing.Price);
+
+            double monthlyFee = basePrice - deviceFee;
+            double discountedMonthlyFee = monthlyFee * 0.9; // Giảm 10%
+            basePrice = deviceFee + discountedMonthlyFee;
+        }
+
+        // Làm tròn xuống đến triệu nếu cần
+        return Math.Floor(basePrice / 1000000.0) * 1000000.0;
     }
 }

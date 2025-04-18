@@ -6,6 +6,9 @@ MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "IntelligentDoorManagementSystem.API", "IntelligentDoorManagementSystem.API\IntelligentDoorManagementSystem.API.csproj", "{78E50ECA-5E37-49BE-85D8-EF9E14BA2673}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{CD5F4157-8B8E-43FA-8B73-D14C7AFC6D8F}"
+	ProjectSection(SolutionItems) = preProject
+		docker-compose.yml = docker-compose.yml
+	EndProjectSection
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "IntelligentDoorManagementSystem.DataAccessLayer", "IntelligentDoorManagementSystem.DataAccessLayer\IntelligentDoorManagementSystem.DataAccessLayer.csproj", "{DA84C682-93C2-4852-A285-B75FB325D517}"
 EndProject

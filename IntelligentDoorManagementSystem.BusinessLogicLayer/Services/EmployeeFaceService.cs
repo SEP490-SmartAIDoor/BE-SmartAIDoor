@@ -4,14 +4,18 @@ using Azure.Storage.Blobs.Models;
 using BusinessLogicLayer.Models.Requests.EmployeeFaceRequest;
 using BusinessLogicLayer.Models.Responses.EmployeeFaceResponse;
 using BusinessLogicLayer.ServiceContracts;
+using DataAccessLayer.Entities;
 using DataAccessLayer.Enums;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
+using System.Diagnostics;
 using System.Security.Claims;
 using System.Security.Cryptography;
 
@@ -28,6 +32,10 @@ namespace BusinessLogicLayer.Services
         private const int MaxFileSizeInBytes = 2 * 1024 * 1024; // 2MB
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IScheduledTrainingService _scheduledTrainingService;
+        private readonly IMessageQueueService _messageQueueService;
+        private readonly IDistributedCache _cache;
+        private readonly IEmailService _emailService;
+        private readonly IConfiguration _configuration;
 
         public EmployeeFaceService(
             IUnitOfWork unitOfWork,
@@ -35,17 +43,26 @@ namespace BusinessLogicLayer.Services
             IConfiguration configuration,
             ILogger<EmployeeFaceService> logger,
             IHttpContextAccessor httpContextAccessor,
-            IScheduledTrainingService scheduledTrainingService
+            IScheduledTrainingService scheduledTrainingService,
+            IMessageQueueService messageQueueService,
+            IDistributedCache cache,
+            IEmailService emailService
             )
         {
             _unitOfWork = unitOfWork;
             _mapper = mapper;
             _logger = logger;
+            _httpContextAccessor = httpContextAccessor;
+            _scheduledTrainingService = scheduledTrainingService;
+            _messageQueueService = messageQueueService;
+
             var connectionString = configuration["AzureStorage:ConnectionString"];
             _containerName = configuration["AzureStorage:TrainingImagesContainer"];
             _blobServiceClient = new BlobServiceClient(connectionString);
-            _httpContextAccessor = httpContextAccessor;
-            _scheduledTrainingService = scheduledTrainingService;
+
+            _cache = cache;
+            _emailService = emailService;
+            _configuration = configuration;
         }
 
         private bool IsValidImage(IFormFile file)
@@ -128,9 +145,9 @@ namespace BusinessLogicLayer.Services
                         Quality = FaceQuality.Unknown,
                         Status = FaceStatus.WaitingApproval,
                         IsTrainedInModel = false,
-                        ValidFrom = DateTime.UtcNow,
-                        ValidTo = DateTime.UtcNow.AddDays(30),
-                        CreatedDate = DateTime.UtcNow,
+                        ValidFrom = DateTime.Now,
+                        ValidTo = DateTime.Now.AddDays(30),
+                        CreatedDate = DateTime.Now,
                         IsDeleted = false
                     };
 
@@ -210,7 +227,7 @@ namespace BusinessLogicLayer.Services
                 // Kiểm tra quyền truy cập (Chỉ Owner và Admin)
                 if (!await HasAccessPermission(face.EmployeeID))
                 {
-                    return BaseResponse<EmployeeFaceResponse>.ErrorResult("Bạn không có quyền cập nhật thông tin khuôn mặt nhân viên này");
+                    return BaseResponse<EmployeeFaceResponse>.ErrorResult("Bạn không có quyền cập nhật thông tin khuôn mặt nhân viên này. Chỉ Admin, Chủ sở hữu tổ chức hoặc Quản lý công ty mới có quyền này.");
                 }
 
                 face.Status = newStatus;
@@ -272,7 +289,7 @@ namespace BusinessLogicLayer.Services
                         if (!hasAccess)
                         {
                             return BaseListResponse<EmployeeFaceResponse>.ErrorResult(
-                                "Bạn không có quyền truy cập thông tin nhân viên này");
+                                "Bạn không có quyền truy cập thông tin nhân viên này. Chỉ Admin, Chủ sở hữu tổ chức hoặc Quản lý công ty mới có quyền này.");
                         }
                     }
 
@@ -386,14 +403,14 @@ namespace BusinessLogicLayer.Services
 
         public async Task<BaseResponse<List<EmployeeFaceResponse>>> ApproveOrDeclineEmployeeFacesAsync(
             Guid employeeId,
-            FaceStatus status)
+            FaceStatus status,
+            string? declineReason = null)
         {
             try
             {
-                // Kiểm tra quyền truy cập (Chỉ Owner và Admin)
                 if (!await HasAccessPermission(employeeId))
                 {
-                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Bạn không có quyền phê duyệt/từ chối khuôn mặt cho nhân viên này");
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Bạn không có quyền phê duyệt/từ chối khuôn mặt cho nhân viên này. Chỉ Admin, Chủ sở hữu tổ chức hoặc Quản lý công ty mới có quyền này.");
                 }
 
                 if (status != FaceStatus.Active && status != FaceStatus.Failed)
@@ -405,6 +422,7 @@ namespace BusinessLogicLayer.Services
                 var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
                 var employee = await employeeRepository.GetQueryable()
                     .Include(e => e.Company)
+                        .ThenInclude(e => e.Organization)
                     .FirstOrDefaultAsync(e => e.Id == employeeId);
 
                 if (employee == null || employee.IsDeleted)
@@ -558,15 +576,43 @@ namespace BusinessLogicLayer.Services
                 {
                     try
                     {
-                        // Trigger the employee faces approved event
-                        var jobId = _scheduledTrainingService.ScheduleTraining(employee.CompanyID);
-                        _logger.LogInformation($"Triggered employee faces approved event for company {employee.CompanyID}");
+                        _scheduledTrainingService.ScheduleTraining(employee.CompanyID);
+
+                        _logger.LogInformation($"[RabbitMQ] Training request published for company {employee.CompanyID}");
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, $"Failed to trigger training event after face approval for company {employee.CompanyID}");
+                        _logger.LogError(ex, $"[RabbitMQ] Failed to publish training request for company {employee.CompanyID}");
                     }
                 }
+
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        if (status == FaceStatus.Active)
+                        {
+                            await _emailService.SendEmployeeFaceApprovalEmailAsync(
+                                employee.EmployeeEmail,
+                                employee.EmployeeName,
+                                employee.Company.Organization.OrganizationName,
+                                employee.Company.CompanyName);
+                        }
+                        else // FaceStatus.Failed
+                        {
+                            await _emailService.SendEmployeeFaceRejectEmailAsync(
+                                employee.EmployeeEmail,
+                                employee.EmployeeName,
+                                employee.Company.Organization.OrganizationName,
+                                employee.Company.CompanyName,
+                                declineReason);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Error sending employee face status email");
+                    }
+                });
 
                 string actionName = status == FaceStatus.Active ? "approved" : "declined";
                 return BaseResponse<List<EmployeeFaceResponse>>.SuccessResult(
@@ -672,7 +718,20 @@ namespace BusinessLogicLayer.Services
                     return false;
                 }
 
-                return employee.Company.Organization.UserID == currentUserId;
+                // Nếu người dùng là owner của tổ chức
+                if (employee.Company.Organization.UserID == currentUserId)
+                {
+                    return true;
+                }
+
+                // Kiểm tra xem người dùng có phải là Company Manager của tổ chức này không
+                var isCompanyManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                    .AnyAsync(om => om.UserId == currentUserId
+                        && om.OrganizationId == employee.Company.OrganizationID
+                        && om.MemberRole == OrganizationMemberRole.CompanyManager
+                        && om.IsActive);
+
+                return isCompanyManager;
             }
             catch (Exception ex)
             {
@@ -719,6 +778,94 @@ namespace BusinessLogicLayer.Services
             }
 
             return userId;
+        }
+
+        public async Task InvalidateExpiredFacesAsync()
+        {
+            var now = DateTime.UtcNow;
+            var repo = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
+            // Load luôn Employee → Company → Organization
+            var expiredFaces = await repo.GetQueryable()
+                .Include(f => f.Employee)
+                    .ThenInclude(e => e.Company)
+                        .ThenInclude(c => c.Organization)
+                .Where(f =>
+                    !f.IsDeleted &&
+                    f.Status != FaceStatus.Inactive &&
+                    (f.ValidTo < now || f.ValidFrom > now))
+                .ToListAsync();
+
+            if (!expiredFaces.Any())
+                return;
+
+            var container = _blobServiceClient.GetBlobContainerClient(_containerName);
+            using var sem = new SemaphoreSlim(10);
+
+            // 1. Di chuyển blob & mark Inactive
+            var tasks = expiredFaces.Select(async face =>
+            {
+                await sem.WaitAsync();
+                try
+                {
+                    face.Status = FaceStatus.Inactive;
+
+                    // Lấy segments: ["", "container", "enroll", "..."]
+                    var uri = new Uri(face.FaceImageURL);
+                    var segs = uri.AbsolutePath
+                        .Split('/', StringSplitOptions.RemoveEmptyEntries);
+                    // Chỉ xử lý khi thư mục là "enroll"
+                    if (segs.Length >= 3 && segs[2].Equals("enroll", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var relative = string.Join('/', segs.Skip(1));
+                        var newPath = relative.Replace("enroll/", "expired/", StringComparison.OrdinalIgnoreCase);
+
+                        var src = container.GetBlobClient(relative);
+                        if (await src.ExistsAsync())
+                        {
+                            var tgt = container.GetBlobClient(newPath);
+                            await tgt.StartCopyFromUriAsync(src.Uri);
+
+                            // Chờ một chút cho copy
+                            var sw = Stopwatch.StartNew();
+                            while (sw.Elapsed < TimeSpan.FromSeconds(5))
+                            {
+                                var p = await tgt.GetPropertiesAsync();
+                                if (p.Value.CopyStatus != CopyStatus.Pending) break;
+                                await Task.Delay(200);
+                            }
+
+                            var final = await tgt.GetPropertiesAsync();
+                            if (final.Value.CopyStatus == CopyStatus.Success)
+                            {
+                                await src.DeleteIfExistsAsync();
+                                face.FaceImageURL = tgt.Uri.ToString();
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, $"Error invalidating face {face.Id}");
+                }
+                finally
+                {
+                    sem.Release();
+                }
+            });
+
+            await Task.WhenAll(tasks);
+            // Lưu status + URL mới
+            await _unitOfWork.SaveChangesAsync();
+
+            // 2. Gửi email notify từng employee
+            var emailTasks = expiredFaces.Select(face =>
+                _emailService.SendEmployeeFaceExpiredEmailAsync(
+                    face.Employee.EmployeeEmail,
+                    face.Employee.EmployeeName,
+                    face.Employee.Company.Organization.OrganizationName,
+                    face.Employee.Company.CompanyName));
+            // fire-and-forget
+            _ = Task.WhenAll(emailTasks);
         }
     }
 }

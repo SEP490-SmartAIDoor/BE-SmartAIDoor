@@ -151,6 +151,69 @@ public class EmailService : IEmailService
 
         await smtpClient.SendMailAsync(mailMessage);
     }
+    public async Task SendEmployeeFaceApprovalEmailAsync(
+        string employeeEmail,
+        string employeeName,
+        string organizationName,
+        string companyName)
+    {
+        var template = await GetEmailTemplateAsync("EmployeeFaceApproveEmailTemplate.html");
+        var expiryNotice = "Lưu ý: khuôn mặt của bạn cần phải đăng ký lại sau 6 tháng. Khuyến nghị nên đăng ký mỗi tháng một lần.";
+        var body = template
+            .Replace("{{EmployeeName}}", employeeName)
+            .Replace("{{OrganizationName}}", organizationName)
+            .Replace("{{CompanyName}}", companyName)
+            .Replace("{{ExpiryNotice}}", expiryNotice);
+
+        await SendEmailInternalAsync(
+            employeeEmail,
+            "Khuôn mặt của bạn đã được phê duyệt – Smart AI Door",
+            body);
+    }
+    public async Task SendEmployeeFaceRejectEmailAsync(
+        string employeeEmail,
+        string employeeName,
+        string organizationName,
+        string companyName,
+        string declineReason)
+    {
+        var template = await GetEmailTemplateAsync("EmployeeFaceDeclineEmailTemplate.html");
+        var reasonText = string.IsNullOrWhiteSpace(declineReason)
+            ? "Không có lý do cụ thể."
+            : declineReason;
+        var reRegisterNotice = "Khuyến nghị nên đăng ký mỗi tháng một lần.";
+        var body = template
+            .Replace("{{EmployeeName}}", employeeName)
+            .Replace("{{OrganizationName}}", organizationName)
+            .Replace("{{CompanyName}}", companyName)
+            .Replace("{{DeclineReason}}", reasonText)
+            .Replace("{{ReRegisterNotice}}", reRegisterNotice);
+
+        await SendEmailInternalAsync(
+            employeeEmail,
+            "Khuôn mặt của bạn đã bị từ chối – Smart AI Door",
+            body);
+    }
+    public async Task SendEmployeeFaceExpiredEmailAsync(
+        string employeeEmail,
+        string employeeName,
+        string organizationName,
+        string companyName)
+    {
+        var template = await GetEmailTemplateAsync("FaceExpiredEmailTemplate.html");
+        var reRegisterNotice = "Khuyến nghị nên đăng ký mỗi tháng một lần.";
+
+        var body = template
+            .Replace("{{EmployeeName}}", employeeName)
+            .Replace("{{OrganizationName}}", organizationName)
+            .Replace("{{CompanyName}}", companyName)
+            .Replace("{{ReRegisterNotice}}", reRegisterNotice);
+
+        await SendEmailInternalAsync(
+            employeeEmail,
+            "Khuôn mặt của bạn đã hết hạn – Smart AI Door",
+            body);
+    }
 
     private async Task<string> GetEmailTemplateAsync(string templateFileName)
     {

@@ -1,3 +1,4 @@
+using BusinessLogicLayer.Publisher;
 using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.ServiceContracts.Momo;
 using BusinessLogicLayer.ServiceContracts.Vnpay;
@@ -30,6 +31,10 @@ public static class DependencyInjection
     )
     {
         services.AddHttpClient<IMomoService, MomoService>();
+        services.AddSingleton<IMessageQueueService, MessageQueueService>();
+        services.AddHostedService<TrainingResultListenerService>();
+        services.AddSingleton<RabbitMQPublisher>();
+
         // Register services
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IEmailService, EmailService>();
@@ -55,7 +60,6 @@ public static class DependencyInjection
         services.AddScoped<IScheduledTrainingService, ScheduledTrainingService>();
         services.AddScoped<AutoDeploymentService>();
         services.AddScoped<IOrganizationMemberService, OrganizationMemberService>();
-        services.AddSingleton<ITrainingEventService, TrainingEventService>();
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<ISheetsService, GoogleSheetsService>();
         services.AddScoped<IRequestApprovalService, RequestApprovalService>();

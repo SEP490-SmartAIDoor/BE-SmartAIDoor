@@ -41,10 +41,10 @@ public class NotificationService : INotificationService
     {
         try
         {
-            _logger.LogInformation("Starting subscription expiration check at {Time}", DateTime.UtcNow);
+            _logger.LogInformation("Starting subscription expiration check at {Time}", DateTime.Now);
 
             var orderRepo = _unitOfWork.GetRepositoryByEntity<Order>();
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
 
             const int batchSize = 100;
             var skip = 0;
@@ -74,7 +74,7 @@ public class NotificationService : INotificationService
             }
 
             await _unitOfWork.SaveChangesAsync();
-            _logger.LogInformation("Completed subscription expiration check at {Time}", DateTime.UtcNow);
+            _logger.LogInformation("Completed subscription expiration check at {Time}", DateTime.Now);
         }
         catch (Exception ex)
         {
@@ -372,6 +372,253 @@ public class NotificationService : INotificationService
         }
     }
 
+    public async Task<bool> SendNotificationAsync(Guid userId, NotificationType type, string title, string message, Guid? relatedEntityId = null)
+    {
+        try
+        {
+            var notificationRepository = _unitOfWork.GetRepositoryByEntity<Notification>();
+
+            var notification = new Notification
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                OrderId = relatedEntityId, // Sử dụng OrderId cho trường hợp general purpose
+                NotificationType = type,
+                Title = title,
+                Message = message,
+                IsRead = false,
+                IsDismissed = false,
+                CreatedDate = DateTime.Now,
+                IsDeleted = false
+            };
+
+            await notificationRepository.AddAsync(notification);
+            await _unitOfWork.SaveChangesAsync();
+
+            _logger.LogInformation($"Notification sent to user {userId}: {title}");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Failed to send notification to user {userId}");
+            return false;
+        }
+    }
+
+    public async Task<bool> SendTrainingSuccessNotificationAsync(Guid companyId, Guid modelId, int faceCount, int employeeCount)
+    {
+        try
+        {
+            // Tìm chủ sở hữu của công ty
+            var company = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
+                .Include(c => c.Organization)
+                .FirstOrDefaultAsync(c => c.Id == companyId && !c.IsDeleted);
+
+            if (company == null)
+            {
+                _logger.LogWarning($"Company not found for ID: {companyId}");
+                return false;
+            }
+
+            Guid ownerId = company.Organization.UserID;
+
+            string title = "Đào tạo AI thành công";
+            string message = $"Mô hình nhận diện khuôn mặt cho {company.CompanyName} đã được đào tạo thành công. " +
+                            $"Đã đào tạo {faceCount} khuôn mặt từ {employeeCount} nhân viên.";
+
+            return await SendNotificationAsync(ownerId, NotificationType.General, title, message, modelId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Failed to send training success notification for company {companyId}");
+            return false;
+        }
+    }
+
+    public async Task<bool> SendTrainingPartialSuccessNotificationAsync(Guid companyId, Guid modelId, int successCount, int failedCount, List<string> failedEmployees)
+    {
+        try
+        {
+            // Tìm chủ sở hữu của công ty
+            var company = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
+                .Include(c => c.Organization)
+                .FirstOrDefaultAsync(c => c.Id == companyId && !c.IsDeleted);
+
+            if (company == null)
+            {
+                _logger.LogWarning($"Company not found for ID: {companyId}");
+                return false;
+            }
+
+            Guid ownerId = company.Organization.UserID;
+
+            string title = "Đào tạo AI thành công một phần";
+            string message = $"Mô hình nhận diện khuôn mặt cho {company.CompanyName} đã được đào tạo thành công một phần. " +
+                           $"Đã đào tạo thành công {successCount} nhân viên, nhưng {failedCount} nhân viên không thể đào tạo. ";
+
+            if (failedEmployees.Count > 0)
+            {
+                message += $"Nhân viên gặp vấn đề: {string.Join(", ", failedEmployees.Take(5))}";
+                if (failedEmployees.Count > 5)
+                {
+                    message += $" và {failedEmployees.Count - 5} người khác. ";
+                }
+                message += "Một số khuôn mặt có thể không được phát hiện, bạn vui lòng kiểm tra lại và thử lại với hình ảnh chất lượng tốt hơn.";
+            }
+
+            return await SendNotificationAsync(ownerId, NotificationType.General, title, message, modelId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Failed to send training partial success notification for company {companyId}");
+            return false;
+        }
+    }
+
+    public async Task<bool> SendTrainingFailedNotificationAsync(Guid companyId, string errorMessage)
+    {
+        try
+        {
+            // Tìm chủ sở hữu của công ty
+            var company = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
+                .Include(c => c.Organization)
+                .FirstOrDefaultAsync(c => c.Id == companyId && !c.IsDeleted);
+
+            if (company == null)
+            {
+                _logger.LogWarning($"Company not found for ID: {companyId}");
+                return false;
+            }
+
+            Guid ownerId = company.Organization.UserID;
+
+            // Làm sạch thông báo lỗi (loại bỏ các chi tiết kỹ thuật)
+            string cleanedErrorMessage = errorMessage;
+            if (errorMessage.Contains("không phát hiện khuôn mặt") || errorMessage.Contains("no face detected"))
+            {
+                cleanedErrorMessage = "Không thể phát hiện khuôn mặt trong một số hình ảnh.";
+            }
+            else if (errorMessage.Length > 100)
+            {
+                cleanedErrorMessage = errorMessage.Substring(0, 100) + "...";
+            }
+
+            string title = "Đào tạo AI thất bại";
+            string message = $"Mô hình nhận diện khuôn mặt cho {company.CompanyName} không thể được đào tạo. " +
+                            $"Lỗi: {cleanedErrorMessage}. " +
+                            "Vui lòng kiểm tra lại dữ liệu đầu vào và thử lại sau.";
+
+            return await SendNotificationAsync(ownerId, NotificationType.General, title, message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Failed to send training failed notification for company {companyId}");
+            return false;
+        }
+    }
+
+    public async Task<bool> SendModelDeployedNotificationAsync(Guid companyId, Guid modelId)
+    {
+        try
+        {
+            // Tìm chủ sở hữu của công ty
+            var company = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
+                .Include(c => c.Organization)
+                .FirstOrDefaultAsync(c => c.Id == companyId && !c.IsDeleted);
+
+            if (company == null)
+            {
+                _logger.LogWarning($"Company not found for ID: {companyId}");
+                return false;
+            }
+
+            Guid ownerId = company.Organization.UserID;
+
+            string title = "Mô hình AI đã được triển khai";
+            string message = $"Mô hình nhận diện khuôn mặt cho {company.CompanyName} đã được triển khai thành công " +
+                            "và sẵn sàng sử dụng trên các thiết bị.";
+
+            return await SendNotificationAsync(ownerId, NotificationType.General, title, message, modelId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, $"Failed to send model deployed notification for company {companyId}");
+            return false;
+        }
+    }
+
+    public async Task<bool> SendAITrainingErrorToAdminAsync(string errorMessage, Guid? companyId = null)
+    {
+        try
+        {
+            // Tìm người dùng Admin
+            var adminRole = await _unitOfWork.GetRepositoryByEntity<Role>().GetQueryable()
+                .FirstOrDefaultAsync(r => r.RoleName == "ADMIN");
+
+            if (adminRole == null)
+            {
+                _logger.LogError("Admin role not found");
+                return false;
+            }
+
+            var adminUser = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>().GetQueryable()
+                .FirstOrDefaultAsync(u => u.UserRoles.Any(ur => ur.RoleID == adminRole.Id));
+
+            if (adminUser == null)
+            {
+                _logger.LogError("No admin user found");
+                return false;
+            }
+
+            // Làm sạch thông báo lỗi
+            string cleanedErrorMessage = errorMessage.Length > 200
+                ? errorMessage.Substring(0, 200) + "..."
+                : errorMessage;
+
+            string title = "Lỗi Đào Tạo Mô Hình AI";
+            string message = "Đã xảy ra lỗi trong quá trình đào tạo mô hình AI: " + cleanedErrorMessage;
+
+            // Nếu có companyId, thêm thông tin công ty vào thông báo
+            if (companyId.HasValue)
+            {
+                var company = await _unitOfWork.GetRepositoryByEntity<Company>().GetQueryable()
+                    .FirstOrDefaultAsync(c => c.Id == companyId.Value);
+
+                if (company != null)
+                {
+                    message += $"\nCông ty: {company.CompanyName}";
+                }
+            }
+
+            var notificationRepository = _unitOfWork.GetRepositoryByEntity<Notification>();
+
+            var notification = new Notification
+            {
+                Id = Guid.NewGuid(),
+                UserId = adminUser.Id,
+                NotificationType = NotificationType.General,
+                Title = title,
+                Message = message,
+                IsRead = false,
+                IsDismissed = true,
+                CreatedDate = DateTime.Now,
+                IsDeleted = false,
+                EndDate = DateTime.Now.AddDays(30) // Thông báo tồn tại trong 30 ngày
+            };
+
+            await notificationRepository.AddAsync(notification);
+            await _unitOfWork.SaveChangesAsync();
+
+            _logger.LogInformation($"AI Training Error Notification sent to admin user {adminUser.Id}");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send AI training error notification to admin");
+            return false;
+        }
+    }
+
     private async Task CreateNotificationAsync(ApplicationUser user, NotificationType notificationType, string title,
         string message, Guid? orderId = null)
     {
@@ -384,11 +631,11 @@ public class NotificationService : INotificationService
             NotificationType = notificationType,
             Title = title,
             Message = message,
-            CreatedDate = DateTime.UtcNow,
+            CreatedDate = DateTime.Now,
             IsRead = false,
             EndDate = notificationType == NotificationType.SubscriptionExpiringSoon
-                ? DateTime.UtcNow.AddDays(8)
-                : DateTime.UtcNow.AddDays(30)
+                ? DateTime.Now.AddDays(8)
+                : DateTime.Now.AddDays(30)
         };
 
         await notificationRepo.AddAsync(notification);

@@ -1,159 +1,115 @@
-﻿using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;
-using RabbitMQ.Client;
-using RabbitMQ.Client.Exceptions;
-using System;
-using System.Collections.Generic;
+﻿using System;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using RabbitMQ.Client;
 
 namespace BusinessLogicLayer.Publisher
 {
-    public class RabbitMQPublisher
+    public class RabbitMQPublisher : IDisposable
     {
         private readonly ILogger<RabbitMQPublisher> _logger;
-        private readonly IConfiguration _configuration;
-        // TTL cho message: 10 giây (đơn vị: miligiây) được lưu dưới dạng chuỗi
-        private readonly string _messageTTL = "10000";
+        private readonly IConnection _connection;
+        private readonly IModel _channel;
+        private readonly string _messageTTL;
 
         public RabbitMQPublisher(ILogger<RabbitMQPublisher> logger, IConfiguration configuration)
         {
             _logger = logger;
-            _configuration = configuration;
+            _messageTTL = "10000"; // 10s
+
+            var factory = new ConnectionFactory
+            {
+                HostName = configuration["RabbitMQ:Hostname"],
+                UserName = configuration["RabbitMQ:Username"],
+                Password = configuration["RabbitMQ:Password"],
+                Port = int.Parse(configuration["RabbitMQ:Port"]),
+                AutomaticRecoveryEnabled = true,                 // tự động recover
+                TopologyRecoveryEnabled = true,                 // tự động redeclare queue/exchange
+                NetworkRecoveryInterval = TimeSpan.FromSeconds(5),
+                RequestedHeartbeat = TimeSpan.FromSeconds(10)
+            };
+
+            // Tạo 1 connection duy nhất
+            _connection = factory.CreateConnection();
+            _channel = _connection.CreateModel();
+
+            // Declare queue/exchange một lần duy nhất
+            _channel.QueueDeclare(
+                queue: "ai_training_requests",
+                durable: true,
+                exclusive: false,
+                autoDelete: false,
+                arguments: null);
+
+            _channel.QueueDeclare(
+                queue: "ai_training_completed",
+                durable: true,
+                exclusive: false,
+                autoDelete: false,
+                arguments: null);
+
+            _channel.ExchangeDeclare(
+                exchange: "model.deployment.exchange",
+                type: ExchangeType.Fanout,
+                durable: true);
         }
 
         public bool PublishTrainingRequest(Guid companyId, string modelVersion, Guid modelId)
         {
-            var payload = new
-            {
-                CompanyId = companyId,
-                ModelVersion = modelVersion,
-                ModelId = modelId
-            };
-            return Publish("ai_training_requests", payload);
+            var payload = new { CompanyId = companyId, ModelVersion = modelVersion, ModelId = modelId };
+            return Publish(exchange: "", routingKey: "ai_training_requests", message: payload);
         }
 
         public bool PublishTrainingCompleted(Guid companyId, Guid modelId)
         {
-            var payload = new
-            {
-                CompanyId = companyId,
-                ModelId = modelId
-            };
-            return Publish("ai_training_completed", payload);
+            var payload = new { CompanyId = companyId, ModelId = modelId };
+            return Publish(exchange: "", routingKey: "ai_training_completed", message: payload);
         }
 
         public bool PublishModelDeployed(Guid companyId, Guid modelId)
         {
-            var payload = new
-            {
-                CompanyId = companyId,
-                ModelId = modelId
-            };
-            // Ở đây sử dụng exchange kiểu fanout, routingKey để trống
-            return PublishToExchange("model.deployment.exchange", "", payload);
+            var payload = new { CompanyId = companyId, ModelId = modelId };
+            return Publish(exchange: "model.deployment.exchange", routingKey: "", message: payload);
         }
 
-        /// <summary>
-        /// Publish message đến queue cụ thể với TTL gán cho từng message.
-        /// </summary>
-        private bool Publish(string queueName, object message)
+        private bool Publish(string exchange, string routingKey, object message)
         {
             try
             {
-                var factory = new ConnectionFactory()
-                {
-                    HostName = _configuration["RabbitMQ:Hostname"],
-                    UserName = _configuration["RabbitMQ:Username"],
-                    Password = _configuration["RabbitMQ:Password"],
-                    Port = int.Parse(_configuration["RabbitMQ:Port"]),
-                    RequestedConnectionTimeout = TimeSpan.FromSeconds(5)
-                };
+                var json = JsonSerializer.Serialize(message);
+                var body = Encoding.UTF8.GetBytes(json);
 
-                using var connection = factory.CreateConnection();
-                using var channel = connection.CreateModel();
+                var props = _channel.CreateBasicProperties();
+                props.Persistent = true;
+                props.Expiration = _messageTTL;
 
-                // Khai báo queue với durable = true (các tham số khác tùy theo cấu hình)
-                channel.QueueDeclare(queue: queueName,
-                                     durable: true,
-                                     exclusive: false,
-                                     autoDelete: false,
-                                     arguments: null);
+                _channel.BasicPublish(
+                    exchange: exchange,
+                    routingKey: routingKey,
+                    basicProperties: props,
+                    body: body);
 
-                var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message));
-
-                // Tạo thuộc tính cho message và gán TTL cho message (expiration tính theo miligiây)
-                var properties = channel.CreateBasicProperties();
-                properties.Expiration = _messageTTL; // Message sẽ hết hạn sau 10 giây
-
-                channel.BasicPublish(exchange: "",
-                                     routingKey: queueName,
-                                     basicProperties: properties,
-                                     body: body);
-
-                _logger.LogInformation($"Published message to queue '{queueName}' with payload: {JsonSerializer.Serialize(message)}");
+                _logger.LogInformation(
+                    "Published to {Exchange}/{RoutingKey}: {Payload}",
+                    exchange, routingKey, json);
 
                 return true;
             }
-            catch (BrokerUnreachableException ex)
-            {
-                _logger.LogError(ex, $"RabbitMQ broker unreachable when publishing to queue '{queueName}'");
-                return false;
-            }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Failed to publish message to queue '{queueName}'");
+                _logger.LogError(ex,
+                    "Failed to publish to {Exchange}/{RoutingKey}",
+                    exchange, routingKey);
                 return false;
             }
         }
 
-        /// <summary>
-        /// Publish message đến exchange với TTL cho từng message.
-        /// </summary>
-        private bool PublishToExchange(string exchangeName, string routingKey, object message)
+        public void Dispose()
         {
-            try
-            {
-                var factory = new ConnectionFactory()
-                {
-                    HostName = _configuration["RabbitMQ:Hostname"],
-                    UserName = _configuration["RabbitMQ:Username"],
-                    Password = _configuration["RabbitMQ:Password"],
-                    Port = int.Parse(_configuration["RabbitMQ:Port"]),
-                    RequestedConnectionTimeout = TimeSpan.FromSeconds(5)
-                };
-
-                using var connection = factory.CreateConnection();
-                using var channel = connection.CreateModel();
-
-                // Khai báo exchange với kiểu fanout và durable = true
-                channel.ExchangeDeclare(exchange: exchangeName, type: ExchangeType.Fanout, durable: true);
-
-                var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message));
-
-                // Tạo thuộc tính cho message và gán TTL
-                var properties = channel.CreateBasicProperties();
-                properties.Expiration = _messageTTL;
-
-                channel.BasicPublish(exchange: exchangeName,
-                                     routingKey: routingKey,
-                                     basicProperties: properties,
-                                     body: body);
-
-                _logger.LogInformation($"Published message to exchange '{exchangeName}' with payload: {JsonSerializer.Serialize(message)}");
-
-                return true;
-            }
-            catch (BrokerUnreachableException ex)
-            {
-                _logger.LogError(ex, $"RabbitMQ broker unreachable when publishing to exchange '{exchangeName}'");
-                return false;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, $"Failed to publish message to exchange '{exchangeName}'");
-                return false;
-            }
+            try { _channel?.Close(); } catch { }
+            try { _connection?.Close(); } catch { }
         }
     }
 }

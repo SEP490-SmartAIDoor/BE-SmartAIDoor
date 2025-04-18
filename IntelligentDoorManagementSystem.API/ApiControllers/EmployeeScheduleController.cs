@@ -1,4 +1,5 @@
 using BusinessLogicLayer.Models.Requests;
+using BusinessLogicLayer.Models.Requests.EmployeeScheduleRequest;
 using BusinessLogicLayer.ServiceContracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -185,5 +186,30 @@ public class EmployeeScheduleController : ControllerBase
         {
             return StatusCode(500, BaseResponse<bool>.ErrorResult("Internal server error"));
         }
+    }
+
+    [HttpPost("overtime-requests")]
+    [Authorize(Roles = "EMPLOYEE")]
+    public async Task<IActionResult> CreateOvertimeRequest([FromBody] CreateOvertimeRequest request)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        var result = await _employeeScheduleService.CreateOvertimeRequestAsync(request);
+        if (!result.Success)
+            return BadRequest(result);
+
+        return Ok(result);
+    }
+
+    [HttpPut("overtime/{scheduleId}/approval")]
+    [Authorize(Roles = "CUSTOMER")]
+    public async Task<IActionResult> ApproveOvertime(Guid scheduleId, bool isApproved, string? reason)
+    {
+        var result = await _employeeScheduleService.ApproveOrRejectOvertimeAsync(scheduleId, isApproved, reason);
+        if (!result.Success)
+            return BadRequest(result);
+
+        return Ok(result);
     }
 }

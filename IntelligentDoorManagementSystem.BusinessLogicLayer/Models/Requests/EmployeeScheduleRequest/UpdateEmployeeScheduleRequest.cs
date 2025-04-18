@@ -1,3 +1,4 @@
+using DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace BusinessLogicLayer.Models.Requests;
@@ -11,4 +12,5 @@ public class UpdateEmployeeScheduleRequest : BaseRequest
     public DateTime? EndDate { get; set; }
     public string Title { get; set; }
     public ScheduleType ScheduleType { get; set; }
+    public ApprovalStatus? ApprovalStatus { get; set; }
 }

@@ -1,13 +1,13 @@
 ﻿using AutoMapper;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.InvoiceResponse;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 using BusinessLogicLayer.ServiceContracts;
 using DataAccessLayer.Enums;
 using DataAccessLayer.Repositories;
-using Microsoft.Extensions.Caching.Distributed;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
 {
@@ -31,6 +31,82 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             _logger = logger;
             _cache = cache;
             _memoryCache = memoryCache;
+        }
+
+        private async Task<(double mobileMaintenancePrice, double employeePrice, double cloudPrice)>
+            GetFeaturePricesAsync(CancellationToken cancellationToken = default)
+        {
+            var cacheKeyPrefix = "FeaturePrice_";
+            var cacheKeys = new[]
+            {
+                $"{cacheKeyPrefix}{FeatureType.MobileMaintenance}",
+                $"{cacheKeyPrefix}{FeatureType.Employee}",
+                $"{cacheKeyPrefix}{FeatureType.Cloud}"
+            };
+
+            double mobileMaintenancePrice = 0.0;
+            double employeePrice = 0.0;
+            double cloudPrice = 0.0;
+
+            // Kiểm tra cache
+            var cachedPrices = new Dictionary<string, double>();
+            foreach (var cacheKey in cacheKeys)
+            {
+                var cachedPrice = await _cache.GetStringAsync(cacheKey, cancellationToken);
+                if (!string.IsNullOrEmpty(cachedPrice) && double.TryParse(cachedPrice, out var price))
+                {
+                    cachedPrices[cacheKey] = price;
+                }
+            }
+
+            mobileMaintenancePrice =
+                cachedPrices.GetValueOrDefault($"{cacheKeyPrefix}{FeatureType.MobileMaintenance}", 0.0);
+            employeePrice = cachedPrices.GetValueOrDefault($"{cacheKeyPrefix}{FeatureType.Employee}", 0.0);
+            cloudPrice = cachedPrices.GetValueOrDefault($"{cacheKeyPrefix}{FeatureType.Cloud}", 0.0);
+
+            // Nếu thiếu bất kỳ giá nào, truy vấn cơ sở dữ liệu
+            if (mobileMaintenancePrice == 0.0 || employeePrice == 0.0 || cloudPrice == 0.0)
+            {
+                var featurePricings = await _unitOfWork
+                    .GetRepository<IFeaturePricingRepository>()
+                    .GetQueryable()
+                    .AsNoTracking()
+                    .Where(fp => !fp.IsDeleted &&
+                                 (fp.FeatureType == FeatureType.MobileMaintenance ||
+                                  fp.FeatureType == FeatureType.Employee ||
+                                  fp.FeatureType == FeatureType.Cloud))
+                    .ToDictionaryAsync(fp => fp.FeatureType.ToString(), fp => fp.Price, cancellationToken);
+
+                mobileMaintenancePrice =
+                    featurePricings.GetValueOrDefault(FeatureType.MobileMaintenance.ToString(), 0.0);
+                employeePrice = featurePricings.GetValueOrDefault(FeatureType.Employee.ToString(), 0.0);
+                cloudPrice = featurePricings.GetValueOrDefault(FeatureType.Cloud.ToString(), 0.0);
+
+                // Ghi log nếu thiếu bản ghi
+                if (mobileMaintenancePrice == 0.0)
+                    _logger.LogWarning("Không tìm thấy FeaturePricing cho FeatureType.MobileMaintenance.");
+                if (employeePrice == 0.0)
+                    _logger.LogWarning("Không tìm thấy FeaturePricing cho FeatureType.Employee.");
+                if (cloudPrice == 0.0)
+                    _logger.LogWarning("Không tìm thấy FeaturePricing cho FeatureType.Cloud.");
+
+                // Lưu vào cache
+                var cacheOptions = new DistributedCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1)
+                };
+                if (mobileMaintenancePrice > 0)
+                    await _cache.SetStringAsync($"{cacheKeyPrefix}{FeatureType.MobileMaintenance}",
+                        mobileMaintenancePrice.ToString(), cacheOptions, cancellationToken);
+                if (employeePrice > 0)
+                    await _cache.SetStringAsync($"{cacheKeyPrefix}{FeatureType.Employee}", employeePrice.ToString(),
+                        cacheOptions, cancellationToken);
+                if (cloudPrice > 0)
+                    await _cache.SetStringAsync($"{cacheKeyPrefix}{FeatureType.Cloud}", cloudPrice.ToString(),
+                        cacheOptions, cancellationToken);
+            }
+
+            return (mobileMaintenancePrice, employeePrice, cloudPrice);
         }
 
         public async Task<BaseResponse<InvoiceResponse>> GetInvoiceByIdAsync(Guid invoiceId)
@@ -57,9 +133,24 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     return BaseResponse<InvoiceResponse>.ErrorResult("Không tìm thấy hóa đơn.");
                 }
 
-                var devicePrice = await GetDevicePriceAsync();
-                var response =
-                    _mapper.Map<InvoiceResponse>(invoice, opts => { opts.Items["DevicePrice"] = devicePrice; });
+                // Lấy giá FeaturePricing
+                var (mobileMaintenancePrice, employeePrice, cloudPrice) = await GetFeaturePricesAsync();
+                if (mobileMaintenancePrice == 0.0 || employeePrice == 0.0 || cloudPrice == 0.0)
+                {
+                    _logger.LogWarning(
+                        "Thiếu hoặc giá bằng 0 cho một hoặc nhiều FeatureType: MobileMaintenance={MobileMaintenancePrice}, Employee={EmployeePrice}, Cloud={CloudPrice}",
+                        mobileMaintenancePrice, employeePrice, cloudPrice);
+                    return BaseResponse<InvoiceResponse>.ErrorResult(
+                        "Không thể tính giá hàng tháng vì thiếu thông tin FeaturePricing.");
+                }
+
+                // Ánh xạ với giá FeaturePricing
+                var response = _mapper.Map<InvoiceResponse>(invoice, opts =>
+                {
+                    opts.Items["MobileMaintenancePrice"] = mobileMaintenancePrice;
+                    opts.Items["EmployeePrice"] = employeePrice;
+                    opts.Items["CloudPrice"] = cloudPrice;
+                });
 
                 _memoryCache.Set(cacheKey, response, TimeSpan.FromMinutes(30));
 
@@ -67,6 +158,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "Lỗi khi lấy hóa đơn {InvoiceId}.", invoiceId);
                 return BaseResponse<InvoiceResponse>.ErrorResult($"Đã có lỗi xảy ra khi lấy hóa đơn: {ex.Message}");
             }
         }
@@ -96,24 +188,30 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     return BaseResponse<InvoiceResponse>.ErrorResult("Không tìm thấy hóa đơn.");
                 }
 
-                var devicePrice = await GetDevicePriceAsync();
-
-                try
+                // Lấy giá FeaturePricing
+                var (mobileMaintenancePrice, employeePrice, cloudPrice) = await GetFeaturePricesAsync();
+                if (mobileMaintenancePrice == 0.0 || employeePrice == 0.0 || cloudPrice == 0.0)
                 {
-                    var response =
-                        _mapper.Map<InvoiceResponse>(invoice, opts => { opts.Items["DevicePrice"] = devicePrice; });
-
-                    _memoryCache.Set(cacheKey, response, TimeSpan.FromMinutes(30));
-
-                    return BaseResponse<InvoiceResponse>.SuccessResult(response);
+                    _logger.LogWarning(
+                        "Thiếu hoặc giá bằng 0 cho một hoặc nhiều FeatureType: MobileMaintenance={MobileMaintenancePrice}, Employee={EmployeePrice}, Cloud={CloudPrice}",
+                        mobileMaintenancePrice, employeePrice, cloudPrice);
                 }
-                catch (Exception mapEx)
+
+                // Ánh xạ với giá FeaturePricing
+                var response = _mapper.Map<InvoiceResponse>(invoice, opts =>
                 {
-                    throw new Exception($"Lỗi khi chuyển đổi dữ liệu hóa đơn: {mapEx.Message}", mapEx);
-                }
+                    opts.Items["MobileMaintenancePrice"] = mobileMaintenancePrice;
+                    opts.Items["EmployeePrice"] = employeePrice;
+                    opts.Items["CloudPrice"] = cloudPrice;
+                });
+
+                _memoryCache.Set(cacheKey, response, TimeSpan.FromMinutes(30));
+
+                return BaseResponse<InvoiceResponse>.SuccessResult(response);
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "Lỗi khi lấy hóa đơn cho OrderId {OrderId}.", orderId);
                 return BaseResponse<InvoiceResponse>.ErrorResult($"Đã có lỗi xảy ra khi lấy hóa đơn: {ex.Message}");
             }
         }
@@ -144,76 +242,33 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     return BaseResponse<List<InvoiceResponse>>.ErrorResult("Không tìm thấy hóa đơn cho công ty này.");
                 }
 
-                var devicePrice = await GetDevicePriceAsync();
-                var response = new List<InvoiceResponse>();
-
-                try
+                // Lấy giá FeaturePricing
+                var (mobileMaintenancePrice, employeePrice, cloudPrice) = await GetFeaturePricesAsync();
+                if (mobileMaintenancePrice == 0.0 || employeePrice == 0.0 || cloudPrice == 0.0)
                 {
-                    foreach (var invoice in invoices)
+                    _logger.LogWarning(
+                        "Thiếu hoặc giá bằng 0 cho một hoặc nhiều FeatureType: MobileMaintenance={MobileMaintenancePrice}, Employee={EmployeePrice}, Cloud={CloudPrice}",
+                        mobileMaintenancePrice, employeePrice, cloudPrice);
+                }
+
+                // Ánh xạ với giá FeaturePricing
+                var response = invoices.Select(invoice =>
+                    _mapper.Map<InvoiceResponse>(invoice, opts =>
                     {
-                        var invoiceResponse = _mapper.Map<InvoiceResponse>(invoice,
-                            opts => { opts.Items["DevicePrice"] = devicePrice; });
-                        response.Add(invoiceResponse);
-                    }
+                        opts.Items["MobileMaintenancePrice"] = mobileMaintenancePrice;
+                        opts.Items["EmployeePrice"] = employeePrice;
+                        opts.Items["CloudPrice"] = cloudPrice;
+                    })).ToList();
 
-                    _memoryCache.Set(cacheKey, response, TimeSpan.FromMinutes(15));
+                _memoryCache.Set(cacheKey, response, TimeSpan.FromMinutes(15));
 
-                    return BaseResponse<List<InvoiceResponse>>.SuccessResult(response);
-                }
-                catch (Exception mapEx)
-                {
-                    throw new Exception($"Lỗi khi chuyển đổi dữ liệu hóa đơn: {mapEx.Message}", mapEx);
-                }
+                return BaseResponse<List<InvoiceResponse>>.SuccessResult(response);
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "Lỗi khi lấy hóa đơn cho CompanyId {CompanyId}.", companyId);
                 return BaseResponse<List<InvoiceResponse>>.ErrorResult(
                     $"Đã có lỗi xảy ra khi lấy hóa đơn: {ex.Message}");
-            }
-        }
-
-        private async Task<double> GetDevicePriceAsync(CancellationToken cancellationToken = default)
-        {
-            try
-            {
-                var cacheKey = "DeviceFeaturePrice";
-
-                if (_memoryCache.TryGetValue(cacheKey, out double cachedMemoryPrice))
-                {
-                    return cachedMemoryPrice;
-                }
-
-                var cachedPrice = await _cache.GetStringAsync(cacheKey, cancellationToken);
-                if (!string.IsNullOrEmpty(cachedPrice) && double.TryParse(cachedPrice, out var price))
-                {
-                    _memoryCache.Set(cacheKey, price, TimeSpan.FromMinutes(30));
-                    return price;
-                }
-
-                var deviceFeature = await _unitOfWork
-                    .GetRepository<IFeaturePricingRepository>()
-                    .GetQueryable()
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(fp => fp.FeatureType == FeatureType.Device && !fp.IsDeleted,
-                        cancellationToken);
-
-                if (deviceFeature == null)
-                {
-                    return 0;
-                }
-
-                await _cache.SetStringAsync(cacheKey, deviceFeature.Price.ToString(), new DistributedCacheEntryOptions
-                {
-                    AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1)
-                }, cancellationToken);
-
-                _memoryCache.Set(cacheKey, deviceFeature.Price, TimeSpan.FromHours(1));
-
-                return deviceFeature.Price;
-            }
-            catch (Exception ex)
-            {
-                return 0;
             }
         }
     }

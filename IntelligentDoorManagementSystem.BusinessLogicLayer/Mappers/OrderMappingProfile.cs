@@ -7,7 +7,8 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserRe
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using OrderResponse = BusinessLogicLayer.Models.Responses.OrderResponse.OrderResponse;
-using SubscriptionResponse = SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription.SubscriptionResponse;
+using SubscriptionResponse =
+    SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription.SubscriptionResponse;
 
 namespace BusinessLogicLayer.Mappers
 {
@@ -27,7 +28,8 @@ namespace BusinessLogicLayer.Mappers
             CreateMap<Subscription, SubscriptionResponse>()
                 .ForMember(dest => dest.Id, opt => opt.MapFrom(src => src.Id))
                 .ForMember(dest => dest.Code, opt => opt.MapFrom(src => src.Code ?? string.Empty))
-                .ForMember(dest => dest.SubscriptionName, opt => opt.MapFrom(src => src.SubscriptionName ?? string.Empty))
+                .ForMember(dest => dest.SubscriptionName,
+                    opt => opt.MapFrom(src => src.SubscriptionName ?? string.Empty))
                 .ForMember(dest => dest.SubscriptionType, opt => opt.MapFrom(src => src.SubscriptionType))
                 .ForMember(dest => dest.PackageType, opt => opt.MapFrom(src => src.PackageType))
                 .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description ?? string.Empty))
@@ -40,10 +42,10 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.CreatedDate, opt => opt.MapFrom(src => src.CreatedDate))
                 .ForMember(dest => dest.CreatedBy, opt => opt.MapFrom(src => src.CreatedBy ?? string.Empty))
                 .ForMember(dest => dest.LastUpdatedBy, opt => opt.MapFrom(src => src.LastUpdatedBy ?? string.Empty))
-                .ForMember(dest => dest.MonthlyPrice, opt => opt.MapFrom(src => 
+                .ForMember(dest => dest.MonthlyPrice, opt => opt.MapFrom(src =>
                     src.DurationMonths > 0 ? src.BasePrice / src.DurationMonths : 0.0));
 
-            // Map Order to OrderResponse
+            // Map Order to BusinessLogicLayer.Models.Responses.OrderResponse.OrderResponse (ánh xạ hiện có)
             CreateMap<Order, OrderResponse>()
                 .ForMember(dest => dest.Id, opt => opt.MapFrom(src => src.Id))
                 .ForMember(dest => dest.UserID, opt => opt.MapFrom(src => src.UserID))
@@ -93,19 +95,99 @@ namespace BusinessLogicLayer.Mappers
                         : null))
                 .ForMember(dest => dest.MonthlyPrice, opt => opt.MapFrom((src, dest, member, context) =>
                 {
-                    double devicePrice = 0.0;
-                    if (context.TryGetItems(out var items) && items != null && items.ContainsKey("DevicePrice"))
+                    double mobileMaintenancePrice = 0.0;
+                    double employeePrice = 0.0;
+                    double cloudPrice = 0.0;
+
+                    if (context.TryGetItems(out var items) && items != null)
                     {
-                        devicePrice = (double)items["DevicePrice"];
+                        if (items.ContainsKey("MobileMaintenancePrice"))
+                            mobileMaintenancePrice = (double)items["MobileMaintenancePrice"];
+                        if (items.ContainsKey("EmployeePrice"))
+                            employeePrice = (double)items["EmployeePrice"];
+                        if (items.ContainsKey("CloudPrice"))
+                            cloudPrice = (double)items["CloudPrice"];
                     }
-                    var totalDevices = src.OrderSubscriptions != null
+
+                    var totalMaxEmployees = src.OrderSubscriptions != null
                         ? src.OrderSubscriptions
                             .Where(os => os.Subscription != null)
-                            .Sum(os => os.Subscription.DeviceCount)
+                            .Sum(os => os.Subscription.MaxEmployees)
                         : 0;
-                    return src.TotalPrice - (totalDevices * devicePrice);
+
+                    return mobileMaintenancePrice + (totalMaxEmployees * employeePrice) + cloudPrice;
                 }));
-            
+
+            // Map Order to SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.OrderResponse (ánh xạ mới)
+            CreateMap<Order, SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.
+                    OrderResponse>()
+                .ForMember(dest => dest.Id, opt => opt.MapFrom(src => src.Id))
+                .ForMember(dest => dest.OrderDetailID,
+                    opt => opt.Ignore()) // Nếu không có OrderDetailID trong Order, bỏ qua hoặc ánh xạ nếu có
+                .ForMember(dest => dest.TotalPrice, opt => opt.MapFrom(src => src.TotalPrice))
+                .ForMember(dest => dest.TotalEmployees, opt => opt.MapFrom(src =>
+                    src.OrderSubscriptions != null
+                        ? src.OrderSubscriptions.Where(os => os.Subscription != null)
+                            .Sum(os => os.Subscription.MaxEmployees)
+                        : 0))
+                .ForMember(dest => dest.TotalDevices, opt => opt.MapFrom(src =>
+                    src.OrderSubscriptions != null
+                        ? src.OrderSubscriptions.Where(os => os.Subscription != null)
+                            .Sum(os => os.Subscription.DeviceCount)
+                        : 0))
+                .ForMember(dest => dest.BasePrice, opt => opt.MapFrom(src =>
+                    src.OrderSubscriptions != null
+                        ? src.OrderSubscriptions.Where(os => os.Subscription != null)
+                            .Sum(os => os.Subscription.BasePrice)
+                        : 0.0))
+                .ForMember(dest => dest.OrderType, opt => opt.MapFrom(src => src.OrderType.ToString()))
+                .ForMember(dest => dest.OrderStatus, opt => opt.MapFrom(src => src.OrderStatus))
+                .ForMember(dest => dest.AddonQuantity, opt => opt.Ignore()) // Bỏ qua nếu không có dữ liệu tương ứng
+                .ForMember(dest => dest.Code, opt => opt.MapFrom(src => src.Code ?? string.Empty))
+                .ForMember(dest => dest.CompanyName, opt => opt.MapFrom(src =>
+                    src.Company != null ? src.Company.CompanyName : string.Empty))
+                .ForMember(dest => dest.StartDate, opt => opt.MapFrom(src => src.StartDate))
+                .ForMember(dest => dest.EndDate, opt => opt.MapFrom(src => src.EndDate))
+                .ForMember(dest => dest.Subscription, opt => opt.MapFrom(src =>
+                    src.OrderSubscriptions != null && src.OrderSubscriptions.Any(os => os.Subscription != null)
+                        ? src.OrderSubscriptions
+                            .Where(os => os.Subscription != null)
+                            .Select(os => os.Subscription)
+                            .FirstOrDefault() // Lấy subscription đầu tiên nếu có nhiều
+                        : null))
+                .ForMember(dest => dest.Payment, opt => opt.MapFrom(src =>
+                    src.Payment != null
+                        ? new PaymentResponse
+                        {
+                            Id = src.Payment.Id,
+                            Status = src.Payment.Status
+                        }
+                        : null))
+                .ForMember(dest => dest.MonthlyPrice, opt => opt.MapFrom((src, dest, member, context) =>
+                {
+                    double mobileMaintenancePrice = 0.0;
+                    double employeePrice = 0.0;
+                    double cloudPrice = 0.0;
+
+                    if (context.TryGetItems(out var items) && items != null)
+                    {
+                        if (items.ContainsKey("MobileMaintenancePrice"))
+                            mobileMaintenancePrice = (double)items["MobileMaintenancePrice"];
+                        if (items.ContainsKey("EmployeePrice"))
+                            employeePrice = (double)items["EmployeePrice"];
+                        if (items.ContainsKey("CloudPrice"))
+                            cloudPrice = (double)items["CloudPrice"];
+                    }
+
+                    var totalMaxEmployees = src.OrderSubscriptions != null
+                        ? src.OrderSubscriptions
+                            .Where(os => os.Subscription != null)
+                            .Sum(os => os.Subscription.MaxEmployees)
+                        : 0;
+
+                    return mobileMaintenancePrice + (totalMaxEmployees * employeePrice) + cloudPrice;
+                }));
+
             // Map Company to CompanyResponse
             CreateMap<Company, CompanyResponse>()
                 .ForMember(dest => dest.Id, opt => opt.MapFrom(src => src.Id))
@@ -131,7 +213,8 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.Code, opt => opt.MapFrom(src => src.Code ?? string.Empty))
                 .ForMember(dest => dest.UserID, opt => opt.MapFrom(src => src.UserID))
                 .ForMember(dest => dest.Status, opt => opt.MapFrom(src => src.Status))
-                .ForMember(dest => dest.OrganizationName, opt => opt.MapFrom(src => src.OrganizationName ?? string.Empty))
+                .ForMember(dest => dest.OrganizationName,
+                    opt => opt.MapFrom(src => src.OrganizationName ?? string.Empty))
                 .ForMember(dest => dest.Address, opt => opt.MapFrom(src => src.Address ?? string.Empty))
                 .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.Email ?? string.Empty))
                 .ForMember(dest => dest.PhoneNumber, opt => opt.MapFrom(src => src.PhoneNumber ?? string.Empty))

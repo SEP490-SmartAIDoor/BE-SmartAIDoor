@@ -39,6 +39,80 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             _deviceService = deviceService;
         }
 
+        private async Task<(double mobileMaintenancePrice, double employeePrice, double cloudPrice)>
+            GetFeaturePricesAsync(CancellationToken cancellationToken = default)
+        {
+            var cacheKeyPrefix = "FeaturePrice_";
+            var cacheKeys = new[]
+            {
+                $"{cacheKeyPrefix}{FeatureType.MobileMaintenance}",
+                $"{cacheKeyPrefix}{FeatureType.Employee}",
+                $"{cacheKeyPrefix}{FeatureType.Cloud}"
+            };
+
+            double mobileMaintenancePrice = 0.0;
+            double employeePrice = 0.0;
+            double cloudPrice = 0.0;
+
+            // Kiểm tra cache
+            var cachedPrices = new Dictionary<string, double>();
+            foreach (var cacheKey in cacheKeys)
+            {
+                var cachedPrice = await _cache.GetStringAsync(cacheKey, cancellationToken);
+                if (!string.IsNullOrEmpty(cachedPrice) && double.TryParse(cachedPrice, out var price))
+                {
+                    cachedPrices[cacheKey] = price;
+                }
+            }
+
+            mobileMaintenancePrice =
+                cachedPrices.GetValueOrDefault($"{cacheKeyPrefix}{FeatureType.MobileMaintenance}", 0.0);
+            employeePrice = cachedPrices.GetValueOrDefault($"{cacheKeyPrefix}{FeatureType.Employee}", 0.0);
+            cloudPrice = cachedPrices.GetValueOrDefault($"{cacheKeyPrefix}{FeatureType.Cloud}", 0.0);
+
+            // Nếu thiếu bất kỳ giá nào, truy vấn cơ sở dữ liệu
+            if (mobileMaintenancePrice == 0.0 || employeePrice == 0.0 || cloudPrice == 0.0)
+            {
+                var featurePricings = await _unitOfWork
+                    .GetRepository<IFeaturePricingRepository>()
+                    .GetQueryable()
+                    .AsNoTracking()
+                    .Where(fp => !fp.IsDeleted &&
+                                 (fp.FeatureType == FeatureType.MobileMaintenance ||
+                                  fp.FeatureType == FeatureType.Employee ||
+                                  fp.FeatureType == FeatureType.Cloud))
+                    .ToDictionaryAsync(fp => fp.FeatureType.ToString(), fp => fp.Price, cancellationToken);
+
+                mobileMaintenancePrice =
+                    featurePricings.GetValueOrDefault(FeatureType.MobileMaintenance.ToString(), 0.0);
+                employeePrice = featurePricings.GetValueOrDefault(FeatureType.Employee.ToString(), 0.0);
+                cloudPrice = featurePricings.GetValueOrDefault(FeatureType.Cloud.ToString(), 0.0);
+
+                // Ghi log nếu thiếu bản ghi, nhưng không ghi log cho MobileMaintenance nếu giá là 0
+                if (employeePrice == 0.0)
+                    _logger.LogWarning("Không tìm thấy FeaturePricing cho FeatureType.Employee.");
+                if (cloudPrice == 0.0)
+                    _logger.LogWarning("Không tìm thấy FeaturePricing cho FeatureType.Cloud.");
+
+                // Lưu vào cache
+                var cacheOptions = new DistributedCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1)
+                };
+                // Luôn lưu cache cho MobileMaintenance, kể cả khi giá là 0
+                await _cache.SetStringAsync($"{cacheKeyPrefix}{FeatureType.MobileMaintenance}",
+                    mobileMaintenancePrice.ToString(), cacheOptions, cancellationToken);
+                if (employeePrice > 0)
+                    await _cache.SetStringAsync($"{cacheKeyPrefix}{FeatureType.Employee}", employeePrice.ToString(),
+                        cacheOptions, cancellationToken);
+                if (cloudPrice > 0)
+                    await _cache.SetStringAsync($"{cacheKeyPrefix}{FeatureType.Cloud}", cloudPrice.ToString(),
+                        cacheOptions, cancellationToken);
+            }
+
+            return (mobileMaintenancePrice, employeePrice, cloudPrice);
+        }
+
         private async Task<double> GetDevicePriceAsync(CancellationToken cancellationToken = default)
         {
             var cacheKey = "DeviceFeaturePrice";
@@ -222,6 +296,162 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             }
         }
 
+        public async
+            Task<BaseListResponse<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.
+                OrderResponse>> GetOrdersbyUser(
+                int pageNumber,
+                int pageSize,
+                string sortBy,
+                string sortDirection,
+                string searchTerm,
+                CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                // Validate pagination parameters
+                if (pageNumber < 1 || pageSize < 1)
+                {
+                    _logger.LogWarning("Invalid pagination parameters: pageNumber={PageNumber}, pageSize={PageSize}",
+                        pageNumber, pageSize);
+                    return BaseListResponse<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.
+                            UserResponse.OrderResponse>
+                        .ErrorResult("Invalid pagination parameters: pageNumber and pageSize must be greater than 0.");
+                }
+
+                // Get current user ID
+                var userId = GetCurrentUserId();
+                if (userId == Guid.Empty)
+                {
+                    _logger.LogWarning("No valid user ID found in HTTP context.");
+                    return BaseListResponse<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.
+                            UserResponse.OrderResponse>
+                        .ErrorResult("User information not found or invalid.");
+                }
+
+                // Build query
+                var orderRepository = _unitOfWork.GetRepositoryByEntity<Order>();
+                var query = orderRepository.GetQueryable()
+                    .Where(o => !o.IsDeleted && o.UserID == userId);
+
+                // Apply search filter
+                if (!string.IsNullOrWhiteSpace(searchTerm))
+                {
+                    searchTerm = searchTerm.Trim().ToLower();
+                    query = query.Where(o =>
+                        o.Code.ToLower().Contains(searchTerm) ||
+                        (o.ApplicationUser != null && o.ApplicationUser.PersonName.ToLower().Contains(searchTerm)) ||
+                        o.OrderSubscriptions.Any(os =>
+                            os.Subscription != null &&
+                            os.Subscription.SubscriptionName.ToLower().Contains(searchTerm)));
+                }
+
+                // Apply sorting
+                if (!string.IsNullOrWhiteSpace(sortBy))
+                {
+                    bool isDescending = sortDirection?.ToLower() == "desc";
+                    switch (sortBy.ToLower())
+                    {
+                        case "code":
+                            query = isDescending ? query.OrderByDescending(o => o.Code) : query.OrderBy(o => o.Code);
+                            break;
+                        case "createddate":
+                            query = isDescending
+                                ? query.OrderByDescending(o => o.CreatedDate)
+                                : query.OrderBy(o => o.CreatedDate);
+                            break;
+                        default:
+                            _logger.LogInformation(
+                                "Invalid sortBy parameter '{SortBy}', defaulting to CreatedDate descending.", sortBy);
+                            query = query.OrderByDescending(o => o.CreatedDate);
+                            break;
+                    }
+                }
+                else
+                {
+                    query = query.OrderByDescending(o => o.CreatedDate);
+                }
+
+                // Include related data
+                query = query
+                    .AsSplitQuery()
+                    .Include(o => o.OrderSubscriptions)
+                    .ThenInclude(os => os.Subscription)
+                    .Include(o => o.Payment)
+                    .Include(o => o.Company)
+                    .ThenInclude(c => c.Organization);
+
+                // Get total count
+                var totalCount = await query.CountAsync(cancellationToken);
+                if (totalCount == 0)
+                {
+                    _logger.LogInformation("No orders found for user ID {UserId}.", userId);
+                    return BaseListResponse<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.
+                            UserResponse.OrderResponse>
+                        .SuccessResult(
+                            data: new List<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.
+                                UserResponse.OrderResponse>(),
+                            totalCount: 0,
+                            pageSize: pageSize,
+                            currentPage: pageNumber,
+                            message: "No orders found for the user.");
+                }
+
+                // Apply pagination
+                query = query.Skip((pageNumber - 1) * pageSize).Take(pageSize);
+                var orders = await query.ToListAsync(cancellationToken);
+
+                // Get feature pricing
+                var (mobileMaintenancePrice, employeePrice, cloudPrice) =
+                    await GetFeaturePricesAsync(cancellationToken);
+                if (mobileMaintenancePrice == 0.0 || employeePrice == 0.0 || cloudPrice == 0.0)
+                {
+                    _logger.LogWarning(
+                        "Missing or zero pricing for one or more FeatureTypes: MobileMaintenance={MobileMaintenancePrice}, Employee={EmployeePrice}, Cloud={CloudPrice}",
+                        mobileMaintenancePrice, employeePrice, cloudPrice);
+                    // Continue with mapping, but log the issue
+                }
+
+                // Map orders to response
+                var mappedOrders = orders.Select(order =>
+                    _mapper
+                        .Map<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.
+                            OrderResponse>(order, opts =>
+                        {
+                            opts.Items["MobileMaintenancePrice"] = mobileMaintenancePrice;
+                            opts.Items["EmployeePrice"] = employeePrice;
+                            opts.Items["CloudPrice"] = cloudPrice;
+                        })).ToList();
+
+                // Calculate total pages
+                var totalPages = (int)Math.Ceiling((double)totalCount / pageSize);
+
+                return BaseListResponse<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse
+                        .OrderResponse>
+                    .SuccessResult(
+                        data: mappedOrders,
+                        totalCount: totalCount,
+                        pageSize: pageSize,
+                        currentPage: pageNumber,
+                        message: "Orders retrieved successfully.");
+            }
+            catch (DbUpdateException dbEx)
+            {
+                _logger.LogError(dbEx, "Database error while retrieving orders for user ID {UserId}.",
+                    GetCurrentUserId());
+                return BaseListResponse<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse
+                        .OrderResponse>
+                    .ErrorResult("A database error occurred while retrieving orders.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unexpected error while retrieving orders for user ID {UserId}.",
+                    GetCurrentUserId());
+                return BaseListResponse<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse
+                        .OrderResponse>
+                    .ErrorResult("An unexpected error occurred while retrieving orders.");
+            }
+        }
+
         public async Task<BaseResponse<OrderResponse>> CreateOrderAsync(OrderRequest request)
         {
             try
@@ -389,14 +619,23 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                 if (order == null)
                     return BaseResponse<OrderResponse>.ErrorResult("Không tìm thấy đơn hàng.");
 
-                var devicePrice = await GetDevicePriceAsync();
-                if (devicePrice == 0)
+                // Lấy giá FeaturePricing
+                var (mobileMaintenancePrice, employeePrice, cloudPrice) = await GetFeaturePricesAsync();
+                // Ghi log cảnh báo nếu thiếu giá, nhưng không trả về lỗi
+                if (mobileMaintenancePrice == 0.0 || employeePrice == 0.0 || cloudPrice == 0.0)
                 {
-                    return BaseResponse<OrderResponse>.ErrorResult(
-                        "Không thể tính giá hàng tháng vì thiếu thông tin FeaturePricing cho thiết bị.");
+                    _logger.LogWarning(
+                        "Thiếu hoặc giá bằng 0 cho một hoặc nhiều FeatureType: MobileMaintenance={MobileMaintenancePrice}, Employee={EmployeePrice}, Cloud={CloudPrice}",
+                        mobileMaintenancePrice, employeePrice, cloudPrice);
                 }
 
-                var response = _mapper.Map<OrderResponse>(order, opts => { opts.Items["DevicePrice"] = devicePrice; });
+                // Ánh xạ với giá FeaturePricing
+                var response = _mapper.Map<OrderResponse>(order, opts =>
+                {
+                    opts.Items["MobileMaintenancePrice"] = mobileMaintenancePrice;
+                    opts.Items["EmployeePrice"] = employeePrice;
+                    opts.Items["CloudPrice"] = cloudPrice;
+                });
 
                 return BaseResponse<OrderResponse>.SuccessResult(response);
             }
@@ -411,32 +650,32 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
         {
             try
             {
-                var orders = await _repository
+                var orders = await _unitOfWork.GetRepositoryByEntity<Order>()
                     .GetQueryable()
-                    .Where(o => o.UserID == userId)
-                    .Include(o => o.Company)
-                    .ThenInclude(c => c.Organization)
+                    .Where(o => !o.IsDeleted && o.UserID == userId)
                     .Include(o => o.OrderSubscriptions)
                     .ThenInclude(os => os.Subscription)
                     .ToListAsync();
 
-                var devicePrice = await GetDevicePriceAsync();
-                if (devicePrice == 0)
-                {
-                    return BaseResponse<List<OrderResponse>>.ErrorResult(
-                        "Không thể tính giá hàng tháng vì thiếu thông tin FeaturePricing cho thiết bị.");
-                }
+                if (!orders.Any())
+                    return BaseResponse<List<OrderResponse>>.SuccessResult(new List<OrderResponse>(),
+                        "No orders found.");
 
-                var response = orders.Select(order =>
-                    _mapper.Map<OrderResponse>(order, opts => { opts.Items["DevicePrice"] = devicePrice; })).ToList();
+                var (mobileMaintenancePrice, employeePrice, cloudPrice) = await GetFeaturePricesAsync();
+                var mappedOrders = orders.Select(order =>
+                    _mapper.Map<OrderResponse>(order, opts =>
+                    {
+                        opts.Items["MobileMaintenancePrice"] = mobileMaintenancePrice;
+                        opts.Items["EmployeePrice"] = employeePrice;
+                        opts.Items["CloudPrice"] = cloudPrice;
+                    })).ToList();
 
-                return BaseResponse<List<OrderResponse>>.SuccessResult(response);
+                return BaseResponse<List<OrderResponse>>.SuccessResult(mappedOrders, "Orders retrieved successfully.");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Lỗi trong quá trình truy xuất đơn hàng của người dùng.");
-                return BaseResponse<List<OrderResponse>>.ErrorResult(
-                    "Lỗi trong quá trình truy xuất đơn hàng của người dùng.");
+                _logger.LogError(ex, "Error retrieving orders for user ID {UserId}.", userId);
+                return BaseResponse<List<OrderResponse>>.ErrorResult("An error occurred while retrieving orders.");
             }
         }
 
@@ -480,15 +719,25 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     .Take(pageSize)
                     .ToListAsync(cancellationToken);
 
-                var devicePrice = await GetDevicePriceAsync(cancellationToken);
-                if (devicePrice == 0)
+                // Lấy giá FeaturePricing
+                var (mobileMaintenancePrice, employeePrice, cloudPrice) =
+                    await GetFeaturePricesAsync(cancellationToken);
+                if (mobileMaintenancePrice == 0.0 || employeePrice == 0.0 || cloudPrice == 0.0)
                 {
+                    _logger.LogWarning(
+                        "Thiếu FeaturePricing cho một hoặc nhiều FeatureType: MobileMaintenance, Employee, Cloud.");
                     return BaseListResponse<OrderResponse>.ErrorResult(
-                        "Không thể tính giá hàng tháng vì thiếu thông tin FeaturePricing cho thiết bị.");
+                        "Không thể tính giá hàng tháng vì thiếu thông tin FeaturePricing.");
                 }
 
+                // Ánh xạ với giá FeaturePricing
                 var responses = orders.Select(order =>
-                    _mapper.Map<OrderResponse>(order, opts => { opts.Items["DevicePrice"] = devicePrice; })).ToList();
+                    _mapper.Map<OrderResponse>(order, opts =>
+                    {
+                        opts.Items["MobileMaintenancePrice"] = mobileMaintenancePrice;
+                        opts.Items["EmployeePrice"] = employeePrice;
+                        opts.Items["CloudPrice"] = cloudPrice;
+                    })).ToList();
 
                 return BaseListResponse<OrderResponse>.SuccessResult(
                     responses,
@@ -523,15 +772,23 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                 if (order.IsDeleted)
                     return BaseResponse<Models.Responses.UserResponse.OrderResponse>.ErrorResult("Đơn hàng đã bị xóa!");
 
-                var devicePrice = await GetDevicePriceAsync();
-                if (devicePrice == 0)
+                // Lấy giá FeaturePricing
+                var (mobileMaintenancePrice, employeePrice, cloudPrice) = await GetFeaturePricesAsync();
+                if (mobileMaintenancePrice == 0.0 || employeePrice == 0.0 || cloudPrice == 0.0)
                 {
+                    _logger.LogWarning(
+                        "Thiếu FeaturePricing cho một hoặc nhiều FeatureType: MobileMaintenance, Employee, Cloud.");
                     return BaseResponse<Models.Responses.UserResponse.OrderResponse>.ErrorResult(
-                        "Không thể tính giá hàng tháng vì thiếu thông tin FeaturePricing cho thiết bị.");
+                        "Không thể tính giá hàng tháng vì thiếu thông tin FeaturePricing.");
                 }
 
-                var response = _mapper.Map<Models.Responses.UserResponse.OrderResponse>(order,
-                    opts => { opts.Items["DevicePrice"] = devicePrice; });
+                // Ánh xạ với giá FeaturePricing
+                var response = _mapper.Map<Models.Responses.UserResponse.OrderResponse>(order, opts =>
+                {
+                    opts.Items["MobileMaintenancePrice"] = mobileMaintenancePrice;
+                    opts.Items["EmployeePrice"] = employeePrice;
+                    opts.Items["CloudPrice"] = cloudPrice;
+                });
 
                 return BaseResponse<Models.Responses.UserResponse.OrderResponse>.SuccessResult(response,
                     "Đơn hàng được lấy thành công!");
@@ -578,16 +835,24 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     .Take(pageSize);
                 var orders = await query.ToListAsync();
 
-                var devicePrice = await GetDevicePriceAsync();
-                if (devicePrice == 0)
+                // Lấy giá FeaturePricing
+                var (mobileMaintenancePrice, employeePrice, cloudPrice) = await GetFeaturePricesAsync();
+                if (mobileMaintenancePrice == 0.0 || employeePrice == 0.0 || cloudPrice == 0.0)
                 {
+                    _logger.LogWarning(
+                        "Thiếu FeaturePricing cho một hoặc nhiều FeatureType: MobileMaintenance, Employee, Cloud.");
                     return BaseListResponse<Models.Responses.UserResponse.OrderResponse>.ErrorResult(
-                        "Không thể tính giá hàng tháng vì thiếu thông tin FeaturePricing cho thiết bị.");
+                        "Không thể tính giá hàng tháng vì thiếu thông tin FeaturePricing.");
                 }
 
+                // Ánh xạ với giá FeaturePricing
                 var mapOrders = orders.Select(order =>
-                    _mapper.Map<Models.Responses.UserResponse.OrderResponse>(order,
-                        opts => { opts.Items["DevicePrice"] = devicePrice; })).ToList();
+                    _mapper.Map<Models.Responses.UserResponse.OrderResponse>(order, opts =>
+                    {
+                        opts.Items["MobileMaintenancePrice"] = mobileMaintenancePrice;
+                        opts.Items["EmployeePrice"] = employeePrice;
+                        opts.Items["CloudPrice"] = cloudPrice;
+                    })).ToList();
 
                 return BaseListResponse<Models.Responses.UserResponse.OrderResponse>.SuccessResult(
                     mapOrders,
@@ -602,68 +867,6 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                 _logger.LogError(ex, "Lỗi trong quá trình truy xuất danh sách đơn hàng.");
                 return BaseListResponse<Models.Responses.UserResponse.OrderResponse>.ErrorResult(
                     "Lỗi trong quá trình truy xuất danh sách đơn hàng.");
-            }
-        }
-
-        public async Task<BaseListResponse<Models.Responses.UserResponse.OrderResponse>> GetOrdersbyUser(
-            int pageNumber,
-            int pageSize,
-            string sortBy,
-            string sortDirection,
-            string searchTerm)
-        {
-            try
-            {
-                var userId = GetCurrentUserId();
-                var orderRepository = _unitOfWork.GetRepositoryByEntity<Order>();
-                var query = orderRepository.GetQueryable();
-                if (!string.IsNullOrWhiteSpace(searchTerm))
-                    query = query.Where(o =>
-                        o.Code.Contains(searchTerm) || o.ApplicationUser.PersonName.Contains(searchTerm) ||
-                        o.OrderSubscriptions.Any(os => os.Subscription.SubscriptionName.Contains(searchTerm)));
-                query = query.Where(o => o.IsDeleted == false && o.UserID == userId);
-                query = query.OrderByDescending(o => o.CreatedDate);
-                query = query
-                    .AsSplitQuery()
-                    .Include(o => o.OrderSubscriptions)
-                    .ThenInclude(os => os.Subscription)
-                    .Include(o => o.Payment)
-                    .Include(o => o.Company);
-                var totalCount = await query.CountAsync();
-                if (!string.IsNullOrWhiteSpace(sortBy))
-                {
-                    sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
-                    query = query.OrderBy($"{sortBy} {sortDirection}");
-                }
-
-                query = query.Skip((pageNumber - 1) * pageSize)
-                    .Take(pageSize);
-                var orders = await query.ToListAsync();
-
-                var devicePrice = await GetDevicePriceAsync();
-                if (devicePrice == 0)
-                {
-                    return BaseListResponse<Models.Responses.UserResponse.OrderResponse>.ErrorResult(
-                        "Không thể tính giá hàng tháng vì thiếu thông tin FeaturePricing cho thiết bị.");
-                }
-
-                var mapOrders = orders.Select(order =>
-                    _mapper.Map<Models.Responses.UserResponse.OrderResponse>(order,
-                        opts => { opts.Items["DevicePrice"] = devicePrice; })).ToList();
-
-                return BaseListResponse<Models.Responses.UserResponse.OrderResponse>.SuccessResult(
-                    mapOrders,
-                    totalCount,
-                    pageSize,
-                    pageNumber,
-                    "Lấy đơn hàng thành công!"
-                );
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Lỗi trong quá trình truy xuất đơn hàng của người dùng.");
-                return BaseListResponse<Models.Responses.UserResponse.OrderResponse>.ErrorResult(
-                    "Lỗi trong quá trình truy xuất đơn hàng của người dùng.");
             }
         }
 

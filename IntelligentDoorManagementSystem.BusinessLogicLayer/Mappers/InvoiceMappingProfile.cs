@@ -3,9 +3,6 @@ using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Invoic
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace BusinessLogicLayer.Mappers
 {
@@ -33,11 +30,11 @@ namespace BusinessLogicLayer.Mappers
                 {
                     dest.PaymentId = src.Payment != null ? src.Payment.Id : Guid.Empty;
                     dest.PaymentStatus = src.Payment != null
-                        ? src.Payment.Status // Directly assign enum
-                        : PaymentStatus.PENDING; // Default enum value
+                        ? src.Payment.Status
+                        : PaymentStatus.PENDING;
                     dest.OrderStatus = src.Order != null
-                        ? src.Order.OrderStatus // Directly assign enum
-                        : OrderStatus.PENDING; // Default enum value
+                        ? src.Order.OrderStatus
+                        : OrderStatus.PENDING;
                     dest.PaymentMethod = src.Payment != null
                         ? src.Payment.Method.ToString()
                         : string.Empty;
@@ -62,13 +59,22 @@ namespace BusinessLogicLayer.Mappers
                         dest.EndDate = src.Order.EndDate;
 
                         // Calculate MonthlyPrice
-                        double devicePrice = 0.0;
-                        if (context.TryGetItems(out var items) && items != null && items.ContainsKey("DevicePrice"))
+                        double mobileMaintenancePrice = 0.0;
+                        double employeePrice = 0.0;
+                        double cloudPrice = 0.0;
+
+                        if (context.TryGetItems(out var items) && items != null)
                         {
-                            devicePrice = (double)items["DevicePrice"];
+                            if (items.ContainsKey("MobileMaintenancePrice"))
+                                mobileMaintenancePrice = (double)items["MobileMaintenancePrice"];
+                            if (items.ContainsKey("EmployeePrice"))
+                                employeePrice = (double)items["EmployeePrice"];
+                            if (items.ContainsKey("CloudPrice"))
+                                cloudPrice = (double)items["CloudPrice"];
                         }
 
-                        dest.MonthlyPrice = src.Order.TotalPrice - (src.Order.TotalDevices * devicePrice);
+                        dest.MonthlyPrice = mobileMaintenancePrice + (src.Order.TotalMaxEmployees * employeePrice) +
+                                            cloudPrice;
                     }
 
                     if (src.Order?.OrderSubscriptions != null)

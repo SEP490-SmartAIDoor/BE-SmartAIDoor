@@ -58,30 +58,30 @@ namespace BusinessLogicLayer.Services
             _userRepository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
             _organizationMemberRepository = _unitOfWork.GetRepositoryByEntity<OrganizationMember>();
         }
-        
+
         public override async Task<BaseResponse<CompanyResponse>> CreateAsync(CreateOrUpdateCompanyRequest request)
         {
             try
             {
                 if (request == null)
                     throw new ArgumentNullException(nameof(request));
-        
+
                 // Validate các trường bắt buộc
                 if (string.IsNullOrWhiteSpace(request.CompanyName))
                     return BaseResponse<CompanyResponse>.ErrorResult("Tên công ty không được để trống.");
-        
+
                 if (request.OrganizationID == Guid.Empty)
                     return BaseResponse<CompanyResponse>.ErrorResult("Tổ chức không hợp lệ.");
-        
+
                 if (request.CompanyTypeID == Guid.Empty)
                     return BaseResponse<CompanyResponse>.ErrorResult("Loại công ty không hợp lệ.");
-        
+
                 if (request.Location == null)
                     return BaseResponse<CompanyResponse>.ErrorResult("Địa chỉ công ty không được để trống.");
-        
+
                 // Lấy người dùng hiện tại
                 var currentUserId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
-        
+
                 // Kiểm tra quyền tạo công ty trong tổ chức
                 var hasPermission =
                     await HasPermissionForOrganization(request.OrganizationID, Guid.Parse(currentUserId), false);
@@ -89,23 +89,23 @@ namespace BusinessLogicLayer.Services
                 {
                     return BaseResponse<CompanyResponse>.ErrorResult("Bạn không có quyền tạo công ty cho tổ chức này.");
                 }
-        
+
                 var userPersonName = await GetUserPersonName(currentUserId);
-        
+
                 // Kiểm tra Organization
                 var organization = await _organizationRepository.GetQueryable()
                     .FirstOrDefaultAsync(o => o.Id == request.OrganizationID && !o.IsDeleted);
-        
+
                 if (organization == null)
                     return BaseResponse<CompanyResponse>.ErrorResult("Tổ chức không tồn tại.");
-        
+
                 // Kiểm tra CompanyType
                 var companyType = await _companyTypeRepository.GetQueryable()
                     .FirstOrDefaultAsync(ct => ct.Id == request.CompanyTypeID && !ct.IsDeleted);
-        
+
                 if (companyType == null)
                     return BaseResponse<CompanyResponse>.ErrorResult("Loại công ty không tồn tại.");
-        
+
                 // Kiểm tra trùng tên công ty toàn hệ thống
                 var existingCompany = await _unitOfWork
                     .GetRepositoryByEntity<Company>()
@@ -114,14 +114,14 @@ namespace BusinessLogicLayer.Services
                         c.CompanyName.ToLower().Trim() == request.CompanyName.ToLower().Trim()
                         && !c.IsDeleted
                     );
-        
+
                 if (existingCompany != null)
                 {
                     return BaseResponse<CompanyResponse>.ErrorResult(
                         $"Tên công ty '{request.CompanyName}' đã tồn tại trong hệ thống."
                     );
                 }
-        
+
                 // Mapping
                 var company = _mapper.Map<Company>(request);
                 company.Code = GenerateCode(typeof(Company).Name.ToUpper());
@@ -131,7 +131,7 @@ namespace BusinessLogicLayer.Services
                 company.LastUpdatedDate = GetLocalTime();
                 company.IsDeleted = false;
                 company.CompanyTypeID = request.CompanyTypeID;
-        
+
                 var location = _mapper.Map<Location>(request.Location);
                 location.Code = GenerateCode(typeof(Location).Name.ToUpper());
                 location.CompanyID = company.Id;
@@ -140,21 +140,21 @@ namespace BusinessLogicLayer.Services
                 location.CreatedDate = GetLocalTime();
                 location.LastUpdatedDate = GetLocalTime();
                 location.IsDeleted = false;
-        
+
                 // Lưu transaction
                 CompanyResponse response = null;
                 await _unitOfWork.ExecuteInTransactionAsync(async () =>
                 {
                     await _unitOfWork.GetRepositoryByEntity<Company>().AddAsync(company);
                     await _unitOfWork.SaveChangesAsync();
-        
+
                     location.CompanyID = company.Id;
                     await _unitOfWork.GetRepositoryByEntity<Location>().AddAsync(location);
                     await _unitOfWork.SaveChangesAsync();
-        
+
                     response = _mapper.Map<CompanyResponse>(company);
                 });
-        
+
                 await InvalidateAllCompanyCache();
                 return BaseResponse<CompanyResponse>.SuccessResult(response, "Tạo công ty thành công.");
             }
@@ -277,11 +277,37 @@ namespace BusinessLogicLayer.Services
                             .ThenInclude(c => c.Subscription)
                             .Where(c => c.Id == id && !c.IsDeleted);
 
-                        var companyFromDb = await query
-                            .Select(c => _mapper.Map<CompanyResponse>(c))
-                            .FirstOrDefaultAsync();
+                        var companyFromDb = await query.FirstOrDefaultAsync();
 
-                        return companyFromDb;
+                        if (companyFromDb == null)
+                            return null;
+
+                        // Lấy giá FeaturePricing
+                        var featurePricings = await _unitOfWork
+                            .GetRepository<IFeaturePricingRepository>()
+                            .GetQueryable()
+                            .Where(fp => !fp.IsDeleted &&
+                                         (fp.FeatureType == FeatureType.MobileMaintenance ||
+                                          fp.FeatureType == FeatureType.Employee ||
+                                          fp.FeatureType == FeatureType.Cloud))
+                            .ToListAsync();
+
+                        var mobileMaintenancePrice = featurePricings
+                            .FirstOrDefault(fp => fp.FeatureType == FeatureType.MobileMaintenance)?.Price ?? 0.0;
+                        var employeePrice = featurePricings
+                            .FirstOrDefault(fp => fp.FeatureType == FeatureType.Employee)?.Price ?? 0.0;
+                        var cloudPrice = featurePricings
+                            .FirstOrDefault(fp => fp.FeatureType == FeatureType.Cloud)?.Price ?? 0.0;
+
+                        // Ánh xạ với giá FeaturePricing
+                        var companyResponse = _mapper.Map<CompanyResponse>(companyFromDb, opts =>
+                        {
+                            opts.Items["MobileMaintenancePrice"] = mobileMaintenancePrice;
+                            opts.Items["EmployeePrice"] = employeePrice;
+                            opts.Items["CloudPrice"] = cloudPrice;
+                        });
+
+                        return companyResponse;
                     });
 
                 if (company == null)
@@ -361,11 +387,30 @@ namespace BusinessLogicLayer.Services
                             .Take(pageSize)
                             .ToListAsync(cancellationToken);
 
-                        var devicePrice = await GetDevicePriceAsync(cancellationToken);
-                        _logger.LogInformation("DevicePrice for mapping: {DevicePrice}", devicePrice);
+                        // Lấy giá FeaturePricing
+                        var featurePricings = await _unitOfWork
+                            .GetRepository<IFeaturePricingRepository>()
+                            .GetQueryable()
+                            .Where(fp => !fp.IsDeleted &&
+                                         (fp.FeatureType == FeatureType.MobileMaintenance ||
+                                          fp.FeatureType == FeatureType.Employee ||
+                                          fp.FeatureType == FeatureType.Cloud))
+                            .ToListAsync(cancellationToken);
 
+                        var mobileMaintenancePrice = featurePricings
+                            .FirstOrDefault(fp => fp.FeatureType == FeatureType.MobileMaintenance)?.Price ?? 0.0;
+                        var employeePrice = featurePricings
+                            .FirstOrDefault(fp => fp.FeatureType == FeatureType.Employee)?.Price ?? 0.0;
+                        var cloudPrice = featurePricings
+                            .FirstOrDefault(fp => fp.FeatureType == FeatureType.Cloud)?.Price ?? 0.0;
+
+                        // Ánh xạ với giá FeaturePricing
                         var companyResponses = _mapper.Map<List<CompanyResponse>>(companies, opts =>
-                            opts.Items["DevicePrice"] = devicePrice);
+                        {
+                            opts.Items["MobileMaintenancePrice"] = mobileMaintenancePrice;
+                            opts.Items["EmployeePrice"] = employeePrice;
+                            opts.Items["CloudPrice"] = cloudPrice;
+                        });
 
                         _logger.LogInformation("Found {Count} companies after mapping", companyResponses.Count);
                         foreach (var companyResponse in companyResponses)

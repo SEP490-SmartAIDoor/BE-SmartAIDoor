@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
+using System.Linq.Dynamic.Core;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeScheduleResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
@@ -891,6 +892,167 @@ public class EmployeeScheduleService : IEmployeeScheduleService
         {
             _logger.LogError(ex, "Lỗi khi xử lý OT cho lịch {ScheduleId}", scheduleId);
             return BaseResponse<bool>.ErrorResult("Lỗi khi xử lý yêu cầu OT");
+        }
+    }
+
+    public async Task<BaseListResponse<EmployeeScheduleResponse>> GetEmployeeSchedulesWithPagingAsync(
+        ApprovalStatus? approvalStatus,
+        int pageNumber,
+        int pageSize,
+        string sortBy,
+        string sortDirection,
+        Guid companyId)
+    {
+        try
+        {
+            var currentUserId = GetCurrentUserId();
+            var isAdmin = await IsUserAdmin();
+
+            // Create query với logic cho CUSTOMER và thành viên tổ chức
+            var query = _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                .GetQueryable()
+                .AsNoTracking()
+                .Include(s => s.Employee)
+                .ThenInclude(e => e.Company)
+                .ThenInclude(c => c.Organization)
+                .Include(s => s.Location)
+                .Where(s => !s.IsDeleted);
+
+            if (!isAdmin)
+            {
+                var ownedOrganizationIds = await _unitOfWork.GetRepositoryByEntity<Organization>()
+                    .GetQueryable()
+                    .Where(o => o.UserID == currentUserId && !o.IsDeleted)
+                    .Select(o => o.Id)
+                    .ToListAsync();
+
+                var memberOrganizationIds = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>()
+                    .GetQueryable()
+                    .Where(m => m.UserId == currentUserId && m.IsActive && !m.IsDeleted)
+                    .Select(m => m.OrganizationId)
+                    .ToListAsync();
+
+                var allOrganizationIds = ownedOrganizationIds.Union(memberOrganizationIds).ToList();
+
+                if (!allOrganizationIds.Any())
+                {
+                    return BaseListResponse<EmployeeScheduleResponse>.ErrorResult(
+                        "Bạn không có quyền xem lịch làm việc của nhân viên");
+                }
+
+                var companyIds = await _unitOfWork.GetRepositoryByEntity<Company>()
+                    .GetQueryable()
+                    .Where(c => allOrganizationIds.Contains(c.OrganizationID) && !c.IsDeleted)
+                    .Select(c => c.Id)
+                    .ToListAsync();
+
+                query = query.Where(s => s.Employee.CompanyID != Guid.Empty && companyIds.Contains(s.Employee.CompanyID));
+            }
+
+            // Apply approval status filter
+            if (approvalStatus.HasValue)
+            {
+                query = query.Where(s => s.ApprovalStatus == approvalStatus.Value);
+            }
+            else
+            {
+                // By default, exclude schedules with approval status NONE if not specified
+                query = query.Where(s => s.ApprovalStatus != ApprovalStatus.NONE);
+            }
+
+            // Include related entities
+            query = query.Include(s => s.Location).Where(s => s.Employee.Company.Id == companyId);
+
+            // Count total records (for pagination metadata)
+            var totalCount = await query.CountAsync();
+
+            // Apply sorting
+            if (!string.IsNullOrWhiteSpace(sortBy))
+            {
+                // Validate sort property exists on the model to prevent errors
+                // Convert first letter to uppercase to match C# property names
+                var validSortProperties = new[] {
+                "Timestamp", "StartTime", "EndTime", "Title",
+                "ScheduleType", "ApprovalStatus", "StartDate", "EndDate"
+            };
+
+                var normalizedSortBy = char.ToUpper(sortBy[0]) + sortBy.Substring(1);
+
+                if (validSortProperties.Contains(normalizedSortBy))
+                {
+                    sortBy = normalizedSortBy;
+                }
+                else
+                {
+                    // Default to Timestamp if invalid sort property
+                    sortBy = "Timestamp";
+                }
+
+                // Validate and normalize sort direction
+                sortDirection = sortDirection?.ToLower() == "desc" ? "desc" : "asc";
+
+                // Apply sorting using Dynamic LINQ
+                query = query.OrderBy($"{sortBy} {sortDirection}");
+            }
+            else
+            {
+                // Default sort
+                query = query.OrderBy(s => s.Timestamp);
+            }
+
+            // Apply pagination
+            var pagedData = await query
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .Select(s => new
+                {
+                    s.Id,
+                    s.EmployeeID,
+                    s.LocationID,
+                    s.Timestamp,
+                    s.StartTime,
+                    s.EndTime,
+                    s.Title,
+                    s.ScheduleType,
+                    s.StartDate,
+                    s.EndDate,
+                    s.ApprovalStatus,
+                    LocationAddress = $"{s.Location.Address}, {(s.Location.District != null ? s.Location.District + ", " : "")}{s.Location.City}"
+                })
+                .ToListAsync();
+
+            // Map to response DTOs
+            var responses = pagedData.Select(s => new EmployeeScheduleResponse
+            {
+                ScheduleID = s.Id,
+                EmployeeID = s.EmployeeID,
+                LocationID = s.LocationID,
+                LocationAddress = s.LocationAddress,
+                Timestamp = s.Timestamp,
+                StartTime = s.StartTime,
+                EndTime = s.EndTime,
+                Title = s.Title,
+                ScheduleType = s.ScheduleType,
+                StartDate = s.StartDate,
+                EndDate = s.EndDate,
+                ApprovalStatus = s.ApprovalStatus
+            }).ToList();
+
+            _logger.LogInformation("Found {Count} schedules for CUSTOMER user {UserId} (Page {PageNumber}, PageSize {PageSize})",
+                responses.Count, currentUserId, pageNumber, pageSize);
+
+            return BaseListResponse<EmployeeScheduleResponse>.SuccessResult(
+                responses,
+                totalCount,
+                pageSize,
+                pageNumber,
+                "Lấy danh sách lịch làm việc thành công"
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting employee schedules with paging for CUSTOMER");
+            return BaseListResponse<EmployeeScheduleResponse>.ErrorResult("Đã xảy ra lỗi khi lấy lịch làm việc");
         }
     }
     #region Helper Method

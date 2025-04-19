@@ -23,6 +23,41 @@ public class EmployeeScheduleController : ControllerBase
         _employeeScheduleService = employeeScheduleService;
     }
 
+    [HttpGet("{companyId}/company")]
+    [Authorize(Roles = "CUSTOMER")]
+    public async Task<IActionResult> GetEmployeeSchedulesWithFilter(
+        Guid companyId,
+        [FromQuery(Name = "approval-status")] ApprovalStatus? approvalStatus = null,
+        [FromQuery(Name = "page-number")] int pageNumber = 1,
+        [FromQuery(Name = "page-size")] int pageSize = 10,
+        [FromQuery(Name = "sort-by")] string sortBy = "Timestamp",
+        [FromQuery(Name = "sort-direction")] string sortDirection = "asc")
+    {
+        try
+        {
+            var result = await _employeeScheduleService.GetEmployeeSchedulesWithPagingAsync(
+                approvalStatus,
+                pageNumber,
+                pageSize,
+                sortBy,
+                sortDirection,
+                companyId);
+
+            if (!result.Success)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting employee schedules with filter");
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                BaseListResponse<EmployeeScheduleResponse>.ErrorResult("Internal server error"));
+        }
+    }
+
     [HttpGet]
     [Authorize(Roles = "EMPLOYEE")]
     public async Task<IActionResult> GetEmployeeSchedules([FromQuery] DateTime? startDate,
@@ -203,7 +238,7 @@ public class EmployeeScheduleController : ControllerBase
 
     [HttpPut("overtime/{scheduleId}/approval")]
     [Authorize(Roles = "CUSTOMER")]
-    public async Task<IActionResult> ApproveOvertime(Guid scheduleId, bool isApproved, string? reason)
+    public async Task<IActionResult> ApproveOvertime(Guid scheduleId, [FromQuery(Name = "is-approved")] bool isApproved, [FromQuery(Name = "reason")] string? reason)
     {
         var result = await _employeeScheduleService.ApproveOrRejectOvertimeAsync(scheduleId, isApproved, reason);
         if (!result.Success)

@@ -27,4 +27,11 @@ public interface IEmployeeScheduleService
         Guid scheduleId,
         bool isApproved,
         string? reason = null);
+    Task<BaseListResponse<EmployeeScheduleResponse>> GetEmployeeSchedulesWithPagingAsync(
+        ApprovalStatus? approvalStatus,
+        int pageNumber,
+        int pageSize,
+        string sortBy,
+        string sortDirection,
+        Guid companyId);
 }

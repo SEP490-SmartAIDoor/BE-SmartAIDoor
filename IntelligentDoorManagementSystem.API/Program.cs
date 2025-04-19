@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.Json.Serialization;
 using BusinessLogicLayer.ServiceContracts;
 using FluentValidation.AspNetCore;

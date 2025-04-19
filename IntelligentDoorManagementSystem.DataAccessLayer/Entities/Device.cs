@@ -13,7 +13,6 @@ public class Device : BaseEntity
     public string Manufacturer { get; set; }
     public DeviceStatus Status { get; set; }
     public string Model { get; set; }
-    public int TotalQuantity { get; set; }
 
     public virtual ICollection<GateDevice> GateDevices { get; set; }
     public virtual ICollection<UserDevice> UserDevices { get; set; }

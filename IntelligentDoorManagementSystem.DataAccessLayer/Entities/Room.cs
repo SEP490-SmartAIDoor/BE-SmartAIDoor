@@ -8,7 +8,6 @@ public class Room : BaseEntity
     public string RoomNumber { get; set; }
     public string Description { get; set; }
     public RoomType RoomType { get; set; }
-    public int Capacity { get; set; }
     public string Floor { get; set; }
 
     public virtual Location Location { get; set; }

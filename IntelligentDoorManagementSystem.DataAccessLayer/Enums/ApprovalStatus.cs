@@ -10,6 +10,7 @@ namespace DataAccessLayer.Enums
     {
         PENDING,
         APPROVED,
-        REJECTED
+        REJECTED,
+        NONE // Để trống để còn check
     }
 }

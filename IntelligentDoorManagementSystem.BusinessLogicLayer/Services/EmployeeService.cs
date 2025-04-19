@@ -122,7 +122,7 @@ public class EmployeeService : IEmployeeService
         var employee = await repository.GetQueryable()
             .Include(e => e.EmployeeFaces)
             .Include(e => e.AccessLogs)
-            .Include(e => e.EmployeeSchedules.Where(es => es.IsDeleted == false))
+            .Include(e => e.EmployeeSchedules.Where(es => !es.IsDeleted && es.ApprovalStatus == ApprovalStatus.NONE))
             .Include(e => e.Company)
             .ThenInclude(c => c.Organization)
             .FirstOrDefaultAsync(e => e.Id == id);
@@ -161,7 +161,6 @@ public class EmployeeService : IEmployeeService
 
     public async Task<BaseResponse<EmployeeDetailResponse>> CreateEmployeeAsync(EmployeeCreateOrUpdateRequest request)
     {
-        // 1. Check permission
         var currentUserId = GetCurrentUserId();
         var isAdmin = await IsUserAdmin();
 

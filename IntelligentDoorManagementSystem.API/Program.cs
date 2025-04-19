@@ -31,10 +31,6 @@ builder.Configuration
     .AddEnvironmentVariables();
 
 QuestPDF.Settings.License = LicenseType.Community;
-builder.Services.AddStackExchangeRedisCache(options =>
-{
-    options.Configuration = builder.Configuration["RedisServer"];
-});
 
 // Đăng ký IConnectionMultiplexer để sử dụng chung
 builder.Services.AddSingleton<IConnectionMultiplexer>(provider =>

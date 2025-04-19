@@ -1,6 +1,7 @@
 using BusinessLogicLayer.Models.Requests;
 using BusinessLogicLayer.Models.Requests.EmployeeScheduleRequest;
 using BusinessLogicLayer.ServiceContracts;
+using DataAccessLayer.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeScheduleResponse;
@@ -25,7 +26,7 @@ public class EmployeeScheduleController : ControllerBase
     [HttpGet]
     [Authorize(Roles = "EMPLOYEE")]
     public async Task<IActionResult> GetEmployeeSchedules([FromQuery] DateTime? startDate,
-        [FromQuery] DateTime? endDate)
+        [FromQuery] DateTime? endDate, [FromQuery(Name = "approval-status")] ApprovalStatus? approvalStatus = ApprovalStatus.NONE)
     {
         try
         {
@@ -40,7 +41,7 @@ public class EmployeeScheduleController : ControllerBase
                 endDate = startDate.Value.AddMonths(1).AddDays(-1);
             }
 
-            var result = await _employeeScheduleService.GetEmployeeSchedulesAsync(startDate.Value, endDate.Value);
+            var result = await _employeeScheduleService.GetEmployeeSchedulesAsync(startDate.Value, endDate.Value, approvalStatus);
             if (!result.Success)
             {
                 return BadRequest(result);
@@ -85,11 +86,11 @@ public class EmployeeScheduleController : ControllerBase
 
     [HttpGet("{id}/customer")]
     [Authorize(Roles = "CUSTOMER")]
-    public async Task<IActionResult> CustomerGetById(Guid id)
+    public async Task<IActionResult> CustomerGetById(Guid id, [FromQuery(Name = "approval-status")] ApprovalStatus? approvalStatus = ApprovalStatus.NONE)
     {
         try
         {
-            var result = await _employeeScheduleService.CustomerGetByIdAsync(id);
+            var result = await _employeeScheduleService.CustomerGetByIdAsync(id, approvalStatus);
             if (!result.Success)
             {
                 if (result.Message.Contains("not found", StringComparison.OrdinalIgnoreCase))
@@ -196,8 +197,6 @@ public class EmployeeScheduleController : ControllerBase
             return BadRequest(ModelState);
 
         var result = await _employeeScheduleService.CreateOvertimeRequestAsync(request);
-        if (!result.Success)
-            return BadRequest(result);
 
         return Ok(result);
     }

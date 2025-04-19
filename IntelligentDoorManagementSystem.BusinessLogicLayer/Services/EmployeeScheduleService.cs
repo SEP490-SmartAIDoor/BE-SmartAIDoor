@@ -61,7 +61,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
         };
     }
 
-    public async Task<BaseResponse<EmployeeScheduleResponse>> CustomerGetByIdAsync(Guid id)
+    public async Task<BaseResponse<EmployeeScheduleResponse>> CustomerGetByIdAsync(Guid id, ApprovalStatus? approvalStatus)
     {
         try
         {
@@ -78,7 +78,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                         .ThenInclude(e => e.Company)
                         .ThenInclude(c => c.Organization)
                         .Include(s => s.Location)
-                        .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted && s.ApprovalStatus == ApprovalStatus.APPROVED);
+                        .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted && s.ApprovalStatus == approvalStatus);
 
                     if (schedule == null)
                     {
@@ -154,7 +154,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                         .GetQueryable()
                         .Include(s => s.Location)
                         .Include(s => s.Employee)
-                        .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted && s.ApprovalStatus == ApprovalStatus.APPROVED);
+                        .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted && s.ApprovalStatus == ApprovalStatus.NONE);
 
                     if (scheduleResult == null)
                     {
@@ -177,7 +177,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             {
                 var schedule = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
                     .GetQueryable()
-                    .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
+                    .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted && s.ApprovalStatus == ApprovalStatus.NONE);
 
                 if (schedule == null)
                 {
@@ -201,7 +201,8 @@ public class EmployeeScheduleService : IEmployeeScheduleService
 
     public async Task<BaseResponse<List<EmployeeScheduleResponse>>> GetEmployeeSchedulesAsync(
         DateTime startDate,
-        DateTime endDate)
+        DateTime endDate,
+        ApprovalStatus? approvalStatus)
     {
         try
         {
@@ -222,7 +223,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                             && s.Timestamp >= startDate
                             && s.Timestamp <= endDate
                             && !s.IsDeleted
-                            && s.ApprovalStatus == ApprovalStatus.APPROVED)
+                            && s.ApprovalStatus == approvalStatus)
                 .Select(s => new
                 {
                     s.Id,
@@ -390,7 +391,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                     CreatedDate = GetLocalTime(),
                     StartDate = request.StartDate,
                     EndDate = request.EndDate,
-                    ApprovalStatus = ApprovalStatus.APPROVED,
+                    ApprovalStatus = ApprovalStatus.NONE
                 };
 
                 schedules.Add(schedule);
@@ -536,7 +537,6 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             existingSchedule.LastUpdatedDate = GetLocalTime();
             existingSchedule.StartDate = request.StartDate;
             existingSchedule.EndDate = request.EndDate;
-            existingSchedule.ApprovalStatus = request.ApprovalStatus;
 
             await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>().UpdateAsync(existingSchedule);
             var result = await _unitOfWork.SaveChangesAsync();
@@ -638,50 +638,101 @@ public class EmployeeScheduleService : IEmployeeScheduleService
     }
 
     public async Task<BaseResponse<EmployeeScheduleResponse>> CreateOvertimeRequestAsync(
-        CreateOvertimeRequest dto)
+    CreateOvertimeRequest dto)
     {
-        var employee = await _unitOfWork.GetRepositoryByEntity<Employee>()
-            .GetQueryable()
-            .Include(e => e.Company)
-                .ThenInclude(c => c.Organization)
-            .Include(e => e.Company.Location)
-            .AsNoTracking()
-            .FirstOrDefaultAsync(e => e.Id == dto.EmployeeId && !e.IsDeleted);
-
-        if (employee == null)
+        try
         {
-            return BaseResponse<EmployeeScheduleResponse>.ErrorResult("Không tìm thấy nhân viên đang ở trong công ty này");
-        }
+            // Kiểm tra ngày yêu cầu có phải là hôm nay không
+            if (dto.Date.Date != DateTime.Today)
+            {
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(
+                    "Chỉ được phép đăng ký làm thêm giờ cho ngày hôm nay.");
+            }
 
-        var schedule = new EmployeeSchedule
-        {
-            EmployeeID = dto.EmployeeId,
-            LocationID = employee.Company.Location.Id,
-            Timestamp = dto.Date.Date,
-            StartTime = dto.StartTime,
-            EndTime = dto.EndTime,
-            ScheduleType = ScheduleType.OVERTIME,
-            ApprovalStatus = ApprovalStatus.PENDING,
-            Title = $"OT Request: {dto.Reason}",
-            CreatedDate = DateTime.Now,
-            Code = GenerateCode("OVERTIME")
-        };
+            var employee = await _unitOfWork.GetRepositoryByEntity<Employee>()
+                .GetQueryable()
+                .Include(e => e.Company)
+                    .ThenInclude(c => c.Organization)
+                .Include(e => e.Company)
+                    .ThenInclude(c => c.Location)
+                .FirstOrDefaultAsync(e => e.Id == dto.EmployeeId && !e.IsDeleted);
 
-        await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>().AddAsync(schedule);
-        await _unitOfWork.SaveChangesAsync();
+            if (employee == null)
+            {
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(
+                    "Không tìm thấy nhân viên trong hệ thống.");
+            }
 
-        var response = _mapper.Map<EmployeeScheduleResponse>(schedule);
+            var repo = _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>();
 
-        var orgId = employee.Company.OrganizationID;
+            // Kiểm tra xem đã có yêu cầu OT nào chờ duyệt hoặc đã phê duyệt cho ngày này chưa
+            var existingOTRequest = await repo.GetQueryable()
+                .FirstOrDefaultAsync(s =>
+                    s.EmployeeID == dto.EmployeeId &&
+                    !s.IsDeleted &&
+                    s.ScheduleType == ScheduleType.OVERTIME &&
+                    (s.ApprovalStatus == ApprovalStatus.PENDING || s.ApprovalStatus == ApprovalStatus.APPROVED) &&
+                    s.Timestamp.Date == dto.Date.Date);
 
-        var owner = await _unitOfWork.GetRepositoryByEntity<Organization>()
-            .GetQueryable()
-            .Include(o => o.ApplicationUser)
-            .Where(o => o.Id == orgId)
-            .Select(o => o.ApplicationUser)
-            .FirstOrDefaultAsync();
+            if (existingOTRequest != null)
+            {
+                string statusMessage = existingOTRequest.ApprovalStatus == ApprovalStatus.PENDING
+                    ? "đang chờ duyệt"
+                    : "đã được duyệt";
 
-        var orgMembers = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(
+                    $"Bạn đã có yêu cầu làm thêm giờ {statusMessage} cho ngày này.");
+            }
+
+            // Tìm lịch làm việc thường trong ngày
+            var regular = await repo.GetQueryable()
+                .FirstOrDefaultAsync(s =>
+                    s.EmployeeID == dto.EmployeeId &&
+                    !s.IsDeleted &&
+                    s.ScheduleType == ScheduleType.REGULAR &&
+                    s.ApprovalStatus == ApprovalStatus.NONE &&
+                    s.Timestamp.Date == dto.Date.Date);
+
+            if (regular == null)
+            {
+                return BaseResponse<EmployeeScheduleResponse>.ErrorResult(
+                    "Không tìm thấy lịch làm việc thường cho ngày này.");
+            }
+
+            var overtimeStart = regular.EndTime;
+            var overtimeEnd = overtimeStart.Add(dto.Duration);
+
+            var otSchedule = new EmployeeSchedule
+            {
+                EmployeeID = dto.EmployeeId,
+                LocationID = employee.Company.Location.Id,
+                Timestamp = dto.Date.Date,
+                StartTime = overtimeStart,
+                EndTime = overtimeEnd,
+                ScheduleType = ScheduleType.OVERTIME,
+                ApprovalStatus = ApprovalStatus.PENDING,
+                Title = $"OT Request: {dto.Reason}",
+                CreatedDate = GetLocalTime(),
+                Code = GenerateCode("OVERTIME")
+            };
+
+            await repo.AddAsync(otSchedule);
+            await _unitOfWork.SaveChangesAsync();
+
+            var response = _mapper.Map<EmployeeScheduleResponse>(otSchedule);
+
+            // Phần code gửi thông báo và email giữ nguyên
+            var orgId = employee.Company.OrganizationID;
+
+            var owner = await _unitOfWork.GetRepositoryByEntity<Organization>()
+                .GetQueryable()
+                .Include(o => o.ApplicationUser)
+                .Where(o => o.Id == orgId)
+                .Select(o => o.ApplicationUser)
+                .FirstOrDefaultAsync();
+
+            var orgMembers = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>()
+                .GetQueryable()
                 .Include(m => m.User)
                 .Where(m =>
                     m.OrganizationId == orgId &&
@@ -689,93 +740,131 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                     !m.IsDeleted)
                 .ToListAsync();
 
-        var memberUsers = orgMembers
-            .Select(m => m.User)
-            .ToList();
+            var recipients = new List<ApplicationUser>();
+            if (owner != null) recipients.Add(owner);
+            recipients.AddRange(orgMembers.Select(m => m.User));
+            var distinctRecipients = recipients
+                .GroupBy(u => u.Id)
+                .Select(g => g.First())
+                .ToList();
 
-        var managerUsers = orgMembers
-            .Where(m => m.MemberRole == OrganizationMemberRole.CompanyManager)
-            .Select(m => m.User)
-            .ToList();
-
-        var recipients = new List<ApplicationUser>();
-        if (owner != null) recipients.Add(owner);
-        recipients.AddRange(memberUsers);
-        recipients.AddRange(managerUsers);
-
-        var distinctRecipients = recipients
-            .GroupBy(u => u.Id)
-            .Select(g => g.First())
-            .ToList();
-
-        foreach (var user in recipients)
-        {
-            // 3.1 Tạo Notification trong DB
-            var notif = new Notification
+            foreach (var user in distinctRecipients)
             {
-                UserId = user.Id,
-                NotificationType = NotificationType.General,
-                Title = "Có yêu cầu OT mới",
-                Message = $"{employee.EmployeeName} vừa gửi yêu cầu làm thêm giờ ngày {schedule.Timestamp:dd/MM/yyyy} từ {schedule.StartTime:hh\\:mm} đến {schedule.EndTime:hh\\:mm}."
-            };
-            await _unitOfWork.GetRepositoryByEntity<Notification>().AddAsync(notif);
+                var notif = new Notification
+                {
+                    UserId = user.Id,
+                    NotificationType = NotificationType.General,
+                    Title = "Có yêu cầu OT mới",
+                    Message = $"{employee.EmployeeName} vừa gửi yêu cầu OT ngày {otSchedule.Timestamp:dd/MM/yyyy} " +
+                                       $"từ {otSchedule.StartTime:hh\\:mm\\:ss} đến {otSchedule.EndTime:hh\\:mm\\:ss}."
+                };
+                await _unitOfWork.GetRepositoryByEntity<Notification>().AddAsync(notif);
 
-            // 3.2 Gửi email thông báo
-            var subject = "Thông báo: Yêu cầu làm thêm giờ mới";
-            var htmlBody = $@"
-            <p>Xin chào {user.PersonName},</p>
-            <p>{employee.EmployeeName} đã gửi yêu cầu làm thêm giờ:</p>
-            <ul>
-                <li><strong>Ngày:</strong> {schedule.Timestamp:dd/MM/yyyy}</li>
-                <li><strong>Thời gian:</strong> {schedule.StartTime:hh\\:mm} - {schedule.EndTime:hh\\:mm}</li>
-                <li><strong>Lý do:</strong> {dto.Reason}</li>
-            </ul>
-            <p>Vui lòng đăng nhập hệ thống để phê duyệt.</p>";
-            _ = _emailService.SendEmailsAsync(user.Email, subject, htmlBody);
+                _ = _emailService.SendOvertimeNotificationAsync(
+                    toEmail: user.Email,
+                    userName: user.PersonName,
+                    employeeName: employee.EmployeeName,
+                    date: otSchedule.Timestamp,
+                    startTime: otSchedule.StartTime,
+                    endTime: otSchedule.EndTime,
+                    reason: dto.Reason
+                );
+            }
+
+            await _unitOfWork.SaveChangesAsync();
+
+            return BaseResponse<EmployeeScheduleResponse>.SuccessResult(
+                response,
+                "Đã gửi yêu cầu làm thêm giờ thành công.");
         }
-
-        await _unitOfWork.SaveChangesAsync();
-
-        return BaseResponse<EmployeeScheduleResponse>.SuccessResult(
-            response, "Đã gửi yêu cầu lịch thêm giờ thành công");
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi tạo yêu cầu OT cho Employee {EmployeeId}", dto.EmployeeId);
+            return BaseResponse<EmployeeScheduleResponse>.ErrorResult(
+                "Đã có lỗi xảy ra khi gửi yêu cầu làm thêm giờ.");
+        }
     }
 
-    public async Task<BaseResponse<bool>> ApproveOrRejectOvertimeAsync(Guid scheduleId, bool isApproved, string? reason = null)
+    public async Task<BaseResponse<bool>> ApproveOrRejectOvertimeAsync(
+        Guid scheduleId,
+        bool isApproved,
+        string? reason = null)
     {
         try
         {
             var schedule = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
                 .GetQueryable()
                 .Include(s => s.Employee)
-                .ThenInclude(e => e.Company)
-                .ThenInclude(c => c.Organization)
+                    .ThenInclude(e => e.Company)
+                    .ThenInclude(c => c.Organization)
                 .Include(s => s.Location)
                 .AsSplitQuery()
-                .FirstOrDefaultAsync(s => s.Id == scheduleId && !s.IsDeleted && s.ScheduleType == ScheduleType.OVERTIME && s.ApprovalStatus == ApprovalStatus.PENDING);
+                .FirstOrDefaultAsync(s =>
+                    s.Id == scheduleId &&
+                    !s.IsDeleted &&
+                    s.ScheduleType == ScheduleType.OVERTIME &&
+                    s.ApprovalStatus == ApprovalStatus.PENDING);
 
             if (schedule == null)
             {
-                return BaseResponse<bool>.ErrorResult("Không tìm thấy lịch OT phù hợp để xử lý hoặc phải là trong trạng thái chờ duyệt");
+                return BaseResponse<bool>.ErrorResult(
+                    "Không tìm thấy yêu cầu OT phù hợp hoặc yêu cầu không ở trạng thái chờ duyệt");
             }
 
-            schedule.ApprovalStatus = isApproved ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
+            schedule.ApprovalStatus = isApproved
+                ? ApprovalStatus.APPROVED
+                : ApprovalStatus.REJECTED;
             schedule.LastUpdatedDate = GetLocalTime();
 
-            await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>().UpdateAsync(schedule);
-            var result = await _unitOfWork.SaveChangesAsync();
+            if (isApproved)
+            {
+                var date = schedule.Timestamp.Date;
+                var repo = _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>();
+                var regular = await repo.GetQueryable()
+                    .FirstOrDefaultAsync(s =>
+                        s.EmployeeID == schedule.EmployeeID &&
+                        !s.IsDeleted &&
+                        s.ScheduleType == ScheduleType.REGULAR &&
+                        s.ApprovalStatus == ApprovalStatus.NONE &&
+                        s.Timestamp.Date == date);
 
-            if (!result)
+                if (regular != null)
+                {
+                    var duration = schedule.EndTime - schedule.StartTime;
+
+                    regular.EndTime = regular.EndTime.Add(duration);
+
+                    regular.ScheduleType = ScheduleType.OVERTIME;
+                    regular.Title = $"Overtime: {regular.Title}";
+                    regular.LastUpdatedDate = GetLocalTime();
+
+                    await repo.UpdateAsync(regular);
+                }
+                else
+                {
+                    _logger.LogWarning(
+                        "Không tìm thấy lịch REGULAR để điều chỉnh OT cho Employee {EmployeeId} ngày {Date}",
+                        schedule.EmployeeID, date);
+                }
+            }
+
+            await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
+                .UpdateAsync(schedule);
+
+            var saved = await _unitOfWork.SaveChangesAsync();
+            if (!saved)
             {
                 return BaseResponse<bool>.ErrorResult("Không thể cập nhật trạng thái OT");
             }
 
-            var employeeEmail = schedule.Employee.EmployeeEmail;
-            var employeeName = schedule.Employee.EmployeeName;
-            var orgName = schedule.Employee.Company.Organization.OrganizationName;
-            var companyName = schedule.Employee.Company.CompanyName;
+            var emp = schedule.Employee;
+            var employeeEmail = emp.EmployeeEmail;
+            var employeeName = emp.EmployeeName;
+            var orgName = emp.Company.Organization.OrganizationName;
+            var companyName = emp.Company.CompanyName;
             var otDate = schedule.Timestamp.ToString("dd/MM/yyyy");
-            var timeRange = $"{schedule.StartTime:hh\\:mm} - {schedule.EndTime:hh\\:mm}";
-            var location = schedule.Location?.Address ?? "";
+            var timeRange = $"{schedule.StartTime:hh\\:mm\\:ss} - {schedule.EndTime:hh\\:mm\\:ss}";
+            var location = schedule.Location?.Address ?? string.Empty;
 
             _ = _emailService.SendOvertimeApprovalResultEmailAsync(
                 to: employeeEmail,
@@ -789,7 +878,14 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                 reason: reason
             );
 
-            return BaseResponse<bool>.SuccessResult(true, isApproved ? "Đã phê duyệt OT" : "Đã từ chối OT");
+            // 6. Xóa cache nếu có
+            await InvalidateEmployeeScheduleCache(schedule.EmployeeID);
+
+            return BaseResponse<bool>.SuccessResult(
+                true,
+                isApproved
+                    ? "Đã phê duyệt OT và cập nhật lịch làm việc"
+                    : "Đã từ chối yêu cầu OT");
         }
         catch (Exception ex)
         {
@@ -797,7 +893,6 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             return BaseResponse<bool>.ErrorResult("Lỗi khi xử lý yêu cầu OT");
         }
     }
-
     #region Helper Method
 
     private async Task<bool> ValidateCustomerAccess(Guid userId)

@@ -49,4 +49,12 @@ public interface IEmailService
         string location,
         bool isApproved,
         string? reason = null);
+    Task SendOvertimeNotificationAsync(
+        string toEmail,
+        string userName,
+        string employeeName,
+        DateTime date,
+        TimeSpan startTime,
+        TimeSpan endTime,
+        string reason);
 }

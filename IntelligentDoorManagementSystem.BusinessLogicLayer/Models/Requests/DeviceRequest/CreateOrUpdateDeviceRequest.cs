@@ -10,5 +10,4 @@ public class CreateOrUpdateDeviceRequest : BaseRequest
     public string Manufacturer { get; set; }
     public string Model { get; set; }
     public DeviceStatus? Status { get; set; }
-    public int Quantity { get; set; }
 }

@@ -72,7 +72,6 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
 
             var currentUserId = GetCurrentUserId();
 
-            // Lấy tất cả room gate assignments của khách hàng
             var query = _gateAssignmentRepository.GetQueryable()
                 .Where(rg => !rg.IsDeleted &&
                              rg.Room.Location.Company.Organization.UserID == currentUserId);
@@ -97,20 +96,17 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                     GateStatus = rg.Gate.Status,
                     AssignedQuantity = rg.AssignedQuantity,
 
-                    // Room info
                     RoomId = rg.RoomID,
                     RoomNumber = rg.Room.RoomNumber,
                     Floor = rg.Room.Floor,
                     RoomDescription = rg.Room.Description,
                     RoomType = rg.Room.RoomType,
 
-                    // Location info
                     LocationId = rg.Room.LocationID,
                     LocationAddress = rg.Room.Location.Address,
                     City = rg.Room.Location.City,
                     District = rg.Room.Location.District,
 
-                    // Company & Organization info
                     CompanyId = rg.Room.Location.CompanyID,
                     CompanyName = rg.Room.Location.Company.CompanyName,
                     OrganizationId = rg.Room.Location.Company.OrganizationID,
@@ -243,9 +239,10 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                                     gd.Device.Company.CompanyName,
                                     gd.Device.Company.OrganizationID,
                                     gd.Device.Company.Organization.OrganizationName,
-                                    gd.AssignedQuantity,
                                     gd.StartDate,
-                                    gd.EndDate
+                                    gd.EndDate,
+                                    gd.Gate.RoomGates.Where(rg => !rg.IsDeleted).Select(rg => rg.RoomID)
+                                        .FirstOrDefault()
                                 )).ToList()
                         ))
                         .SingleOrDefaultAsync();
@@ -366,9 +363,10 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                                     gd.Device.Company.CompanyName,
                                     gd.Device.Company.OrganizationID,
                                     gd.Device.Company.Organization.OrganizationName,
-                                    gd.AssignedQuantity,
                                     gd.StartDate,
-                                    gd.EndDate
+                                    gd.EndDate,
+                                    gd.Gate.RoomGates.Where(rg => !rg.IsDeleted).Select(rg => rg.RoomID)
+                                        .FirstOrDefault()
                                 )).ToList()
                         ))
                         .ToListAsync(cancellationToken);
@@ -745,14 +743,12 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                 }
                 else
                 {
-                    // Otherwise, reduce the quantity
                     roomGateAssignment.AssignedQuantity = remainingQuantity;
                     roomGateAssignment.LastUpdatedDate = now;
                     roomGateAssignment.LastUpdatedBy = userPersonName;
                     await _gateAssignmentRepository.UpdateAsync(roomGateAssignment);
                 }
 
-                // Update the gate's last modified info
                 gate.LastUpdatedDate = now;
                 gate.LastUpdatedBy = userPersonName;
                 await _repository.UpdateAsync(gate);
@@ -760,7 +756,6 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                 await _unitOfWork.SaveChangesAsync();
             });
 
-            // Invalidate cache for this gate
             await InvalidateCache(GetAllItemsCacheKey(), GetItemCacheKey(request.GateId));
 
             return BaseResponse<UnassignGateFromRoomResponse>.SuccessResult(

@@ -366,7 +366,7 @@ namespace BusinessLogicLayer.Services
 
                 var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
                 var faces = await employeeFaceRepository.GetQueryable()
-                    .Where(ef => ef.EmployeeID == employeeId && !ef.IsDeleted)
+                    .Where(ef => ef.EmployeeID == employeeId && !ef.IsDeleted && !ef.IsTrainedInModel)
                     .OrderByDescending(ef => ef.CreatedDate)
                     .ToListAsync();
 
@@ -385,7 +385,7 @@ namespace BusinessLogicLayer.Services
                 {
                     EmployeeId = employeeId,
                     Faces = response,
-                    Status = DetermineOverallStatus(faces)
+                    Status = DetermineOverallStatus(faces),
                 };
 
                 return BaseResponse<EmployeeFacesStatusResponse>.SuccessResult(

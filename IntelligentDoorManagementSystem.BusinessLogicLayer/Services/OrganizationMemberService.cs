@@ -1,11 +1,12 @@
-﻿using System.Linq.Expressions;
-using AutoMapper;
+﻿using AutoMapper;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.OrganizationMemberRequest;
 using BusinessLogicLayer.Models.Responses.OrganzationMemberResponse;
 using BusinessLogicLayer.ServiceContracts;
 using DataAccessLayer.Entities;
 using DataAccessLayer.Enums;
+using FluentValidation;
+using FluentValidation.Results;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
@@ -23,19 +24,25 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
         private readonly ILogger<OrganizationMemberService> _logger;
         private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IDistributedCache _cache;
+        private readonly IValidator<CreateOrganizationMemberRequest> _createValidator;
+        private readonly IValidator<UpdateOrganizationMemberRequest> _updateValidator;
 
         public OrganizationMemberService(
             IUnitOfWork unitOfWork,
             IMapper mapper,
             ILogger<OrganizationMemberService> logger,
             IHttpContextAccessor httpContextAccessor,
-            IDistributedCache cache)
+            IDistributedCache cache,
+            IValidator<CreateOrganizationMemberRequest> createValidator,
+            IValidator<UpdateOrganizationMemberRequest> updateValidator)
         {
             _unitOfWork = unitOfWork;
             _mapper = mapper;
             _logger = logger;
             _httpContextAccessor = httpContextAccessor;
             _cache = cache;
+            _createValidator = createValidator;
+            _updateValidator = updateValidator;
         }
 
         public async Task<BaseResponse<List<OrganizationMemberResponse>>> GetAllByOrganizationIdAsync(Guid organizationId, CancellationToken cancellationToken = default)
@@ -242,6 +249,14 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     throw new ArgumentNullException(nameof(request));
                 }
 
+                ValidationResult validResult = await _createValidator.ValidateAsync(request);
+                if (!validResult.IsValid)
+                {
+                    // gom tất cả lỗi lại thành 1 message
+                    var errors = string.Join("; ", validResult.Errors.Select(e => e.ErrorMessage));
+                    return BaseResponse<OrganizationMemberResponse>.ErrorResult(errors);
+                }
+
                 // Kiểm tra quyền truy cập tổ chức
                 var hasAccess = await HasAccessToOrganization(request.OrganizationId);
                 if (!hasAccess)
@@ -343,6 +358,13 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                 if (request == null)
                 {
                     throw new ArgumentNullException(nameof(request));
+                }
+
+                ValidationResult validationResult = await _updateValidator.ValidateAsync(request);
+                if (!validationResult.IsValid)
+                {
+                    var errors = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage));
+                    return BaseResponse<OrganizationMemberResponse>.ErrorResult(errors);
                 }
 
                 var member = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()

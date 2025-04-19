@@ -1,3 +1,4 @@
+using DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace BusinessLogicLayer.Models.Requests;

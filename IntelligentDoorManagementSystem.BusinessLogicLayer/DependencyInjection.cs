@@ -8,6 +8,7 @@ using BusinessLogicLayer.Validators.Company;
 using BusinessLogicLayer.Validators.CompanyType;
 using BusinessLogicLayer.Validators.Location;
 using BusinessLogicLayer.Validators.Organization;
+using BusinessLogicLayer.Validators.OrganizationMemValidator;
 using BusinessLogicLayer.Validators.Subscription;
 using FluentValidation;
 using Hangfire;
@@ -81,6 +82,8 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateLocationValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateEmployeeRequestValidator>();
         services.AddValidatorsFromAssemblyContaining<SetForgotPasswordRequestValidator>();
+        services.AddValidatorsFromAssemblyContaining<CreateOrganizationMemberValidator>();
+        services.AddValidatorsFromAssemblyContaining<UpdateOrganizationMemberValidator>();
 
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

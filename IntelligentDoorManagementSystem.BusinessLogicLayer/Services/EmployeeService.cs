@@ -237,7 +237,7 @@ public class EmployeeService : IEmployeeService
             .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
             .AnyAsync(u =>
                 u.Email == request.EmployeeEmail &&
-                u.UserRoles.Any(ur => ur.Role.RoleName.Equals("CUSTOMER", StringComparison.OrdinalIgnoreCase))))
+                u.UserRoles.Any(ur => ur.Role.RoleName.ToLower() == "customer")))
         {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult(
                 $"Tài khoản với email '{request.EmployeeEmail}' đã tồn tại cho một khách hàng.");

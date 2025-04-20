@@ -13,7 +13,7 @@ public record DeviceDetailResponse(
     DateTime? CreatedDate,
     DeviceStatus Status,
     DateTime ManufactureDate,
-    List<DeviceAssignmentResponse>? DeviceAssignments, 
+    List<DeviceAssignmentResponse>? DeviceAssignments,
     CustomerInfoResponse CustomerInfo,
     List<InstallationInfo> InstallationDates
 )

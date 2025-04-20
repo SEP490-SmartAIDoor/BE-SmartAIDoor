@@ -48,7 +48,7 @@ namespace BusinessLogicLayer.Services
                     // Lên lịch job sử dụng Hangfire
                     var jobId = BackgroundJob.Schedule(
                         () => ExecuteScheduledTrainingAsync(companyId, modelVersion),
-                        TimeSpan.FromMinutes(2)
+                        TimeSpan.FromSeconds(5) // Reduce to 5 seconds for demonstration purposes
                     );
 
                     // Lưu thông tin job vào dictionary

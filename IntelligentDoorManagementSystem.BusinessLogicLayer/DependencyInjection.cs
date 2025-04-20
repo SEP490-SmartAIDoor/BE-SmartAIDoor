@@ -33,6 +33,7 @@ public static class DependencyInjection
     {
         services.AddHttpClient<IMomoService, MomoService>();
         services.AddSingleton<IMessageQueueService, MessageQueueService>();
+
         services.AddHostedService<TrainingResultListenerService>();
         services.AddSingleton<RabbitMQPublisher>();
 

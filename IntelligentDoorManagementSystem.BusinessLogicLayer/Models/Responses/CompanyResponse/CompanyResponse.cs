@@ -20,6 +20,6 @@ namespace BusinessLogicLayer.Models.Responses.CompanyResponse
         public bool IsDeleted { get; set; }
         public DateTime LastUpdatedDate { get; set; }
         public string LastUpdatedBy { get; set; }
-        public List<OrderResponse.OrderResponse> Orders { get; set; } = new List<OrderResponse.OrderResponse>();
+        public List<OrderResponse.OrderResponse> Orders { get; set; }
     }
 }

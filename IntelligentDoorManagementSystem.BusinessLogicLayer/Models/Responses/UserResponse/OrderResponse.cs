@@ -16,8 +16,10 @@ public class OrderResponse
     public int AddonQuantity { get; set; }
     public string Code { get; set; }
     public string CompanyName { get; set; }
+    public string? OrganizationName { get; set; }
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
     public SubscriptionResponse Subscription { get; set; }
     public PaymentResponse Payment { get; set; }
+    public double MonthlyPrice { get; set; }
 }

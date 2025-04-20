@@ -47,6 +47,7 @@ public class SubscriptionService
         _logger = logger;
         _httpContextAccessor = httpContextAccessor;
     }
+
     public async Task<BaseResponse<SubscriptionResponse>> CreateAsync(
         CreateOrUpdateSubscriptionRequest request)
     {
@@ -424,6 +425,7 @@ public class SubscriptionService
     {
         try
         {
+            // Lấy danh sách subscriptions
             var subscriptions = await _unitOfWork
                 .GetRepository<ISubscriptionRepository>()
                 .GetQueryable(cancellationToken)
@@ -431,7 +433,29 @@ public class SubscriptionService
                 .Where(s => !s.IsDeleted)
                 .ToListAsync(cancellationToken);
 
-            var responses = _mapper.Map<List<SubscriptionResponse>>(subscriptions);
+            // Lấy giá của FeaturePricing với FeatureType.Device
+            var deviceFeature = await _unitOfWork
+                .GetRepository<IFeaturePricingRepository>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(fp => fp.FeatureType == FeatureType.Device && !fp.IsDeleted, cancellationToken);
+
+            if (deviceFeature == null)
+            {
+                _logger.LogError("Không tìm thấy FeaturePricing cho FeatureType.Device");
+                return BaseResponse<List<SubscriptionResponse>>.ErrorResult(
+                    "Không thể tính giá hàng tháng vì thiếu thông tin FeaturePricing cho thiết bị."
+                );
+            }
+
+            // Map subscriptions sang SubscriptionResponse và tính MonthlyPrice
+            var responses = subscriptions.Select(subscription =>
+            {
+                var response = _mapper.Map<SubscriptionResponse>(subscription);
+                // Tính MonthlyPrice: BasePrice - (DeviceCount * DevicePrice)
+                response.MonthlyPrice = subscription.BasePrice - (subscription.DeviceCount * deviceFeature.Price);
+                return response;
+            }).ToList();
+
             return BaseResponse<List<SubscriptionResponse>>.SuccessResult(responses);
         }
         catch (Exception ex)
@@ -442,11 +466,12 @@ public class SubscriptionService
             );
         }
     }
-
+    
     public override async Task<BaseResponse<SubscriptionResponse>> GetByIdAsync(Guid id)
     {
         try
         {
+            // Lấy subscription theo ID
             var subscription = await _unitOfWork
                 .GetRepository<ISubscriptionRepository>()
                 .GetQueryable()
@@ -458,7 +483,24 @@ public class SubscriptionService
                     $"Subscription with ID {id} not found"
                 );
 
+            // Lấy giá của FeaturePricing với FeatureType.Device
+            var deviceFeature = await _unitOfWork
+                .GetRepository<IFeaturePricingRepository>()
+                .GetQueryable()
+                .FirstOrDefaultAsync(fp => fp.FeatureType == FeatureType.Device && !fp.IsDeleted);
+
+            if (deviceFeature == null)
+            {
+                _logger.LogError("Không tìm thấy FeaturePricing cho FeatureType.Device");
+                return BaseResponse<SubscriptionResponse>.ErrorResult(
+                    "Không thể tính giá hàng tháng vì thiếu thông tin FeaturePricing cho thiết bị."
+                );
+            }
+
+            // Map sang SubscriptionResponse và tính MonthlyPrice
             var response = _mapper.Map<SubscriptionResponse>(subscription);
+            response.MonthlyPrice = subscription.BasePrice - (subscription.DeviceCount * deviceFeature.Price);
+
             return BaseResponse<SubscriptionResponse>.SuccessResult(response);
         }
         catch (Exception ex)

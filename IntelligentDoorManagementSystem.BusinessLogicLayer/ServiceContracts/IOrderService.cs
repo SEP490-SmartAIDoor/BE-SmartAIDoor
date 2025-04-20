@@ -22,8 +22,13 @@ namespace BusinessLogicLayer.ServiceContracts
             GetOrderDetails(Guid id);
 
         Task<BaseListResponse<SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.
-            OrderResponse>> GetOrdersbyUser(int pageNumber, int pageSize, string sortBy, string sortDirection,
-            string searchTerm);
+            OrderResponse>> GetOrdersbyUser(
+            int pageNumber,
+            int pageSize,
+            string sortBy,
+            string sortDirection,
+            string searchTerm,
+            CancellationToken cancellationToken = default);
 
         Task<BaseResponse<OrderResponse>> CreateOrderAsync(OrderRequest request);
     }

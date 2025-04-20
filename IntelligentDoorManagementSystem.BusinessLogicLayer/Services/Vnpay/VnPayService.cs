@@ -80,7 +80,7 @@ public class VnPayService : IVnPayService
             await _unitOfWork.SaveChangesAsync();
         }
 
-        var amount = (int)Math.Round(order.TotalPrice, 0) * 100;
+        long amount = Convert.ToInt64(Math.Round(order.TotalPrice, 0)) * 100;
 
         pay.AddRequestData("vnp_Version", _configuration["Vnpay:Version"]);
         pay.AddRequestData("vnp_Command", _configuration["Vnpay:Command"]);

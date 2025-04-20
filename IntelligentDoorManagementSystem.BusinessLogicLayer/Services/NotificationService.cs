@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using BusinessLogicLayer.Helpers;
+using BusinessLogicLayer.Models.Requests.OrderRequest;
 using BusinessLogicLayer.ServiceContracts;
 using DataAccessLayer.Enums;
 using Microsoft.AspNetCore.Http;
@@ -17,17 +18,20 @@ public class NotificationService : INotificationService
 {
     private readonly IEmailService _emailService;
     private readonly IDeviceService _deviceService;
+    private readonly IOrderService _orderService;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ILogger<NotificationService> _logger;
     private readonly IMapper _mapper;
     private readonly IUnitOfWork _unitOfWork;
 
     public NotificationService(IUnitOfWork unitOfWork, IEmailService emailService, ILogger<NotificationService> logger,
-        IMapper mapper, IHttpContextAccessor httpContextAccessor, IDeviceService deviceService)
+        IMapper mapper, IHttpContextAccessor httpContextAccessor, IDeviceService deviceService,
+        IOrderService orderService)
     {
         _unitOfWork = unitOfWork;
         _emailService = emailService;
         _deviceService = deviceService;
+        _orderService = orderService;
         _logger = logger;
         _mapper = mapper;
         _httpContextAccessor = httpContextAccessor;
@@ -208,6 +212,7 @@ public class NotificationService : INotificationService
     {
         try
         {
+            var currentUserId = GetCurrentUserId();
             var orderRepo = _unitOfWork.GetRepositoryByEntity<Order>();
             var companyRepo = _unitOfWork.GetRepositoryByEntity<Company>();
             if (!order.EndDate.HasValue)
@@ -245,13 +250,32 @@ public class NotificationService : INotificationService
                 {
                     var subscriptionNames = string.Join(", ",
                         order.OrderSubscriptions.Select(os => os.Subscription.SubscriptionName));
+                    var subscriptionId = order.OrderSubscriptions.Select(os => os.SubscriptionId).ToList();
+                    var renewOrderRequest = new OrderRequest
+                    {
+                        SubscriptionIDs = subscriptionId,
+                        CompanyId = order.CompanyId,
+                        UserID = currentUserId
+                    };
+                    var newOrderResponse = await _orderService.CreateAsync(renewOrderRequest);
+                    Guid? newOrderId = null;
+                    
+                    if (newOrderResponse.Success && newOrderResponse.Data != null)
+                    {
+                        newOrderId = newOrderResponse.Data.Id;
+                        _logger.LogInformation("Successfully created renewal Order {NewOrderId} for expiring Order {OldOrderId}", newOrderId, order.Id);
+                    }
+                    else
+                    {
+                        _logger.LogError("Failed to create renewal order for expiring Order {OldOrderId}. Reason: {Error}", order.Id, newOrderResponse.Message);
+                    }
 
                     await CreateNotificationAsync(
                         order.ApplicationUser,
                         NotificationType.SubscriptionExpiringSoon,
                         $"Subscription sẽ hết hạn trong {roundedDays} ngày",
                         $"Gói dịch vụ {subscriptionNames} của bạn cho công ty {companyName} sẽ hết hạn vào {order.EndDate.Value:dd/MM/yyyy}. Vui lòng gia hạn để tránh gián đoạn dịch vụ.",
-                        order.Id
+                        newOrderId
                     );
 
                     var emailSubject =
@@ -262,7 +286,7 @@ public class NotificationService : INotificationService
                         roundedDays,
                         order.EndDate.Value,
                         companyName,
-                        order.Id
+                        newOrderId ?? order.Id
                     );
 
                     await _emailService.SendEmailsAsync(
@@ -289,13 +313,32 @@ public class NotificationService : INotificationService
                 {
                     var subscriptionNames = string.Join(", ",
                         order.OrderSubscriptions.Select(os => os.Subscription.SubscriptionName));
+                    var subscriptionId = order.OrderSubscriptions.Select(os => os.SubscriptionId).ToList();
+                    var renewOrderRequest = new OrderRequest
+                    {
+                        SubscriptionIDs = subscriptionId,
+                        CompanyId = order.CompanyId,
+                        UserID = currentUserId
+                    };
+                    var newOrderResponse = await _orderService.CreateAsync(renewOrderRequest);
+                    Guid? newOrderId = null;
+                    
+                    if (newOrderResponse.Success && newOrderResponse.Data != null)
+                    {
+                        newOrderId = newOrderResponse.Data.Id;
+                        _logger.LogInformation("Successfully created renewal Order {NewOrderId} for expiring Order {OldOrderId}", newOrderId, order.Id);
+                    }
+                    else
+                    {
+                        _logger.LogError("Failed to create renewal order for expiring Order {OldOrderId}. Reason: {Error}", order.Id, newOrderResponse.Message);
+                    }
 
                     await CreateNotificationAsync(
                         order.ApplicationUser,
                         NotificationType.SubscriptionExpired,
                         "Subscription đã hết hạn",
                         $"Gói dịch vụ {subscriptionNames} cho công ty {companyName} đã hết hạn. Các thiết bị và cửa sẽ bị vô hiệu hóa. Vui lòng gia hạn để tiếp tục sử dụng dịch vụ.",
-                        order.Id
+                        newOrderId
                     );
 
                     var emailSubject = "THÔNG BÁO QUAN TRỌNG: Subscription của bạn đã hết hạn";
@@ -304,7 +347,7 @@ public class NotificationService : INotificationService
                         subscriptionNames,
                         order.EndDate.Value,
                         companyName,
-                        order.Id
+                        newOrderId ?? order.Id
                     );
 
                     await _emailService.SendEmailsAsync(

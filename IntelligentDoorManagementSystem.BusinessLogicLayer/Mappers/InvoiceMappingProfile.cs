@@ -12,6 +12,9 @@ namespace BusinessLogicLayer.Mappers
         {
             CreateMap<Invoice, InvoiceResponse>()
                 .ForMember(dest => dest.OrderId, opt => opt.MapFrom(src => src.OrderID))
+                .ForMember(dest => dest.InvoiceCode, opt => opt.MapFrom(src => src.InvoiceCode))
+                .ForMember(dest => dest.InvoiceDate, opt => opt.MapFrom(src => src.InvoiceDate))
+                .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description))
                 .ForMember(dest => dest.PaymentId, opt => opt.Ignore())
                 .ForMember(dest => dest.PaymentStatus, opt => opt.Ignore())
                 .ForMember(dest => dest.OrderStatus, opt => opt.Ignore())
@@ -26,6 +29,7 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.StartDate, opt => opt.Ignore())
                 .ForMember(dest => dest.EndDate, opt => opt.Ignore())
                 .ForMember(dest => dest.Subscriptions, opt => opt.Ignore())
+                .ForMember(dest => dest.IsYearlyPrice, opt => opt.Ignore())
                 .AfterMap((src, dest, context) =>
                 {
                     dest.PaymentId = src.Payment != null ? src.Payment.Id : Guid.Empty;
@@ -58,7 +62,7 @@ namespace BusinessLogicLayer.Mappers
                         dest.StartDate = src.Order.StartDate;
                         dest.EndDate = src.Order.EndDate;
 
-                        // Calculate MonthlyPrice
+                        // Calculate MonthlyPrice and set IsYearlyPrice
                         double mobileMaintenancePrice = 0.0;
                         double employeePrice = 0.0;
                         double cloudPrice = 0.0;
@@ -73,13 +77,34 @@ namespace BusinessLogicLayer.Mappers
                                 cloudPrice = (double)items["CloudPrice"];
                         }
 
-                        dest.MonthlyPrice = mobileMaintenancePrice + (src.Order.TotalMaxEmployees * employeePrice) +
-                                            cloudPrice;
+                        var totalMaxEmployees = src.Order.TotalMaxEmployees;
+
+                        var hasSubscriptionWithoutType = src.Order.OrderSubscriptions != null &&
+                                                         src.Order.OrderSubscriptions.Any(os =>
+                                                             os.Subscription != null &&
+                                                             !os.Subscription.SubscriptionType.HasValue &&
+                                                             os.Subscription.DurationMonths >= 12);
+
+                        dest.IsYearlyPrice = hasSubscriptionWithoutType;
+
+                        double basicPrice;
+                        if (hasSubscriptionWithoutType)
+                        {
+                            basicPrice = (mobileMaintenancePrice + (totalMaxEmployees * employeePrice) + cloudPrice) *
+                                         12 * 0.9;
+                        }
+                        else
+                        {
+                            basicPrice = mobileMaintenancePrice + (totalMaxEmployees * employeePrice) + cloudPrice;
+                        }
+
+                        dest.MonthlyPrice = Math.Floor(basicPrice / 1000000.0) * 1000000.0;
                     }
 
                     if (src.Order?.OrderSubscriptions != null)
                     {
                         dest.Subscriptions = src.Order.OrderSubscriptions
+                            .Where(os => os.Subscription != null)
                             .Select(os => new SubscriptionResponse
                             {
                                 SubscriptionName = os.Subscription.SubscriptionName,

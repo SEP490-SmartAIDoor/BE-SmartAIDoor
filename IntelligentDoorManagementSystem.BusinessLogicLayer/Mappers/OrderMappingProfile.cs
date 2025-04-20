@@ -45,7 +45,7 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.MonthlyPrice, opt => opt.MapFrom(src =>
                     src.DurationMonths > 0 ? src.BasePrice / src.DurationMonths : 0.0));
 
-            // Map Order to BusinessLogicLayer.Models.Responses.OrderResponse.OrderResponse (ánh xạ hiện có)
+            // Map Order to BusinessLogicLayer.Models.Responses.OrderResponse.OrderResponse
             CreateMap<Order, OrderResponse>()
                 .ForMember(dest => dest.Id, opt => opt.MapFrom(src => src.Id))
                 .ForMember(dest => dest.UserID, opt => opt.MapFrom(src => src.UserID))
@@ -115,15 +115,25 @@ namespace BusinessLogicLayer.Mappers
                             .Sum(os => os.Subscription.MaxEmployees)
                         : 0;
 
+                    var hasSubscriptionWithoutType = src.OrderSubscriptions != null &&
+                                                     src.OrderSubscriptions.Any(os =>
+                                                         os.Subscription != null &&
+                                                         !os.Subscription.SubscriptionType.HasValue &&
+                                                         os.Subscription.DurationMonths >= 12);
+
+                    if (hasSubscriptionWithoutType)
+                    {
+                        return Math.Floor(((mobileMaintenancePrice + (totalMaxEmployees * employeePrice) + cloudPrice) * 12 * 0.9)/ 1000000.0) * 1000000.0;
+                    }
+
                     return mobileMaintenancePrice + (totalMaxEmployees * employeePrice) + cloudPrice;
                 }));
 
-            // Map Order to SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.OrderResponse (ánh xạ mới)
+            // Map Order to SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.OrderResponse
             CreateMap<Order, SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse.
                     OrderResponse>()
                 .ForMember(dest => dest.Id, opt => opt.MapFrom(src => src.Id))
-                .ForMember(dest => dest.OrderDetailID,
-                    opt => opt.Ignore()) // Nếu không có OrderDetailID trong Order, bỏ qua hoặc ánh xạ nếu có
+                .ForMember(dest => dest.OrderDetailID, opt => opt.Ignore())
                 .ForMember(dest => dest.TotalPrice, opt => opt.MapFrom(src => src.TotalPrice))
                 .ForMember(dest => dest.TotalEmployees, opt => opt.MapFrom(src =>
                     src.OrderSubscriptions != null
@@ -142,7 +152,7 @@ namespace BusinessLogicLayer.Mappers
                         : 0.0))
                 .ForMember(dest => dest.OrderType, opt => opt.MapFrom(src => src.OrderType.ToString()))
                 .ForMember(dest => dest.OrderStatus, opt => opt.MapFrom(src => src.OrderStatus))
-                .ForMember(dest => dest.AddonQuantity, opt => opt.Ignore()) // Bỏ qua nếu không có dữ liệu tương ứng
+                .ForMember(dest => dest.AddonQuantity, opt => opt.Ignore())
                 .ForMember(dest => dest.Code, opt => opt.MapFrom(src => src.Code ?? string.Empty))
                 .ForMember(dest => dest.CompanyName, opt => opt.MapFrom(src =>
                     src.Company != null ? src.Company.CompanyName : string.Empty))
@@ -153,7 +163,7 @@ namespace BusinessLogicLayer.Mappers
                         ? src.OrderSubscriptions
                             .Where(os => os.Subscription != null)
                             .Select(os => os.Subscription)
-                            .FirstOrDefault() // Lấy subscription đầu tiên nếu có nhiều
+                            .FirstOrDefault()
                         : null))
                 .ForMember(dest => dest.Payment, opt => opt.MapFrom(src =>
                     src.Payment != null
@@ -184,6 +194,17 @@ namespace BusinessLogicLayer.Mappers
                             .Where(os => os.Subscription != null)
                             .Sum(os => os.Subscription.MaxEmployees)
                         : 0;
+
+                    var hasSubscriptionWithoutType = src.OrderSubscriptions != null &&
+                                                     src.OrderSubscriptions.Any(os =>
+                                                         os.Subscription != null &&
+                                                         !os.Subscription.SubscriptionType.HasValue &&
+                                                         os.Subscription.DurationMonths >= 12);
+
+                    if (hasSubscriptionWithoutType)
+                    {
+                        return Math.Floor(((mobileMaintenancePrice + (totalMaxEmployees * employeePrice) + cloudPrice) * 12 * 0.9)/ 1000000.0) * 1000000.0;
+                    }
 
                     return mobileMaintenancePrice + (totalMaxEmployees * employeePrice) + cloudPrice;
                 }));

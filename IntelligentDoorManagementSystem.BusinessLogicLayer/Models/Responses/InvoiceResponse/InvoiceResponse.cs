@@ -23,5 +23,6 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.In
         public DateTime? StartDate { get; set; }
         public DateTime? EndDate { get; set; }
         public double MonthlyPrice { get; set; }
+        public bool IsYearlyPrice { get; set; }
     }
 }

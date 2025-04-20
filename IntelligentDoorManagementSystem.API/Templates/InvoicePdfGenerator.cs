@@ -328,7 +328,9 @@ public static class InvoicePdfGenerator
                                         columns.RelativeColumn();
                                     });
 
-                                    table.Cell().AlignRight().Text("Thanh toán hàng tháng:").SemiBold();
+                                    table.Cell().AlignRight()
+                                        .Text(invoice.IsYearlyPrice ? "Thanh toán hàng năm:" : "Thanh toán hàng tháng:")
+                                        .SemiBold();
                                     table.Cell().AlignRight().Text(string.Format("{0:N0} đ", invoice.MonthlyPrice));
 
                                     table.Cell().AlignRight().Text("TỔNG TIỀN:").FontSize(12).Bold();

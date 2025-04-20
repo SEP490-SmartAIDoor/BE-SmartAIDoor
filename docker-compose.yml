@@ -6,7 +6,6 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: Purejoy@123#
       MYSQL_DATABASE: smartdoorai-db
-      TZ: Asia/Ho_Chi_Minh
     ports:
       - '3306:3306'
     volumes:
@@ -19,13 +18,25 @@ services:
   redis:
     image: redis:latest
     restart: always
-    environment:
-      TZ: Asia/Ho_Chi_Minh
     ports:
       - '6379:6379'
     volumes:
       - ./redis:/data
     command: redis-server --requirepass Purejoy@123#
+    networks:
+      - backend-network
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    restart: always
+    environment:
+      - RABBITMQ_DEFAULT_USER=admin
+      - RABBITMQ_DEFAULT_PASS=admin123
+    ports:
+      - '5672:5672'
+      - '15672:15672'
+    volumes:
+      - ./rabbitmq:/var/lib/rabbitmq
     networks:
       - backend-network
 
@@ -40,13 +51,14 @@ services:
       - ASPNETCORE_Kestrel__Certificates__Default__Path=/app/certificate.pfx
       - ASPNETCORE_Kestrel__Certificates__Default__Password=MatKhauAnToan123
       - ALLOWED_ORIGINS=*
-      - TZ=Asia/Ho_Chi_Minh
+      - RabbitMQ__Hostname=rabbitmq
     ports:
       - "5227:5227"
       - "7016:7016"
     depends_on:
       - mysql
       - redis
+      - rabbitmq
     volumes:
       - ./certificate.pfx:/app/certificate.pfx:ro
     networks:
@@ -54,4 +66,5 @@ services:
 
 networks:
   backend-network:
-    driver: bridge
+    name: smartdoorai-network
+    external: false

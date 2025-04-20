@@ -1,5 +1,6 @@
 ﻿using System.Linq.Dynamic.Core;
 using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.UserRequest;
 using BusinessLogicLayer.ServiceContracts;
@@ -9,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.AuthRequest;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.UnitOfWorks.Interfaces;
 
 namespace BusinessLogicLayer.Services;
@@ -61,25 +63,22 @@ public class UserService : IUserService
 
     public async Task<BaseResponse<UserDetailResponse>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var repository = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
-        var user = await repository.GetQueryable()
-            .AsSplitQuery()
-            .Include(u => u.UserRoles.Where(ur => !ur.IsDeleted))
-            .ThenInclude(ur => ur.Role)
-            .Include(u => u.Orders.Where(o => !o.IsDeleted)) // Lọc Orders không bị xóa
-            .ThenInclude(o => o.OrderSubscriptions)
-            .ThenInclude(os => os.Subscription)
-            .Include(u => u.Orders)
-            .ThenInclude(o => o.Payment)
-            .Include(u => u.Organizations.Where(o => !o.IsDeleted)) // Lọc Organizations không bị xóa
-            .ThenInclude(o => o.Companies.Where(c => !c.IsDeleted)) // Lọc Companies không bị xóa
-            .FirstOrDefaultAsync(u => u.Id == id && !u.IsDeleted, cancellationToken);
+        var query = _unitOfWork
+            .GetRepositoryByEntity<ApplicationUser>()
+            .GetQueryable()
+            .AsNoTracking()
+            .Where(u => u.Id == id && !u.IsDeleted);
 
-        if (user == null)
-            return BaseResponse<UserDetailResponse>.ErrorResult("User not found or has been deleted!");
+        var dto = await query
+            .ProjectTo<UserDetailResponse>(_mapper.ConfigurationProvider)
+            .FirstOrDefaultAsync(cancellationToken);
 
-        var response = _mapper.Map<UserDetailResponse>(user);
-        return BaseResponse<UserDetailResponse>.SuccessResult(response, "User retrieved successfully");
+        if (dto == null)
+            return BaseResponse<UserDetailResponse>
+                .ErrorResult("User not found or has been deleted!");
+
+        return BaseResponse<UserDetailResponse>
+            .SuccessResult(dto, "User retrieved successfully");
     }
 
     public async Task<BaseResponse<bool>> UpdateAsync(Guid id, UpdateUserRequest request)

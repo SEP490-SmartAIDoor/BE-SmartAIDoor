@@ -19,6 +19,11 @@ public class UserMappingProfile : Profile
                 src.Organizations != null && src.Organizations.Any()
                     ? src.Organizations.FirstOrDefault().OrganizationName
                     : null))
+            .ForMember(dest => dest.Orders,
+                opt => opt.MapFrom(src =>
+                    src.Orders
+                        .Where(o => !o.IsDeleted && o.OrderStatus != OrderStatus.PENDING)
+                ))
             .ForMember(dest => dest.CompanyName, opt => opt.MapFrom(src =>
                 src.Orders != null && src.Orders.Any()
                     ? src.Orders.FirstOrDefault().Company.CompanyName

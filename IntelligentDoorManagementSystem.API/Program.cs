@@ -31,18 +31,6 @@ builder.Configuration
     .AddEnvironmentVariables();
 
 QuestPDF.Settings.License = LicenseType.Community;
-builder.Services.AddStackExchangeRedisCache(options =>
-{
-    options.Configuration = builder.Configuration["RedisServer"];
-    options.ConfigurationOptions = new StackExchange.Redis.ConfigurationOptions
-    {
-        ConnectTimeout = 500,
-        SyncTimeout = 1000,
-        ResponseTimeout = 1000,
-        ConnectRetry = 1,
-        AbortOnConnectFail = false
-    };
-});
 
 // Đăng ký IConnectionMultiplexer để sử dụng chung
 builder.Services.AddSingleton<IConnectionMultiplexer>(provider =>

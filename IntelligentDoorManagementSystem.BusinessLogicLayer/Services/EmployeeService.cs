@@ -122,7 +122,7 @@ public class EmployeeService : IEmployeeService
         var employee = await repository.GetQueryable()
             .Include(e => e.EmployeeFaces)
             .Include(e => e.AccessLogs)
-            .Include(e => e.EmployeeSchedules.Where(es => es.IsDeleted == false))
+            .Include(e => e.EmployeeSchedules.Where(es => !es.IsDeleted && es.ApprovalStatus == ApprovalStatus.NONE))
             .Include(e => e.Company)
             .ThenInclude(c => c.Organization)
             .FirstOrDefaultAsync(e => e.Id == id);
@@ -161,7 +161,6 @@ public class EmployeeService : IEmployeeService
 
     public async Task<BaseResponse<EmployeeDetailResponse>> CreateEmployeeAsync(EmployeeCreateOrUpdateRequest request)
     {
-        // 1. Check permission
         var currentUserId = GetCurrentUserId();
         var isAdmin = await IsUserAdmin();
 
@@ -238,7 +237,7 @@ public class EmployeeService : IEmployeeService
             .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
             .AnyAsync(u =>
                 u.Email == request.EmployeeEmail &&
-                u.UserRoles.Any(ur => ur.Role.RoleName.Equals("CUSTOMER", StringComparison.OrdinalIgnoreCase))))
+                u.UserRoles.Any(ur => ur.Role.RoleName.ToLower() == "customer")))
         {
             return BaseResponse<EmployeeDetailResponse>.ErrorResult(
                 $"Tài khoản với email '{request.EmployeeEmail}' đã tồn tại cho một khách hàng.");
@@ -423,10 +422,31 @@ public class EmployeeService : IEmployeeService
 
             // Get gate details
             var gateRepository = _unitOfWork.GetRepositoryByEntity<Gate>();
-            var gate = await gateRepository.GetById(gateId);
+            var gate = await gateRepository.GetQueryable()
+                .Include(g => g.RoomGates.Where(rg => !rg.IsDeleted))
+                .ThenInclude(rg => rg.Room)
+                .FirstOrDefaultAsync(g => g.Id == gateId);
+            
             if (gate == null)
             {
                 return BaseResponse<EmployeeAccessResponse>.ErrorResult("Cannot find the gate in our system!");
+            }
+            
+            var roomGate = gate.RoomGates.FirstOrDefault();
+            if (roomGate == null || roomGate.Room == null)
+            {
+                return BaseResponse<EmployeeAccessResponse>.ErrorResult("The gate is not assigned to any room!");
+            }
+
+            var room = roomGate.Room;
+            
+            var hasPositionPermission = CheckPositionPermission(employee.Position, room.PermissionLevel);
+            if (!hasPositionPermission)
+            {
+                var positionAccessLog = await CreateAccessLog(employeeId, gateId, accessType, false, 
+                    "You does not have sufficient access rights to this room");
+                return BaseResponse<EmployeeAccessResponse>.ErrorResult("Insufficient permissions to access this room",
+                    new List<string> { "Insufficient permission level for this room" });
             }
 
             // Check employee schedule for today
@@ -990,5 +1010,25 @@ public class EmployeeService : IEmployeeService
         }
 
         return userId;
+    }
+    
+    private bool CheckPositionPermission(EmployeePosition position, PermissionLevel roomPermissionLevel)
+    {
+        int employeePermissionLevel;
+        switch (position)
+        {
+            case EmployeePosition.DIRECTOR:
+                employeePermissionLevel = 3;
+                break;
+            case EmployeePosition.MANAGER:
+                employeePermissionLevel = 2;
+                break;
+            case EmployeePosition.OFFICER:
+            default:
+                employeePermissionLevel = 1;
+                break;
+        }
+
+        return employeePermissionLevel >= (int)roomPermissionLevel;
     }
 }

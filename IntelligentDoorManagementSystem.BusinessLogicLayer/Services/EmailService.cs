@@ -215,6 +215,67 @@ public class EmailService : IEmailService
             body);
     }
 
+    public async Task SendOvertimeApprovalResultEmailAsync(
+        string to,
+        string fullName,
+        string orgName,
+        string companyName,
+        string date,
+        string timeRange,
+        string location,
+        bool isApproved,
+        string? reason = null)
+    {
+        var template = await GetEmailTemplateAsync("OvertimeApprovalResultEmailTemplate.html");
+
+        var statusText = isApproved ? "đã được phê duyệt" : "đã bị từ chối";
+        var highlightColor = isApproved ? "#4CAF50" : "#FF0000";
+        var reasonSection = !string.IsNullOrWhiteSpace(reason)
+            ? $"<p><strong>Lý do:</strong> {reason}</p>"
+            : "";
+
+        var emailBody = template
+            .Replace("{{EmployeeName}}", fullName)
+            .Replace("{{OrganizationName}}", orgName)
+            .Replace("{{CompanyName}}", companyName)
+            .Replace("{{Date}}", date)
+            .Replace("{{TimeRange}}", timeRange)
+            .Replace("{{Location}}", location)
+            .Replace("{{StatusText}}", statusText)
+            .Replace("{{HighlightColor}}", highlightColor)
+            .Replace("{{ReasonSection}}", reasonSection);
+
+        var subject = $"Yêu cầu làm thêm giờ của bạn {statusText}";
+        await SendEmailInternalAsync(to, subject, emailBody);
+    }
+
+    public async Task SendOvertimeNotificationAsync(
+        string toEmail,
+        string userName,
+        string employeeName,
+        DateTime date,
+        TimeSpan startTime,
+        TimeSpan endTime,
+        string reason)
+    {
+        // 1. Load template
+        var template = await GetEmailTemplateAsync("OvertimeNotificationTemplate.html");
+
+        // 2. Thay thế các placeholder
+        var body = template
+            .Replace("{{UserName}}", userName)
+            .Replace("{{EmployeeName}}", employeeName)
+            .Replace("{{Date}}", date.ToString("dd/MM/yyyy"))
+            .Replace("{{TimeRange}}", $"{startTime:hh\\:mm\\:ss} - {endTime:hh\\:mm\\:ss}")
+            .Replace("{{Reason}}", reason);
+
+        // 3. Gửi email
+        await SendEmailInternalAsync(toEmail,
+            "Thông báo: Yêu cầu làm thêm giờ mới",
+            body);
+    }
+
+
     private async Task<string> GetEmailTemplateAsync(string templateFileName)
     {
         var templatePath = Path.Combine(Directory.GetCurrentDirectory(), "Templates", templateFileName);

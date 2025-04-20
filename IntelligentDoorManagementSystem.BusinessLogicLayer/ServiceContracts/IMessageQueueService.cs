@@ -8,7 +8,9 @@ namespace BusinessLogicLayer.ServiceContracts
 {
     public interface IMessageQueueService
     {
-        void SendTrainingRequest(object message);
-        void SendClientNotify(object message);
+        Task<bool> IsAIServiceAvailableAsync();
+        Task<bool> CheckQueueHasConsumersAsync();
+        Task<bool> SendTrainingRequestAsync(object message);
+        bool SendClientNotify(object message);
     }
 }

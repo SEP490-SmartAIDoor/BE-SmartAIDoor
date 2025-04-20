@@ -1,0 +1,85 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Phê duyệt làm thêm giờ - Smart AI Door</title>
+    <style>
+        body {
+            background-color: #121212;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        .container {
+            max-width: 600px;
+            background: #1e1e1e;
+            margin: 40px auto;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px #000;
+        }
+
+        .header {
+            text-align: center;
+        }
+
+        .logo {
+            height: 80px;
+            margin-bottom: 20px;
+        }
+
+        .title {
+            font-size: 24px;
+            color: #ff4444;
+            margin-bottom: 10px;
+        }
+
+        .content {
+            font-size: 16px;
+            line-height: 1.6;
+        }
+
+        .footer {
+            margin-top: 20px;
+            font-size: 13px;
+            color: #aaa;
+            text-align: center;
+            border-top: 1px solid #333;
+            padding-top: 15px;
+        }
+
+        .highlight {
+            color: #FF5252;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <img class="logo" src="https://i.pinimg.com/736x/02/a6/6c/02a66c379dc472917ef92f89314f4bc4.jpg" alt="Smart AI Door Logo">
+            <h2 class="title">Yêu cầu làm thêm giờ đã được {{Status}}</h2>
+        </div>
+
+        <div class="content">
+            <p>Xin chào <strong>{{EmployeeName}}</strong>,</p>
+
+            <p>
+                Yêu cầu làm thêm giờ của bạn vào ngày <strong>{{Date}}</strong> từ
+                <strong>{{StartTime}}</strong> đến <strong>{{EndTime}}</strong> tại địa điểm <strong>{{Location}}</strong>
+                đã được <span class="highlight">{{Status}}</span>.
+            </p>
+
+            {{ReasonSection}}
+
+            <p>Vui lòng kiểm tra lịch làm việc trên ứng dụng Smart AI Door để cập nhật thông tin chi tiết.</p>
+        </div>
+
+        <div class="footer">
+            © 2025 Smart AI Door. Email này được gửi tự động, vui lòng không phản hồi.
+        </div>
+    </div>
+</body>
+</html>

@@ -9,4 +9,5 @@ public class RoomRequest
     public string Description { get; set; }
     public RoomType RoomType { get; set; }
     public string Floor { get; set; }
+    public PermissionLevel PermissionLevel { get; set; } = PermissionLevel.LOW;
 }

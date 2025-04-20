@@ -13,6 +13,6 @@ public class RoomResponse
     public string RoomNumber { get; set; }
     public string Description { get; set; }
     public RoomType RoomType { get; set; }
-    public int Capacity { get; set; }
+    public PermissionLevel PermissionLevel { get; set; }
     public string Floor { get; set; }
 }

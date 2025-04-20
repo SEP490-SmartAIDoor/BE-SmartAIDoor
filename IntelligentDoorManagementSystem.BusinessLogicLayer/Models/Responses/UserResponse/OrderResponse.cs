@@ -21,4 +21,5 @@ public class OrderResponse
     public DateTime EndDate { get; set; }
     public SubscriptionResponse Subscription { get; set; }
     public PaymentResponse Payment { get; set; }
+    public double MonthlyPrice { get; set; }
 }

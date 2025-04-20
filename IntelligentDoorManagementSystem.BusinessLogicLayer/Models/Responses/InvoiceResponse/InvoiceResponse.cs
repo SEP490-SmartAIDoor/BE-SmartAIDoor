@@ -1,4 +1,5 @@
 ﻿using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.Subscription;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.InvoiceResponse
 {
@@ -9,9 +10,9 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.In
         public string InvoiceCode { get; set; }
         public DateTime InvoiceDate { get; set; }
         public string PaymentMethod { get; set; }
-        public string PaymentStatus { get; set; }
+        public PaymentStatus PaymentStatus { get; set; }
         public string OrderCode { get; set; }
-        public string OrderStatus { get; set; }
+        public OrderStatus OrderStatus { get; set; }
         public string Description { get; set; }
         public int TotalMaxEmployees { get; set; }
         public int TotalDevices { get; set; }
@@ -19,5 +20,9 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.In
         public List<SubscriptionResponse> Subscriptions { get; set; } = new();
         public string CompanyName { get; set; }
         public string OrganizationName { get; set; }
+        public DateTime? StartDate { get; set; }
+        public DateTime? EndDate { get; set; }
+        public double MonthlyPrice { get; set; }
+        public bool IsYearlyPrice { get; set; }
     }
 }

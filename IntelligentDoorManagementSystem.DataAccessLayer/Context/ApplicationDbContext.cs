@@ -89,7 +89,8 @@ public class ApplicationDbContext : DbContext
         SeedCompanyTypes(modelBuilder);
         SeedSubscriptions(modelBuilder);
         SeedAdminAccount(modelBuilder);
-
+        SeedManagerAccount(modelBuilder);
+        
         // Default Values
         modelBuilder.Entity<ApplicationUser>().Property(u => u.IsActive).HasDefaultValue(false);
         modelBuilder.Entity<AccessLog>().Property(al => al.AccessGranted).HasDefaultValue(false);
@@ -355,41 +356,40 @@ public class ApplicationDbContext : DbContext
     private void SeedFeaturePricing(ModelBuilder modelBuilder)
     {
         // Seed data cho FeaturePricing với giá theo VND:
-        // Employee Access = 10.000, Cloud Storage = 2.000.000, Device License = 2.000.000
         modelBuilder.Entity<FeaturePricing>().HasData(
             new FeaturePricing
             {
                 Id = Guid.Parse("58c48184-ec5e-46c0-a4cb-68dce5564656"),
-                FeatureName = "Employee Access",
+                FeatureName = "Giá từng nhân viên",
                 FeatureType = FeatureType.Employee,
-                Price = 10000.0, // Giá 10.000 VND
+                Price = 10000.0,
                 CreatedDate = DateTime.Now,
                 IsDeleted = false
             },
             new FeaturePricing
             {
                 Id = Guid.Parse("acb0dcbb-7348-4292-87f0-195104817c56"),
-                FeatureName = "Cloud Storage",
+                FeatureName = " Giá Cloud Storage",
                 FeatureType = FeatureType.Cloud,
-                Price = 2000000.0, // Giá 2.000.000 VND
+                Price = 2000000.0,
                 CreatedDate = DateTime.Now,
                 IsDeleted = false
             },
             new FeaturePricing
             {
                 Id = Guid.Parse("634ca964-38cb-4062-ba23-54349357ff40"),
-                FeatureName = "Device License",
+                FeatureName = "Giá từng thiết bị",
                 FeatureType = FeatureType.Device,
-                Price = 2000000.0, // Giá 2.000.000 VND
+                Price = 4000000.0,
                 CreatedDate = DateTime.Now,
                 IsDeleted = false
             },
             new FeaturePricing
             {
                 Id = Guid.Parse("6de93ae8-7b24-4747-9979-1cc1b93bb7aa"),
-                FeatureName = "Mobile Maintenance",
+                FeatureName = "Giá bảo trì Mobile",
                 FeatureType = FeatureType.MobileMaintenance,
-                Price = 0.0, // Giá 0 VND
+                Price = 0.0,
                 CreatedDate = DateTime.Now,
                 IsDeleted = false
             }
@@ -479,7 +479,7 @@ public class ApplicationDbContext : DbContext
 
         // Giá của các tính năng (đơn vị VND)
         double employeePrice = 10000.0; // Employee Feature
-        double devicePrice = 2000000.0; // Device Feature
+        double devicePrice = 4000000.0; // Device Feature
         double cloudPrice = 2000000.0; // Cloud Feature
         double mobilePrice = 0.0; // Mobile Maintenance
 
@@ -908,6 +908,41 @@ public class ApplicationDbContext : DbContext
             Id = Guid.Parse("519bf601-eca8-4ed0-ba62-3a4e9daad1b3"),
             UserID = adminUserId,
             RoleID = adminRoleId,
+            CreatedDate = DateTime.Now,
+            IsDeleted = false
+        });
+    }
+    private void SeedManagerAccount(ModelBuilder modelBuilder)
+    {
+        // Định nghĩa ID cho tài khoản manager
+        var managerUserId = Guid.Parse("3e8f5b2c-f7b9-41fb-b5b6-48e17f8c2d39");
+
+        // Lấy ID của role MANAGER đã seed
+        var managerRoleId = Guid.Parse("2a1cb138-0e76-47bb-80a2-455805ed184c");
+
+        // Hash mật khẩu "Manager@2025" bằng BCrypt
+        var hashedPassword = BCrypt.Net.BCrypt.HashPassword("Manager@2025");
+
+        // Seed tài khoản manager trong ApplicationUser
+        modelBuilder.Entity<ApplicationUser>().HasData(
+            new ApplicationUser
+            {
+                Id = managerUserId,
+                PersonName = "Manager",
+                Email = "manager@adsfo.ai",
+                PasswordHash = hashedPassword,
+                IsActive = true,
+                CreatedDate = DateTime.Now,
+                IsDeleted = false
+            }
+        );
+
+        // Seed UserRole cho manager
+        modelBuilder.Entity<UserRole>().HasData(new UserRole
+        {
+            Id = Guid.Parse("6a2cf702-fdb9-4ee1-cb73-4b5f8e9bd2c4"),
+            UserID = managerUserId,
+            RoleID = managerRoleId,
             CreatedDate = DateTime.Now,
             IsDeleted = false
         });

@@ -36,7 +36,8 @@ public static class DependencyInjection
 
         services.AddHostedService<TrainingResultListenerService>();
         services.AddSingleton<RabbitMQPublisher>();
-
+        services.AddMemoryCache();
+        
         // Register services
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IEmailService, EmailService>();

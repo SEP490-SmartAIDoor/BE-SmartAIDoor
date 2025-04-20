@@ -36,6 +36,7 @@ namespace BusinessLogicLayer.Services
         private readonly string _azureBlobConnectionString;
         private readonly string _azureBlobModelContainer;
         private readonly RabbitMQPublisher _rabbitPublisher;
+        private readonly IMessageQueueService _messageQueueService;
         private readonly INotificationService _notificationService;
 
         public CompanyAIService(
@@ -45,7 +46,8 @@ namespace BusinessLogicLayer.Services
             IMapper mapper,
             IConfiguration configuration,
             RabbitMQPublisher rabbitPublisher,
-            INotificationService notificationService)
+            INotificationService notificationService,
+            IMessageQueueService messageQueueService)
         {
             _unitOfWork = unitOfWork;
             _logger = logger;
@@ -64,6 +66,7 @@ namespace BusinessLogicLayer.Services
             }
             _rabbitPublisher = rabbitPublisher;
             _notificationService = notificationService;
+            _messageQueueService = messageQueueService;
         }
 
         public async Task<(bool Success, string Message, Guid? CompanyModelId)> StartTrainingAsync(Guid companyId, string modelVersion = "1.0", bool skipUserValidation = false)
@@ -124,6 +127,29 @@ namespace BusinessLogicLayer.Services
 
                 await companyModelRepository.AddAsync(companyModel);
                 await _unitOfWork.SaveChangesAsync();
+
+                // Check AI Service availability first
+                bool isAIServiceAvailable = await _messageQueueService.IsAIServiceAvailableAsync();
+                if (!isAIServiceAvailable)
+                {
+                    _logger.LogError($"AI Training Service is not available for company {companyId}");
+
+                    // Update model status
+                    companyModel.Status = ModelStatus.Failed;
+                    companyModel.TrainingMetrics = "AI Training Service is currently unavailable";
+                    companyModelRepository.Update(companyModel);
+
+                    // Restore face statuses
+                    foreach (var face in facesToTrain)
+                    {
+                        face.Status = FaceStatus.Active;
+                        employeeFaceRepository.Update(face);
+                    }
+
+                    await _unitOfWork.SaveChangesAsync();
+
+                    return (false, "Hệ thống AI Training đang không khả dụng. Vui lòng thử lại sau hoặc liên hệ bộ phận hỗ trợ.", companyModel.Id);
+                }
 
                 // Gửi yêu cầu tới RabbitMQ và kiểm tra kết quả
                 bool publishSuccess = _rabbitPublisher.PublishTrainingRequest(companyId, modelVersion, companyModel.Id);
@@ -431,7 +457,7 @@ namespace BusinessLogicLayer.Services
 
                     var jobId = BackgroundJob.Schedule(
                         () => DeployModelAsync(companyId, modelIdToBeDeployed.Value, true),
-                        TimeSpan.FromMinutes(1)
+                        TimeSpan.FromSeconds(5) // Reduce to 5 seconds for demonstration purposes
                     );
 
                     _logger.LogInformation($"Auto-deployment job scheduled with ID: {jobId}");

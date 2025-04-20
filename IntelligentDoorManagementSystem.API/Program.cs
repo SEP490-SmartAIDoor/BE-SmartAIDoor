@@ -22,6 +22,7 @@ using Hangfire.Dashboard;
 using Hangfire.Redis.StackExchange;
 using Microsoft.OpenApi.Any;
 using BusinessLogicLayer.Services;
+using DocumentFormat.OpenXml.Office2016.Drawing.ChartDrawing;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -63,6 +64,7 @@ builder.Services.AddControllers(options =>
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddHttpClient();
 builder.Services.Configure<MomoOption>(builder.Configuration.GetSection("MomoAPI"));
 
 var jwtSettings = builder.Configuration.GetSection("JWT");

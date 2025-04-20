@@ -133,7 +133,8 @@ public class ApplicationDbContext : DbContext
             .HasConversion(new EnumToStringConverter<LoginType>());
         modelBuilder.Entity<OrganizationMember>().Property(om => om.MemberRole)
             .HasConversion(new EnumToStringConverter<OrganizationMemberRole>());
-
+        modelBuilder.Entity<Room>().Property(r => r.PermissionLevel)
+            .HasConversion(new EnumToStringConverter<PermissionLevel>());
         // Thêm enum conversion cho FeatureType
         modelBuilder.Entity<FeaturePricing>().Property(fp => fp.FeatureType)
             .HasConversion(new EnumToStringConverter<FeatureType>());

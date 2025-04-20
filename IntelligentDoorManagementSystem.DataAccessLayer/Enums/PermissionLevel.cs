@@ -2,8 +2,7 @@
 
 public enum PermissionLevel
 {
-    BASIC, // OFFICER
-    ADVANCED, // MANAGER
-    FULL, // DIRECTOR
-    RETRICTED,
+    LOW = 1,
+    MEDIUM = 2,
+    HIGH = 3
 }

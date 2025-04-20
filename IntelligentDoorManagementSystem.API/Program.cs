@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.Json.Serialization;
 using BusinessLogicLayer.ServiceContracts;
 using FluentValidation.AspNetCore;
@@ -18,11 +18,11 @@ using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Context;
 using StackExchange.Redis;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities.Momo;
-using IntelligentDoorManagementSystem.API.Hubs;
 using Hangfire.Dashboard;
 using Hangfire.Redis.StackExchange;
-using IntelligentDoorManagementSystem.API.Services;
 using Microsoft.OpenApi.Any;
+using BusinessLogicLayer.Services;
+using DocumentFormat.OpenXml.Office2016.Drawing.ChartDrawing;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -32,20 +32,6 @@ builder.Configuration
     .AddEnvironmentVariables();
 
 QuestPDF.Settings.License = LicenseType.Community;
-builder.Services.AddStackExchangeRedisCache(options =>
-{
-    options.Configuration = builder.Configuration["RedisServer"];
-    options.ConfigurationOptions = new StackExchange.Redis.ConfigurationOptions
-    {
-        ConnectTimeout = 500,
-        SyncTimeout = 1000,
-        ResponseTimeout = 1000,
-        ConnectRetry = 1,
-        AbortOnConnectFail = false
-    };
-});
-
-builder.Services.AddHostedService<TrainingNotificationService>();
 
 // Đăng ký IConnectionMultiplexer để sử dụng chung
 builder.Services.AddSingleton<IConnectionMultiplexer>(provider =>
@@ -78,6 +64,7 @@ builder.Services.AddControllers(options =>
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddHttpClient();
 builder.Services.Configure<MomoOption>(builder.Configuration.GetSection("MomoAPI"));
 
 var jwtSettings = builder.Configuration.GetSection("JWT");
@@ -177,13 +164,16 @@ app.UseHangfireDashboard("/hangfire",
 RecurringJob.AddOrUpdate<INotificationService>("check-subscription-expirations",
     service => service.CheckSubscriptionExpirationsAsync(), Cron.Daily(1, 0));
 
+RecurringJob.AddOrUpdate<EmployeeFaceService>(
+    "invalidate-expired-employee-faces",
+    service => service.InvalidateExpiredFacesAsync(),
+    Cron.Daily(1, 0));
+
 app.UseExceptionHandlingMiddleware();
 app.UseRouting();
 app.UseCors("corspolicy");
 
 app.MapHub<AccessLogHub>("/accessLogHub");
-app.MapHub<AITrainingHub>("/ai-training-hub");
-app.MapHub<ModelUpdateHub>("/hubs/modelupdate");
 
 app.UseSwagger();
 app.UseSwaggerUI();

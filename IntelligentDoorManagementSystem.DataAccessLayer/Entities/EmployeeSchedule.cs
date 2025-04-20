@@ -1,4 +1,5 @@
-﻿using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
+﻿using DataAccessLayer.Enums;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 
@@ -11,6 +12,7 @@ public class EmployeeSchedule : BaseEntity
     public TimeSpan StartTime { get; set; }
     public TimeSpan EndTime { get; set; }
     public ScheduleType ScheduleType { get; set; }
+    public ApprovalStatus? ApprovalStatus { get; set; }
 
     public virtual Employee Employee { get; set; }
     public virtual Location Location { get; set; }

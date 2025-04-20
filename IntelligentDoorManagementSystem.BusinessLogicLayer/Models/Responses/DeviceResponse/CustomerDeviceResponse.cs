@@ -11,9 +11,6 @@ public class CustomerDeviceResponse
     public string Model { get; set; }
     public DeviceStatus Status { get; set; }
     public DateTime ManufactureDate { get; set; }
-    public int TotalQuantity { get; set; }
-    public int AssignedQuantity { get; set; }
-    public int AvailableQuantity { get; set; }
     public Guid? CompanyId { get; set; }
     public string CompanyName { get; set; }
     public Guid? OrganizationId { get; set; }

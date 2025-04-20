@@ -175,13 +175,14 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
             // Kiểm tra xem người dùng có phải là thành viên của tổ chức không
             var isMember = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
                 .AnyAsync(m => m.OrganizationId == organizationId
-                      && m.UserId == currentUserId
-                      && m.IsActive
-                      && !m.IsDeleted);
+                               && m.UserId == currentUserId
+                               && m.IsActive
+                               && !m.IsDeleted);
 
             if (!isMember)
             {
-                return BaseListResponse<RoomResponse>.ErrorResult("Bạn không có quyền xem danh sách phòng của công ty này");
+                return BaseListResponse<RoomResponse>.ErrorResult(
+                    "Bạn không có quyền xem danh sách phòng của công ty này");
             }
         }
 
@@ -238,8 +239,8 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
 
                     // Kiểm tra quyền truy cập (Admin, chủ sở hữu, CompanyManager hoặc LocationManager)
                     var hasAccess = await IsUserAdmin() ||
-                                   room.Location.Company.Organization.UserID == currentUserId ||
-                                   await HasViewPermission(room.Location.Id, room.Location.CompanyID);
+                                    room.Location.Company.Organization.UserID == currentUserId ||
+                                    await HasViewPermission(room.Location.Id, room.Location.CompanyID);
 
                     if (!hasAccess)
                         return null;
@@ -292,10 +293,10 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
             {
                 isLocationManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
                     .AnyAsync(m => m.OrganizationId == company.OrganizationID
-                          && m.UserId == currentUserId
-                          && m.IsActive
-                          && !m.IsDeleted
-                          && m.MemberRole == OrganizationMemberRole.LocationManager);
+                                   && m.UserId == currentUserId
+                                   && m.IsActive
+                                   && !m.IsDeleted
+                                   && m.MemberRole == OrganizationMemberRole.LocationManager);
 
                 if (!isLocationManager)
                 {
@@ -383,10 +384,10 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
             {
                 isLocationManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
                     .AnyAsync(m => m.OrganizationId == existingRoom.Location.Company.OrganizationID
-                          && m.UserId == currentUserId
-                          && m.IsActive
-                          && !m.IsDeleted
-                          && m.MemberRole == OrganizationMemberRole.LocationManager);
+                                   && m.UserId == currentUserId
+                                   && m.IsActive
+                                   && !m.IsDeleted
+                                   && m.MemberRole == OrganizationMemberRole.LocationManager);
 
                 if (!isLocationManager)
                 {
@@ -411,17 +412,19 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
                 if (!canAccessTargetCompany && isLocationManager)
                 {
                     // Kiểm tra xem LocationManager có quyền truy cập công ty đích không
-                    canAccessTargetCompany = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
+                    canAccessTargetCompany = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>()
+                        .GetQueryable()
                         .AnyAsync(m => m.OrganizationId == targetCompany.OrganizationID
-                              && m.UserId == currentUserId
-                              && m.IsActive
-                              && !m.IsDeleted
-                              && m.MemberRole == OrganizationMemberRole.LocationManager);
+                                       && m.UserId == currentUserId
+                                       && m.IsActive
+                                       && !m.IsDeleted
+                                       && m.MemberRole == OrganizationMemberRole.LocationManager);
                 }
 
                 if (!canAccessTargetCompany)
                 {
-                    return BaseResponse<RoomResponse>.ErrorResult("Bạn không có quyền chuyển phòng này sang công ty khác");
+                    return BaseResponse<RoomResponse>.ErrorResult(
+                        "Bạn không có quyền chuyển phòng này sang công ty khác");
                 }
             }
 
@@ -491,10 +494,10 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
             {
                 isLocationManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
                     .AnyAsync(m => m.OrganizationId == room.Location.Company.OrganizationID
-                          && m.UserId == currentUserId
-                          && m.IsActive
-                          && !m.IsDeleted
-                          && m.MemberRole == OrganizationMemberRole.LocationManager);
+                                   && m.UserId == currentUserId
+                                   && m.IsActive
+                                   && !m.IsDeleted
+                                   && m.MemberRole == OrganizationMemberRole.LocationManager);
 
                 if (!isLocationManager)
                 {
@@ -598,7 +601,8 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
 
             // Kiểm tra xem người dùng có phải là thành viên của tổ chức không
             var isMember = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
-                .AnyAsync(m => m.OrganizationId == organizationId && m.UserId == currentUserId && m.IsActive && !m.IsDeleted);
+                .AnyAsync(m =>
+                    m.OrganizationId == organizationId && m.UserId == currentUserId && m.IsActive && !m.IsDeleted);
 
             return isMember;
         }
@@ -649,9 +653,9 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
             // Mọi thành viên đều có quyền xem (LocationManager, CompanyManager, và các vai trò khác)
             var isMember = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
                 .AnyAsync(m => m.OrganizationId == organizationId
-                      && m.UserId == currentUserId
-                      && m.IsActive
-                      && !m.IsDeleted);
+                               && m.UserId == currentUserId
+                               && m.IsActive
+                               && !m.IsDeleted);
 
             return isMember;
         }
@@ -698,10 +702,10 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
 
             var isLocationManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
                 .AnyAsync(m => m.OrganizationId == organizationId
-                      && m.UserId == currentUserId
-                      && m.IsActive
-                      && !m.IsDeleted
-                      && m.MemberRole == OrganizationMemberRole.LocationManager);
+                               && m.UserId == currentUserId
+                               && m.IsActive
+                               && !m.IsDeleted
+                               && m.MemberRole == OrganizationMemberRole.LocationManager);
 
             return isLocationManager;
         }
@@ -745,10 +749,10 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
 
             var isCompanyManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
                 .AnyAsync(m => m.OrganizationId == organizationId
-                      && m.UserId == currentUserId
-                      && m.IsActive
-                      && !m.IsDeleted
-                      && m.MemberRole == OrganizationMemberRole.CompanyManager);
+                               && m.UserId == currentUserId
+                               && m.IsActive
+                               && !m.IsDeleted
+                               && m.MemberRole == OrganizationMemberRole.CompanyManager);
 
             return isCompanyManager;
         }

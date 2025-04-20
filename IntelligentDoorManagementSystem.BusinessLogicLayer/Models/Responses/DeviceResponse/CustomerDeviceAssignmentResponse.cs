@@ -7,7 +7,6 @@ public class CustomerDeviceAssignmentResponse
     public string RoomNumber { get; set; }
     public string Floor { get; set; }
     public string Location { get; set; }
-    public int AssignedQuantity { get; set; }
     public DateTime? StartDate { get; set; }
     public DateTime? EndDate { get; set; }
 }

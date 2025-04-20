@@ -1,5 +1,7 @@
 using BusinessLogicLayer.Models.Requests;
+using BusinessLogicLayer.Models.Requests.EmployeeScheduleRequest;
 using BusinessLogicLayer.ServiceContracts;
+using DataAccessLayer.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.EmployeeScheduleResponse;
@@ -21,10 +23,45 @@ public class EmployeeScheduleController : ControllerBase
         _employeeScheduleService = employeeScheduleService;
     }
 
+    [HttpGet("{companyId}/company")]
+    [Authorize(Roles = "CUSTOMER")]
+    public async Task<IActionResult> GetEmployeeSchedulesWithFilter(
+        Guid companyId,
+        [FromQuery(Name = "approval-status")] ApprovalStatus? approvalStatus = null,
+        [FromQuery(Name = "page-number")] int pageNumber = 1,
+        [FromQuery(Name = "page-size")] int pageSize = 10,
+        [FromQuery(Name = "sort-by")] string sortBy = "Timestamp",
+        [FromQuery(Name = "sort-direction")] string sortDirection = "asc")
+    {
+        try
+        {
+            var result = await _employeeScheduleService.GetEmployeeSchedulesWithPagingAsync(
+                approvalStatus,
+                pageNumber,
+                pageSize,
+                sortBy,
+                sortDirection,
+                companyId);
+
+            if (!result.Success)
+            {
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting employee schedules with filter");
+            return StatusCode(StatusCodes.Status500InternalServerError,
+                BaseListResponse<EmployeeScheduleResponse>.ErrorResult("Internal server error"));
+        }
+    }
+
     [HttpGet]
     [Authorize(Roles = "EMPLOYEE")]
     public async Task<IActionResult> GetEmployeeSchedules([FromQuery] DateTime? startDate,
-        [FromQuery] DateTime? endDate)
+        [FromQuery] DateTime? endDate, [FromQuery(Name = "approval-status")] ApprovalStatus? approvalStatus = ApprovalStatus.NONE)
     {
         try
         {
@@ -39,7 +76,7 @@ public class EmployeeScheduleController : ControllerBase
                 endDate = startDate.Value.AddMonths(1).AddDays(-1);
             }
 
-            var result = await _employeeScheduleService.GetEmployeeSchedulesAsync(startDate.Value, endDate.Value);
+            var result = await _employeeScheduleService.GetEmployeeSchedulesAsync(startDate.Value, endDate.Value, approvalStatus);
             if (!result.Success)
             {
                 return BadRequest(result);
@@ -84,11 +121,11 @@ public class EmployeeScheduleController : ControllerBase
 
     [HttpGet("{id}/customer")]
     [Authorize(Roles = "CUSTOMER")]
-    public async Task<IActionResult> CustomerGetById(Guid id)
+    public async Task<IActionResult> CustomerGetById(Guid id, [FromQuery(Name = "approval-status")] ApprovalStatus? approvalStatus = ApprovalStatus.NONE)
     {
         try
         {
-            var result = await _employeeScheduleService.CustomerGetByIdAsync(id);
+            var result = await _employeeScheduleService.CustomerGetByIdAsync(id, approvalStatus);
             if (!result.Success)
             {
                 if (result.Message.Contains("not found", StringComparison.OrdinalIgnoreCase))
@@ -185,5 +222,28 @@ public class EmployeeScheduleController : ControllerBase
         {
             return StatusCode(500, BaseResponse<bool>.ErrorResult("Internal server error"));
         }
+    }
+
+    [HttpPost("overtime-requests")]
+    [Authorize(Roles = "EMPLOYEE")]
+    public async Task<IActionResult> CreateOvertimeRequest([FromBody] CreateOvertimeRequest request)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        var result = await _employeeScheduleService.CreateOvertimeRequestAsync(request);
+
+        return Ok(result);
+    }
+
+    [HttpPut("overtime/{scheduleId}/approval")]
+    [Authorize(Roles = "CUSTOMER")]
+    public async Task<IActionResult> ApproveOvertime(Guid scheduleId, [FromQuery(Name = "is-approved")] bool isApproved, [FromQuery(Name = "reason")] string? reason)
+    {
+        var result = await _employeeScheduleService.ApproveOrRejectOvertimeAsync(scheduleId, isApproved, reason);
+        if (!result.Success)
+            return BadRequest(result);
+
+        return Ok(result);
     }
 }

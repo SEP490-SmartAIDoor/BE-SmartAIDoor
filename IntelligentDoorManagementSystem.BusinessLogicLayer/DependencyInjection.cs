@@ -1,3 +1,4 @@
+using BusinessLogicLayer.Publisher;
 using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.ServiceContracts.Momo;
 using BusinessLogicLayer.ServiceContracts.Vnpay;
@@ -7,6 +8,7 @@ using BusinessLogicLayer.Validators.Company;
 using BusinessLogicLayer.Validators.CompanyType;
 using BusinessLogicLayer.Validators.Location;
 using BusinessLogicLayer.Validators.Organization;
+using BusinessLogicLayer.Validators.OrganizationMemValidator;
 using BusinessLogicLayer.Validators.Subscription;
 using FluentValidation;
 using Hangfire;
@@ -30,6 +32,11 @@ public static class DependencyInjection
     )
     {
         services.AddHttpClient<IMomoService, MomoService>();
+        services.AddSingleton<IMessageQueueService, MessageQueueService>();
+
+        services.AddHostedService<TrainingResultListenerService>();
+        services.AddSingleton<RabbitMQPublisher>();
+
         // Register services
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IEmailService, EmailService>();
@@ -55,7 +62,6 @@ public static class DependencyInjection
         services.AddScoped<IScheduledTrainingService, ScheduledTrainingService>();
         services.AddScoped<AutoDeploymentService>();
         services.AddScoped<IOrganizationMemberService, OrganizationMemberService>();
-        services.AddSingleton<ITrainingEventService, TrainingEventService>();
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<ISheetsService, GoogleSheetsService>();
         services.AddScoped<IRequestApprovalService, RequestApprovalService>();
@@ -77,6 +83,8 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateLocationValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrUpdateEmployeeRequestValidator>();
         services.AddValidatorsFromAssemblyContaining<SetForgotPasswordRequestValidator>();
+        services.AddValidatorsFromAssemblyContaining<CreateOrganizationMemberValidator>();
+        services.AddValidatorsFromAssemblyContaining<UpdateOrganizationMemberValidator>();
 
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

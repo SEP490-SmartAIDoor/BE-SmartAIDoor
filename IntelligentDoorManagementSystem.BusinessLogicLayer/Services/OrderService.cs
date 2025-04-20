@@ -5,6 +5,7 @@ using BusinessLogicLayer.Models.Requests.OrderRequest;
 using BusinessLogicLayer.Models.Responses.OrderResponse;
 using BusinessLogicLayer.ServiceContracts;
 using DataAccessLayer.Enums;
+using DataAccessLayer.Repositories;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
@@ -34,6 +35,80 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         _deviceService = deviceService;
     }
 
+    private async Task<(double mobileMaintenancePrice, double employeePrice, double cloudPrice)>
+        GetFeaturePricesAsync(CancellationToken cancellationToken = default)
+    {
+        var cacheKeyPrefix = "FeaturePrice_";
+        var cacheKeys = new[]
+        {
+            $"{cacheKeyPrefix}{FeatureType.MobileMaintenance}",
+            $"{cacheKeyPrefix}{FeatureType.Employee}",
+            $"{cacheKeyPrefix}{FeatureType.Cloud}"
+        };
+
+        double mobileMaintenancePrice = 0.0;
+        double employeePrice = 0.0;
+        double cloudPrice = 0.0;
+
+        // Kiểm tra cache
+        var cachedPrices = new Dictionary<string, double>();
+        foreach (var cacheKey in cacheKeys)
+        {
+            var cachedPrice = await _cache.GetStringAsync(cacheKey, cancellationToken);
+            if (!string.IsNullOrEmpty(cachedPrice) && double.TryParse(cachedPrice, out var price))
+            {
+                cachedPrices[cacheKey] = price;
+            }
+        }
+
+        mobileMaintenancePrice =
+            cachedPrices.GetValueOrDefault($"{cacheKeyPrefix}{FeatureType.MobileMaintenance}", 0.0);
+        employeePrice = cachedPrices.GetValueOrDefault($"{cacheKeyPrefix}{FeatureType.Employee}", 0.0);
+        cloudPrice = cachedPrices.GetValueOrDefault($"{cacheKeyPrefix}{FeatureType.Cloud}", 0.0);
+
+        // Nếu thiếu bất kỳ giá nào, truy vấn cơ sở dữ liệu
+        if (mobileMaintenancePrice == 0.0 || employeePrice == 0.0 || cloudPrice == 0.0)
+        {
+            var featurePricings = await _unitOfWork
+                .GetRepository<IFeaturePricingRepository>()
+                .GetQueryable()
+                .AsNoTracking()
+                .Where(fp => !fp.IsDeleted &&
+                             (fp.FeatureType == FeatureType.MobileMaintenance ||
+                              fp.FeatureType == FeatureType.Employee ||
+                              fp.FeatureType == FeatureType.Cloud))
+                .ToDictionaryAsync(fp => fp.FeatureType.ToString(), fp => fp.Price, cancellationToken);
+
+            mobileMaintenancePrice =
+                featurePricings.GetValueOrDefault(FeatureType.MobileMaintenance.ToString(), 0.0);
+            employeePrice = featurePricings.GetValueOrDefault(FeatureType.Employee.ToString(), 0.0);
+            cloudPrice = featurePricings.GetValueOrDefault(FeatureType.Cloud.ToString(), 0.0);
+
+            // Ghi log nếu thiếu bản ghi, nhưng không ghi log cho MobileMaintenance nếu giá là 0
+            if (employeePrice == 0.0)
+                _logger.LogWarning("Không tìm thấy FeaturePricing cho FeatureType.Employee.");
+            if (cloudPrice == 0.0)
+                _logger.LogWarning("Không tìm thấy FeaturePricing cho FeatureType.Cloud.");
+
+            // Lưu vào cache
+            var cacheOptions = new DistributedCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(1)
+            };
+            // Luôn lưu cache cho MobileMaintenance, kể cả khi giá là 0
+            await _cache.SetStringAsync($"{cacheKeyPrefix}{FeatureType.MobileMaintenance}",
+                mobileMaintenancePrice.ToString(), cacheOptions, cancellationToken);
+            if (employeePrice > 0)
+                await _cache.SetStringAsync($"{cacheKeyPrefix}{FeatureType.Employee}", employeePrice.ToString(),
+                    cacheOptions, cancellationToken);
+            if (cloudPrice > 0)
+                await _cache.SetStringAsync($"{cacheKeyPrefix}{FeatureType.Cloud}", cloudPrice.ToString(),
+                    cacheOptions, cancellationToken);
+        }
+
+        return (mobileMaintenancePrice, employeePrice, cloudPrice);
+    }
+
     public override async Task<BaseResponse<OrderResponse>> CreateAsync(OrderRequest request)
     {
         try
@@ -53,12 +128,13 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             if (company == null)
                 return BaseResponse<OrderResponse>.ErrorResult("Công ty không hợp lệ.");
 
-            // Tìm order cũ còn hạn (COMPLETED & EndDate>Now)
+            // 1) Tìm order "active" (COMPLETED & EndDate > now)
             var activeOrders = company.Orders
                 .Where(o => o.OrderStatus == OrderStatus.COMPLETED && o.EndDate > DateTime.UtcNow)
                 .OrderByDescending(o => o.EndDate)
                 .ToList();
 
+            // 2) Lấy subscription mới
             var subscriptions = await _unitOfWork
                 .GetRepositoryByEntity<Subscription>()
                 .GetQueryable()
@@ -68,27 +144,50 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             if (!subscriptions.Any())
                 return BaseResponse<OrderResponse>.ErrorResult("Không tìm thấy gói đăng ký hợp lệ.");
 
-            // Tính toán các trường
-            var totalPrice = subscriptions.Sum(s => s.BasePrice);
-
+            // Pre-calc
+            var totalBasePrice = subscriptions.Sum(s => s.BasePrice);
             var totalMaxEmployees = subscriptions.Sum(s => s.MaxEmployees);
             var totalDevices = subscriptions.Sum(s => s.DeviceCount);
-
             var orderCode = await GenerateOrderCodeAsync("ORD");
 
-            // 1) Trường hợp *KHÔNG* có order cũ => Tạo mới (NEW)
-            if (!activeOrders.Any())
+            // 3) Nếu có activeOrders => xử lý NEW vs RENEW theo remainingDays
+            if (activeOrders.Any())
             {
+                var latestActive = activeOrders.First();
+                var remainingDays = (latestActive.EndDate.Value - DateTime.UtcNow).TotalDays;
+
+                // 3.1) Nếu còn >7 ngày thì chặn
+                if (remainingDays > 7)
+                {
+                    return BaseResponse<OrderResponse>.ErrorResult(
+                        "Công ty đã có gói đăng ký hoạt động (còn hơn 7 ngày). " +
+                        "Chỉ có thể đăng ký/gia hạn thêm khi còn 7 ngày hoặc ít hơn trước khi hết hạn."
+                    );
+                }
+
+                // 3.2) <=7 ngày => gia hạn dựa trên gói active
+                latestActive.OrderStatus = OrderStatus.CANCELLED;
+                _unitOfWork.GetRepositoryByEntity<Order>().Update(latestActive);
+
+                // Tính giá renew dựa trên feature
+                var (mobileMaintenancePrice, employeePrice, cloudPrice) =
+                    await GetFeaturePricesAsync();
+
+                var totalPriceRenew = mobileMaintenancePrice
+                                      + cloudPrice
+                                      + (employeePrice * totalMaxEmployees);
+
+                // Tạo đơn renew
                 var startDate = DateTime.UtcNow;
                 var endDate = startDate.AddMonths(subscriptions.Max(s => s.DurationMonths));
 
-                var newOrder = new Order
+                var renewOrder = new Order
                 {
                     Id = Guid.NewGuid(),
                     UserID = Guid.Parse(currentUserId),
                     CompanyId = request.CompanyId,
                     Code = orderCode,
-                    TotalPrice = totalPrice,
+                    TotalPrice = totalPriceRenew,
                     TotalMaxEmployees = totalMaxEmployees,
                     TotalDevices = totalDevices,
                     OrderStatus = OrderStatus.PENDING,
@@ -98,123 +197,159 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
                     LastUpdatedDate = DateTime.UtcNow,
                     StartDate = startDate,
                     EndDate = endDate,
-                    OrderType = OrderType.NEW,
-                    Company = company
+                    OrderType = OrderType.RENEW,
+                    Company = company,
+                    OrderSubscriptions = subscriptions
+                        .Select(s => new OrderSubscription
+                        {
+                            OrderId = Guid.NewGuid(),
+                            SubscriptionId = s.Id
+                        }).ToList()
                 };
 
-                newOrder.OrderSubscriptions = subscriptions.Select(s => new OrderSubscription
-                {
-                    OrderId = newOrder.Id,
-                    SubscriptionId = s.Id
-                }).ToList();
-
-                await _unitOfWork.GetRepositoryByEntity<Order>().AddAsync(newOrder);
+                await _unitOfWork.GetRepositoryByEntity<Order>().AddAsync(renewOrder);
                 await _unitOfWork.SaveChangesAsync();
                 await _deviceService.EnableDevicesAndGatesAsync(company);
 
-                var responseNew = _mapper.Map<OrderResponse>(newOrder);
-                return BaseResponse<OrderResponse>.SuccessResult(responseNew, "Đơn hàng (NEW) đã được tạo thành công.");
+                var response = _mapper.Map<OrderResponse>(renewOrder);
+                return BaseResponse<OrderResponse>.SuccessResult(
+                    response,
+                    $"Đã gia hạn (RENEW) thành công, tạo đơn hàng: {renewOrder.Code}."
+                );
             }
-            else
+
+            // 4) Không có active => kiểm tra order PENDING/CANCELLED gần nhất
+            var legacyOrder = company.Orders
+                .Where(o => (o.OrderStatus == OrderStatus.PENDING || o.OrderStatus == OrderStatus.CANCELLED))
+                .OrderByDescending(o => o.CreatedDate)
+                .FirstOrDefault();
+
+            if (legacyOrder != null)
             {
-                // 2) Có order cũ => kiểm tra ngày
-                var latestOrder = activeOrders.FirstOrDefault();
-                if (latestOrder?.EndDate == null)
+                // Lấy subs cũ
+                var oldSubs = legacyOrder.OrderSubscriptions.Select(os => os.Subscription).ToList();
+                var oldMaxEmployees = oldSubs.Sum(s => s.MaxEmployees);
+                var oldDevices = oldSubs.Sum(s => s.DeviceCount);
+
+                // Lấy subs mới
+                var newMaxEmployees = totalMaxEmployees;
+                var newDevices = totalDevices;
+
+                // So sánh subscription ID
+                var oldIds = oldSubs.Select(s => s.Id).OrderBy(i => i);
+                var newIds = subscriptions.Select(s => s.Id).OrderBy(i => i);
+
+                double totalPriceRenew;
+
+                if (!oldIds.SequenceEqual(newIds))
                 {
-                    return BaseResponse<OrderResponse>.ErrorResult("Không xác định được hạn cũ để gia hạn.");
-                }
+                    // Tính phần chênh lệch trên Employee + Device
+                    var featurePrices = await _unitOfWork
+                        .GetRepository<IFeaturePricingRepository>()
+                        .GetQueryable()
+                        .AsNoTracking()
+                        .Where(fp =>
+                            !fp.IsDeleted &&
+                            (fp.FeatureType == FeatureType.Employee || fp.FeatureType == FeatureType.Device))
+                        .ToDictionaryAsync(fp => fp.FeatureType, fp => fp.Price);
 
-                var remainingDays = (latestOrder.EndDate.Value - DateTime.UtcNow).TotalDays;
+                    var employeePrice = featurePrices.GetValueOrDefault(FeatureType.Employee, 0.0);
+                    var devicePrice = featurePrices.GetValueOrDefault(FeatureType.Device, 0.0);
 
-                // 2.1) Nếu còn > 7 ngày => chặn
-                if (remainingDays > 7)
-                {
-                    return BaseResponse<OrderResponse>.ErrorResult(
-                        "Công ty đã có gói đăng ký hoạt động (còn hơn 7 ngày). " +
-                        "Chỉ có thể đăng ký/gia hạn thêm khi còn 7 ngày hoặc ít hơn trước khi hết hạn."
-                    );
-                }
+                    var deltaEmployees = Math.Max(0, newMaxEmployees - oldMaxEmployees);
+                    var deltaDevices = Math.Max(0, newDevices - oldDevices);
 
-                // 2.2) Ngược lại, <= 3 ngày => *Renew* (gia hạn)
-                // Hủy đơn hàng hiện tại
-                latestOrder.OrderStatus = OrderStatus.CANCELLED;
-                _unitOfWork.GetRepositoryByEntity<Order>().Update(latestOrder);
-
-                var startDateRenew = DateTime.UtcNow;
-
-                // Tính ngày kết thúc dựa trên thời hạn dài nhất của các gói đăng ký
-                var endDateRenew = startDateRenew.AddMonths(subscriptions.Max(s => s.DurationMonths));
-
-                // Lấy giá của feature device
-                var deviceFeatures = await _unitOfWork
-                    .GetRepositoryByEntity<FeaturePricing>()
-                    .GetQueryable()
-                    .Where(fp => fp.FeatureType == FeatureType.Device && !fp.IsDeleted)
-                    .ToListAsync();
-
-                // Kiểm tra và tính toán giá thiết bị một cách an toàn
-                double devicePrice = 0;
-                if (deviceFeatures?.Any() == true)
-                {
-                    // Giả sử giá thiết bị được lưu trong trường Price của FeaturePricing
-                    devicePrice = deviceFeatures.FirstOrDefault()?.Price ?? 0;
+                    totalPriceRenew = deltaEmployees * employeePrice
+                                      + deltaDevices * devicePrice;
                 }
                 else
                 {
-                    // Ghi log hoặc xử lý khi không tìm thấy giá thiết bị
-                    _logger.LogWarning("Không tìm thấy thông tin về giá thiết bị.");
+                    // Gói giống cũ => dùng lại công thức cũ
+                    var (mobileMaintenancePrice, employeePrice, cloudPrice) =
+                        await GetFeaturePricesAsync();
+
+                    totalPriceRenew = mobileMaintenancePrice
+                                      + cloudPrice
+                                      + (employeePrice * newMaxEmployees);
                 }
 
-                // Tính toán tổng giá của các subscription, trừ giá thiết bị cho từng subscription trước khi cộng lại
-                double totalSubscriptionPrice = 0;
-                foreach (var subscription in subscriptions)
-                {
-                    // Trừ giá thiết bị vào BasePrice của mỗi subscription
-                    double subscriptionPriceWithDeviceDiscount = subscription.BasePrice - (devicePrice * totalDevices);
-                    totalSubscriptionPrice += subscriptionPriceWithDeviceDiscount;
-                }
+                // Tạo đơn renew
+                var startDate2 = DateTime.UtcNow;
+                var endDate2 = startDate2.AddMonths(subscriptions.Max(s => s.DurationMonths));
 
-                // Lưu giá trị gia hạn mới cho đơn hàng
                 var renewOrder = new Order
                 {
                     Id = Guid.NewGuid(),
                     UserID = Guid.Parse(currentUserId),
                     CompanyId = request.CompanyId,
                     Code = orderCode,
-                    TotalPrice = totalSubscriptionPrice, // Tổng tiền sau khi trừ phí thiết bị cho từng subscription
-                    TotalMaxEmployees = totalMaxEmployees,
-                    TotalDevices = totalDevices,
+                    TotalPrice = totalPriceRenew,
+                    TotalMaxEmployees = newMaxEmployees,
+                    TotalDevices = newDevices,
                     OrderStatus = OrderStatus.PENDING,
                     CreatedBy = userPersonName,
                     LastUpdatedBy = userPersonName,
                     CreatedDate = DateTime.UtcNow,
                     LastUpdatedDate = DateTime.UtcNow,
-                    StartDate = startDateRenew,
-                    EndDate = endDateRenew,
+                    StartDate = startDate2,
+                    EndDate = endDate2,
                     OrderType = OrderType.RENEW,
-                    Company = company
+                    Company = company,
+                    OrderSubscriptions = subscriptions
+                        .Select(s => new OrderSubscription
+                        {
+                            OrderId = Guid.NewGuid(),
+                            SubscriptionId = s.Id
+                        }).ToList()
                 };
-
-                // Gán các Subscription cho Order
-                renewOrder.OrderSubscriptions = subscriptions.Select(s => new OrderSubscription
-                {
-                    OrderId = renewOrder.Id,
-                    SubscriptionId = s.Id
-                }).ToList();
 
                 await _unitOfWork.GetRepositoryByEntity<Order>().AddAsync(renewOrder);
                 await _unitOfWork.SaveChangesAsync();
-
-                // Kích hoạt thiết bị và cổng
                 await _deviceService.EnableDevicesAndGatesAsync(company);
 
-                // Tạo phản hồi cho đơn hàng gia hạn
-                var responseRenew = _mapper.Map<OrderResponse>(renewOrder);
+                var response = _mapper.Map<OrderResponse>(renewOrder);
                 return BaseResponse<OrderResponse>.SuccessResult(
-                    responseRenew,
-                    $"Đã gia hạn (RENEW) thành công, tạo đơn hàng: {renewOrder.Code}."
+                    response,
+                    $"Đã gia hạn dựa trên đơn trước (PENDING/CANCELLED), tạo đơn hàng: {renewOrder.Code}."
                 );
             }
+
+            // 5) Lần đầu mua => tạo NEW
+            var startDateNew = DateTime.UtcNow;
+            var endDateNew = startDateNew.AddMonths(subscriptions.Max(s => s.DurationMonths));
+
+            var newOrder = new Order
+            {
+                Id = Guid.NewGuid(),
+                UserID = Guid.Parse(currentUserId),
+                CompanyId = request.CompanyId,
+                Code = orderCode,
+                TotalPrice = totalBasePrice,
+                TotalMaxEmployees = totalMaxEmployees,
+                TotalDevices = totalDevices,
+                OrderStatus = OrderStatus.PENDING,
+                CreatedBy = userPersonName,
+                LastUpdatedBy = userPersonName,
+                CreatedDate = DateTime.UtcNow,
+                LastUpdatedDate = DateTime.UtcNow,
+                StartDate = startDateNew,
+                EndDate = endDateNew,
+                OrderType = OrderType.NEW,
+                Company = company,
+                OrderSubscriptions = subscriptions
+                    .Select(s => new OrderSubscription
+                    {
+                        OrderId = Guid.NewGuid(),
+                        SubscriptionId = s.Id
+                    }).ToList()
+            };
+
+            await _unitOfWork.GetRepositoryByEntity<Order>().AddAsync(newOrder);
+            await _unitOfWork.SaveChangesAsync();
+            await _deviceService.EnableDevicesAndGatesAsync(company);
+
+            var respNew = _mapper.Map<OrderResponse>(newOrder);
+            return BaseResponse<OrderResponse>.SuccessResult(respNew, "Đơn hàng (NEW) đã được tạo thành công.");
         }
         catch (Exception ex)
         {
@@ -410,6 +545,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
         {
             var orders = await _repository
                 .GetQueryable()
+                .AsSplitQuery()
                 .Where(o => o.UserID == userId)
                 .Include(o => o.Company)
                 .ThenInclude(c => c.Organization)
@@ -507,9 +643,9 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             query = query.Where(o =>
                 o.Code.Contains(searchTerm) || o.ApplicationUser.PersonName.Contains(searchTerm) ||
                 o.OrderSubscriptions.Any(os => os.Subscription.SubscriptionName.Contains(searchTerm)));
-        query = query.Where(o => o.IsDeleted == false);
-        query = query.OrderByDescending(o => o.CreatedDate);
-        query = query
+            query = query.Where(o => o.IsDeleted == false && o.OrderStatus != OrderStatus.PENDING);
+            query = query.OrderByDescending(o => o.CreatedDate);
+            query = query
             .AsSplitQuery()
             .Include(o => o.OrderSubscriptions)
             .ThenInclude(os => os.Subscription)
@@ -564,7 +700,7 @@ public class OrderService : BaseService<Order, OrderResponse, OrderRequest>, IOr
             query = query.Where(o =>
                 o.Code.Contains(searchTerm) || o.ApplicationUser.PersonName.Contains(searchTerm) ||
                 o.OrderSubscriptions.Any(os => os.Subscription.SubscriptionName.Contains(searchTerm)));
-        query = query.Where(o => o.IsDeleted == false && o.UserID == userId);
+        query = query.Where(o => o.IsDeleted == false && o.UserID == userId && o.OrderStatus != OrderStatus.PENDING);
         query = query.OrderByDescending(o => o.CreatedDate);
         query = query
             .AsSplitQuery()

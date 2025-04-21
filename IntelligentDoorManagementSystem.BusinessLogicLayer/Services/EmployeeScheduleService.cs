@@ -75,10 +75,13 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                 {
                     var schedule = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
                         .GetQueryable()
+                        .AsSplitQuery()
                         .Include(s => s.Employee)
-                        .ThenInclude(e => e.Company)
-                        .ThenInclude(c => c.Organization)
-                        .Include(s => s.Location)
+                            .ThenInclude(e => e.Company)
+                            .ThenInclude(c => c.Organization)
+                        .Include(s => s.Employee)
+                            .ThenInclude(e => e.Company)
+                            .ThenInclude(c => c.Location)
                         .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted && s.ApprovalStatus == approvalStatus);
 
                     if (schedule == null)
@@ -153,8 +156,9 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                 {
                     var scheduleResult = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
                         .GetQueryable()
-                        .Include(s => s.Location)
                         .Include(s => s.Employee)
+                        .ThenInclude(e => e.Company)
+                        .ThenInclude(c => c.Location)
                         .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted && s.ApprovalStatus == ApprovalStatus.NONE);
 
                     if (scheduleResult == null)
@@ -239,9 +243,9 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                     s.StartDate,
                     s.EndDate,
                     s.ApprovalStatus,
-                    LocationName = s.Location.Address,
+                    LocationName = s.Employee.Company.Location.Address,
                     LocationAddress =
-                        $"{s.Location.Address}, {(s.Location.District != null ? s.Location.District + ", " : "")}{s.Location.City}"
+                        $"{s.Employee.Company.Location.Address}, {(s.Employee.Company.Location.District != null ? s.Employee.Company.Location.District + ", " : "")}{s.Employee.Company.Location.City}"
                 })
                 .OrderBy(s => s.Timestamp)
                 .ThenBy(s => s.StartTime)
@@ -449,10 +453,13 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             // 2. Get existing schedule
             var existingSchedule = await _unitOfWork.GetRepositoryByEntity<EmployeeSchedule>()
                 .GetQueryable()
-                .Include(s => s.Location)
+                .AsSplitQuery()
                 .Include(s => s.Employee)
-                .ThenInclude(e => e.Company)
-                .ThenInclude(c => c.Organization)
+                    .ThenInclude(e => e.Company)
+                    .ThenInclude(c => c.Location)
+                .Include(s => s.Employee)
+                    .ThenInclude(e => e.Company)
+                    .ThenInclude(c => c.Organization)
                 .FirstOrDefaultAsync(s => s.Id == scheduleId && !s.IsDeleted);
 
             if (existingSchedule == null)
@@ -798,7 +805,9 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                 .Include(s => s.Employee)
                     .ThenInclude(e => e.Company)
                     .ThenInclude(c => c.Organization)
-                .Include(s => s.Location)
+                .Include(s => s.Employee)
+                    .ThenInclude(e => e.Company)
+                    .ThenInclude(c => c.Location) 
                 .AsSplitQuery()
                 .FirstOrDefaultAsync(s =>
                     s.Id == scheduleId &&
@@ -865,7 +874,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             var companyName = emp.Company.CompanyName;
             var otDate = schedule.Timestamp.ToString("dd/MM/yyyy");
             var timeRange = $"{schedule.StartTime:hh\\:mm\\:ss} - {schedule.EndTime:hh\\:mm\\:ss}";
-            var location = schedule.Location?.Address ?? string.Empty;
+            var location = schedule.Employee.Company.Location?.Address ?? string.Empty;
 
             _ = _emailService.SendOvertimeApprovalResultEmailAsync(
                 to: employeeEmail,
@@ -913,9 +922,11 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                 .GetQueryable()
                 .AsNoTracking()
                 .Include(s => s.Employee)
-                .ThenInclude(e => e.Company)
-                .ThenInclude(c => c.Organization)
-                .Include(s => s.Location)
+                    .ThenInclude(e => e.Company)
+                    .ThenInclude(c => c.Organization)
+                .Include(s => s.Employee)
+                    .ThenInclude(e => e.Company)
+                    .ThenInclude(c => c.Location)
                 .Where(s => !s.IsDeleted);
 
             if (!isAdmin)
@@ -961,7 +972,11 @@ public class EmployeeScheduleService : IEmployeeScheduleService
             }
 
             // Include related entities
-            query = query.Include(s => s.Location).Where(s => s.Employee.Company.Id == companyId);
+            query = query
+                .Include(s => s.Employee)
+                .ThenInclude(e => e.Company)
+                .ThenInclude(c => c.Location)
+                .Where(s => s.Employee.Company.Id == companyId);
 
             // Count total records (for pagination metadata)
             var totalCount = await query.CountAsync();
@@ -1017,7 +1032,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                     s.StartDate,
                     s.EndDate,
                     s.ApprovalStatus,
-                    LocationAddress = $"{s.Location.Address}, {(s.Location.District != null ? s.Location.District + ", " : "")}{s.Location.City}"
+                    LocationAddress = $"{s.Employee.Company.Location.Address}, {(s.Employee.Company.Location.District != null ? s.Employee.Company.Location.District + ", " : "")}{s.Employee.Company.Location.City}"
                 })
                 .ToListAsync();
 

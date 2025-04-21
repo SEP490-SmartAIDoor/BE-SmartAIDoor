@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Text;
 using System.Text.Json;
+using BusinessLogicLayer.ServiceContracts;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
@@ -10,30 +11,22 @@ namespace BusinessLogicLayer.Publisher
     public class RabbitMQPublisher : IDisposable
     {
         private readonly ILogger<RabbitMQPublisher> _logger;
-        private readonly IConnection _connection;
+        private readonly IRabbitMQConnectionService _rabbitMQConnectionService;
         private readonly IModel _channel;
         private readonly string _messageTTL;
+        private bool _disposed = false;
 
-        public RabbitMQPublisher(ILogger<RabbitMQPublisher> logger, IConfiguration configuration)
+        public RabbitMQPublisher(
+            ILogger<RabbitMQPublisher> logger,
+            IConfiguration configuration,
+            IRabbitMQConnectionService rabbitMQConnectionService)
         {
             _logger = logger;
+            _rabbitMQConnectionService = rabbitMQConnectionService;
             _messageTTL = "10000"; // 10s
 
-            var factory = new ConnectionFactory
-            {
-                HostName = configuration["RabbitMQ:Hostname"],
-                UserName = configuration["RabbitMQ:Username"],
-                Password = configuration["RabbitMQ:Password"],
-                Port = int.Parse(configuration["RabbitMQ:Port"]),
-                AutomaticRecoveryEnabled = true,                 // tự động recover
-                TopologyRecoveryEnabled = true,                 // tự động redeclare queue/exchange
-                NetworkRecoveryInterval = TimeSpan.FromSeconds(5),
-                RequestedHeartbeat = TimeSpan.FromSeconds(10)
-            };
-
-            // Tạo 1 connection duy nhất
-            _connection = factory.CreateConnection();
-            _channel = _connection.CreateModel();
+            // Create channel from the shared connection
+            _channel = _rabbitMQConnectionService.CreateChannel();
 
             // Declare queue/exchange một lần duy nhất
             _channel.QueueDeclare(
@@ -54,6 +47,8 @@ namespace BusinessLogicLayer.Publisher
                 exchange: "model.deployment.exchange",
                 type: ExchangeType.Fanout,
                 durable: true);
+
+            _logger.LogInformation("RabbitMQPublisher initialized with shared connection");
         }
 
         public bool PublishTrainingRequest(Guid companyId, string modelVersion, Guid modelId)
@@ -76,6 +71,12 @@ namespace BusinessLogicLayer.Publisher
 
         private bool Publish(string exchange, string routingKey, object message)
         {
+            if (_disposed)
+            {
+                _logger.LogError("Cannot publish - Publisher has been disposed");
+                return false;
+            }
+
             try
             {
                 var json = JsonSerializer.Serialize(message);
@@ -108,8 +109,23 @@ namespace BusinessLogicLayer.Publisher
 
         public void Dispose()
         {
-            try { _channel?.Close(); } catch { }
-            try { _connection?.Close(); } catch { }
+            if (_disposed)
+                return;
+
+            try
+            {
+                if (_channel != null && _channel.IsOpen)
+                {
+                    _channel.Close();
+                    _logger.LogInformation("RabbitMQ channel closed in RabbitMQPublisher");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error closing RabbitMQ channel in RabbitMQPublisher");
+            }
+
+            _disposed = true;
         }
     }
 }

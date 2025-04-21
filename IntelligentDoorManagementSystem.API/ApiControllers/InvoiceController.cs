@@ -42,7 +42,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
 
                 string fileName = $"invoice_{Uri.EscapeDataString(invoiceResult.Data.InvoiceCode)}.pdf";
 
-                Response.Headers.Add("Content-Disposition", $"attachment; filename=\"{fileName}\"");
+                Response.Headers.Append("Content-Disposition", $"attachment; filename=\"{fileName}\"");
 
                 return File(pdfBytes, "application/pdf", fileName);
             }

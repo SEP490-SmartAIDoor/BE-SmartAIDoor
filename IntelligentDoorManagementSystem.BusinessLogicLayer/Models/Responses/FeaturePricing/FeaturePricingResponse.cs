@@ -10,6 +10,6 @@ public class FeaturePricingResponse
     public FeatureType FeatureType { get; set; }
     public DateTime? CreatedDate { get; set; }
     public string? CreatedBy { get; set; }
-    
-    public DateTime? LastUpdatedDate { get; set; } 
+
+    public DateTime? LastUpdatedDate { get; set; }
 }

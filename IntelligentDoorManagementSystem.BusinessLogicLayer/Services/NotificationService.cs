@@ -259,7 +259,7 @@ public class NotificationService : INotificationService
                     };
                     var newOrderResponse = await _orderService.CreateAsync(renewOrderRequest);
                     Guid? newOrderId = null;
-                    
+
                     if (newOrderResponse.Success && newOrderResponse.Data != null)
                     {
                         newOrderId = newOrderResponse.Data.Id;
@@ -322,7 +322,7 @@ public class NotificationService : INotificationService
                     };
                     var newOrderResponse = await _orderService.CreateAsync(renewOrderRequest);
                     Guid? newOrderId = null;
-                    
+
                     if (newOrderResponse.Success && newOrderResponse.Data != null)
                     {
                         newOrderId = newOrderResponse.Data.Id;

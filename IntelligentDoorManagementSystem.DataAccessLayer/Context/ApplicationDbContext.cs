@@ -90,7 +90,7 @@ public class ApplicationDbContext : DbContext
         SeedSubscriptions(modelBuilder);
         SeedAdminAccount(modelBuilder);
         SeedManagerAccount(modelBuilder);
-        
+
         // Default Values
         modelBuilder.Entity<ApplicationUser>().Property(u => u.IsActive).HasDefaultValue(false);
         modelBuilder.Entity<AccessLog>().Property(al => al.AccessGranted).HasDefaultValue(false);

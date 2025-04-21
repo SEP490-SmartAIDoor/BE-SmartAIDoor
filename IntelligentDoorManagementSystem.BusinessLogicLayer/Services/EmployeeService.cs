@@ -477,12 +477,12 @@ public class EmployeeService : IEmployeeService
                 .Include(g => g.RoomGates.Where(rg => !rg.IsDeleted))
                 .ThenInclude(rg => rg.Room)
                 .FirstOrDefaultAsync(g => g.Id == gateId);
-            
+
             if (gate == null)
             {
                 return BaseResponse<EmployeeAccessResponse>.ErrorResult("Cannot find the gate in our system!");
             }
-            
+
             var roomGate = gate.RoomGates.FirstOrDefault();
             if (roomGate == null || roomGate.Room == null)
             {
@@ -490,11 +490,11 @@ public class EmployeeService : IEmployeeService
             }
 
             var room = roomGate.Room;
-            
+
             var hasPositionPermission = CheckPositionPermission(employee.Position, room.PermissionLevel);
             if (!hasPositionPermission)
             {
-                var positionAccessLog = await CreateAccessLog(employeeId, gateId, accessType, false, 
+                var positionAccessLog = await CreateAccessLog(employeeId, gateId, accessType, false,
                     "You does not have sufficient access rights to this room");
                 return BaseResponse<EmployeeAccessResponse>.ErrorResult("Insufficient permissions to access this room",
                     new List<string> { "Insufficient permission level for this room" });
@@ -1062,7 +1062,7 @@ public class EmployeeService : IEmployeeService
 
         return userId;
     }
-    
+
     private bool CheckPositionPermission(EmployeePosition position, PermissionLevel roomPermissionLevel)
     {
         int employeePermissionLevel;

@@ -5,43 +5,38 @@ using RabbitMQ.Client.Events;
 using RabbitMQ.Client;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Text.Json;
 using BusinessLogicLayer.Models.Training;
 using BusinessLogicLayer.ServiceContracts;
 using Microsoft.Extensions.DependencyInjection;
+using System.Threading;
 
 namespace BusinessLogicLayer.Services
 {
     public class TrainingResultListenerService : BackgroundService
     {
-        private readonly IConnection _connection;
         private readonly IModel _channel;
         private readonly IServiceProvider _serviceProvider;
         private readonly ILogger<TrainingResultListenerService> _logger;
         private readonly string _queueName;
 
-        public TrainingResultListenerService(IServiceProvider serviceProvider, IConfiguration config, ILogger<TrainingResultListenerService> logger)
+        public TrainingResultListenerService(
+            IServiceProvider serviceProvider,
+            IConfiguration config,
+            ILogger<TrainingResultListenerService> logger,
+            IRabbitMQConnectionService rabbitMQConnectionService)
         {
             _serviceProvider = serviceProvider;
             _logger = logger;
             _queueName = config["RabbitMQ:ClientNotifyQueue"];
 
-            var factory = new ConnectionFactory()
-            {
-                HostName = config["RabbitMQ:Hostname"],
-                Port = int.Parse(config["RabbitMQ:Port"]),
-                UserName = config["RabbitMQ:Username"],
-                Password = config["RabbitMQ:Password"]
-            };
-
-            _connection = factory.CreateConnection();
-            _channel = _connection.CreateModel();
+            // Use the shared connection service
+            _channel = rabbitMQConnectionService.CreateChannel();
             _channel.QueueDeclare(queue: _queueName, durable: true, exclusive: false, autoDelete: false);
 
-            _logger.LogInformation($"Connecting to RabbitMQ at {factory.HostName}:{factory.Port} as {factory.UserName}");
+            _logger.LogInformation($"Configured RabbitMQ consumer for queue: {_queueName}");
         }
 
         protected override Task ExecuteAsync(CancellationToken stoppingToken)
@@ -94,6 +89,24 @@ namespace BusinessLogicLayer.Services
             _channel.BasicConsume(queue: _queueName, autoAck: false, consumer: consumer);
             return Task.CompletedTask;
         }
-    }
 
+        public override void Dispose()
+        {
+            try
+            {
+                if (_channel != null && _channel.IsOpen)
+                {
+                    _channel.Close();
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error closing RabbitMQ channel in TrainingResultListenerService");
+            }
+            finally
+            {
+                base.Dispose();
+            }
+        }
+    }
 }

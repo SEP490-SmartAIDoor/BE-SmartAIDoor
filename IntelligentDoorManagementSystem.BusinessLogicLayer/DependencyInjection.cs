@@ -32,12 +32,17 @@ public static class DependencyInjection
     )
     {
         services.AddHttpClient<IMomoService, MomoService>();
-        services.AddSingleton<IMessageQueueService, MessageQueueService>();
 
+        // Register RabbitMQ connection service as singleton to share across all consumers
+        services.AddSingleton<IRabbitMQConnectionService, RabbitMQConnectionService>();
+
+        // Register queue services using the shared connection
+        services.AddSingleton<IMessageQueueService, MessageQueueService>();
         services.AddHostedService<TrainingResultListenerService>();
         services.AddSingleton<RabbitMQPublisher>();
+
         services.AddMemoryCache();
-        
+
         // Register services
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IEmailService, EmailService>();

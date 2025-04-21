@@ -123,7 +123,7 @@ namespace BusinessLogicLayer.Mappers
 
                     if (hasSubscriptionWithoutType)
                     {
-                        return Math.Floor(((mobileMaintenancePrice + (totalMaxEmployees * employeePrice) + cloudPrice) * 12 * 0.9)/ 1000000.0) * 1000000.0;
+                        return Math.Floor(((mobileMaintenancePrice + (totalMaxEmployees * employeePrice) + cloudPrice) * 12 * 0.9) / 1000000.0) * 1000000.0;
                     }
 
                     return mobileMaintenancePrice + (totalMaxEmployees * employeePrice) + cloudPrice;
@@ -203,7 +203,7 @@ namespace BusinessLogicLayer.Mappers
 
                     if (hasSubscriptionWithoutType)
                     {
-                        return Math.Floor(((mobileMaintenancePrice + (totalMaxEmployees * employeePrice) + cloudPrice) * 12 * 0.9)/ 1000000.0) * 1000000.0;
+                        return Math.Floor(((mobileMaintenancePrice + (totalMaxEmployees * employeePrice) + cloudPrice) * 12 * 0.9) / 1000000.0) * 1000000.0;
                     }
 
                     return mobileMaintenancePrice + (totalMaxEmployees * employeePrice) + cloudPrice;

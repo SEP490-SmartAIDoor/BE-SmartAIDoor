@@ -83,7 +83,7 @@ public class NotificationController : ControllerBase
             ));
         }
     }
-    
+
     [HttpPost("check-subscriptions")]
     public async Task<IActionResult> CheckSubscriptionExpirations()
     {

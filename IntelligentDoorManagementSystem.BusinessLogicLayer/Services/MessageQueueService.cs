@@ -6,7 +6,6 @@ using BusinessLogicLayer.ServiceContracts;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
-using RabbitMQ.Client.Exceptions;
 using System.Net.Http;
 
 namespace BusinessLogicLayer.Services
@@ -14,42 +13,24 @@ namespace BusinessLogicLayer.Services
     public class MessageQueueService : IMessageQueueService, IDisposable
     {
         private readonly ILogger<MessageQueueService> _logger;
-        private readonly IConnection _connection;
-        private readonly ConnectionFactory _factory;
+        private readonly IRabbitMQConnectionService _rabbitMQConnectionService;
         private readonly string _trainingQueue;
         private readonly string _clientNotifyQueue;
         private readonly string _aiServiceHealthEndpoint;
         private readonly HttpClient _httpClient;
+        private bool _disposed = false;
 
-        public MessageQueueService(IConfiguration config, ILogger<MessageQueueService> logger)
+        public MessageQueueService(
+            IConfiguration config,
+            ILogger<MessageQueueService> logger,
+            IRabbitMQConnectionService rabbitMQConnectionService)
         {
             _logger = logger;
+            _rabbitMQConnectionService = rabbitMQConnectionService;
             _trainingQueue = config["RabbitMQ:TrainQueue"];
             _clientNotifyQueue = config["RabbitMQ:ClientNotifyQueue"];
             _aiServiceHealthEndpoint = config["AIService:HealthEndpoint"] ?? "http://ai-training-service:8000/health";
-
-            _factory = new ConnectionFactory
-            {
-                HostName = config["RabbitMQ:Hostname"],
-                Port = int.Parse(config["RabbitMQ:Port"]),
-                UserName = config["RabbitMQ:Username"],
-                Password = config["RabbitMQ:Password"],
-                AutomaticRecoveryEnabled = true,
-                TopologyRecoveryEnabled = true,
-                NetworkRecoveryInterval = TimeSpan.FromSeconds(5),
-                RequestedHeartbeat = TimeSpan.FromSeconds(10)
-            };
-
-            try
-            {
-                _connection = _factory.CreateConnection();
-                _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to establish RabbitMQ connection on service startup");
-                throw;
-            }
+            _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
         }
 
         public async Task<bool> IsAIServiceAvailableAsync()
@@ -76,7 +57,7 @@ namespace BusinessLogicLayer.Services
         {
             try
             {
-                using var channel = _connection.CreateModel();
+                using var channel = _rabbitMQConnectionService.CreateChannel();
                 var queueDeclare = channel.QueueDeclarePassive(_trainingQueue);
 
                 // Check if there are consumers for this queue
@@ -121,13 +102,14 @@ namespace BusinessLogicLayer.Services
         {
             try
             {
-                if (_connection == null || !_connection.IsOpen)
+                // Check if connection service is available
+                if (_disposed)
                 {
-                    _logger.LogError("Cannot send message - RabbitMQ connection is not available");
+                    _logger.LogError("Cannot send message - Service has been disposed");
                     return false;
                 }
 
-                using var channel = _connection.CreateModel();
+                using var channel = _rabbitMQConnectionService.CreateChannel();
                 channel.QueueDeclare(
                     queue: queue,
                     durable: true,
@@ -158,8 +140,16 @@ namespace BusinessLogicLayer.Services
 
         public void Dispose()
         {
-            try { _connection?.Close(); } catch { }
-            _httpClient?.Dispose();
+            if (_disposed)
+                return;
+
+            try
+            {
+                _httpClient?.Dispose();
+            }
+            catch { }
+
+            _disposed = true;
         }
     }
 }

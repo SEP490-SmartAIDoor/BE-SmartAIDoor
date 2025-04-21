@@ -466,7 +466,7 @@ public class SubscriptionService
             );
         }
     }
-    
+
     public override async Task<BaseResponse<SubscriptionResponse>> GetByIdAsync(Guid id)
     {
         try

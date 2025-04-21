@@ -24,7 +24,7 @@ public class RoomRequestValidator : AbstractValidator<RoomRequest>
         RuleFor(x => x.Floor)
             .NotEmpty().WithMessage("Tầng là bắt buộc.")
             .MaximumLength(20).WithMessage("Tầng không được vượt quá 20 ký tự.");
-        
+
         RuleFor(x => x.PermissionLevel)
             .IsInEnum().WithMessage("Mức độ quyền truy cập phải là một mức hợp lệ.")
             .NotEmpty().WithMessage("Mức độ quyền truy cập là bắt buộc.");

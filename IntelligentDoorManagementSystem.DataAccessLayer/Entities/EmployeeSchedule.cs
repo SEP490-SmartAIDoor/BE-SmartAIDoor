@@ -15,5 +15,4 @@ public class EmployeeSchedule : BaseEntity
     public ApprovalStatus? ApprovalStatus { get; set; }
 
     public virtual Employee Employee { get; set; }
-    public virtual Location Location { get; set; }
 }

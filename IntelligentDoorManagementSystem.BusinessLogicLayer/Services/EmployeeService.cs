@@ -156,6 +156,12 @@ public class EmployeeService : IEmployeeService
                     {
                         Id = ef.Id,
                         FaceImageURL = ef.FaceImageURL,
+                        Status = ef.Status,
+                        CreatedDate = ef.CreatedDate,
+                        IsTrainedInModel = ef.IsTrainedInModel,
+                        Quality = ef.Quality,
+                        ValidFrom = ef.ValidFrom,
+                        ValidTo = ef.ValidTo,
                     }).ToList()
                     : new List<EmployeeFaceResponse>()
             })
@@ -718,7 +724,7 @@ public class EmployeeService : IEmployeeService
                 .Where(e => !e.IsDeleted)
                 .Select(e => e.EmployeeEmail.ToLower())
                 .ToListAsync();
-            
+
             var customerEmails = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>()
                 .GetQueryable()
                 .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
@@ -814,7 +820,7 @@ public class EmployeeService : IEmployeeService
                         processedCount++;
                         continue;
                     }
-                    
+
                     if (existingEmployeeEmails.Contains(email.ToLower()))
                     {
                         response.Results.Add(new EmployeeImportResult

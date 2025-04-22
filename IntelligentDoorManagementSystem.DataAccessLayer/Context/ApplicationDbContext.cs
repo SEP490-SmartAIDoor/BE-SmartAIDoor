@@ -234,7 +234,7 @@ public class ApplicationDbContext : DbContext
             .WithMany(e => e.EmployeeSchedules)
             .HasForeignKey(es => es.EmployeeID)
             .OnDelete(DeleteBehavior.Cascade);
-        
+
         modelBuilder.Entity<EmployeeSchedule>()
             .HasIndex(es => new { es.EmployeeID, es.Timestamp, es.IsDeleted });
 

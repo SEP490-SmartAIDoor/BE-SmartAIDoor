@@ -807,7 +807,7 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                     .ThenInclude(c => c.Organization)
                 .Include(s => s.Employee)
                     .ThenInclude(e => e.Company)
-                    .ThenInclude(c => c.Location) 
+                    .ThenInclude(c => c.Location)
                 .AsSplitQuery()
                 .FirstOrDefaultAsync(s =>
                     s.Id == scheduleId &&

@@ -75,5 +75,7 @@ namespace BusinessLogicLayer.ServiceContracts
         /// <param name="modelId">The ID of the model</param>
         /// <returns>Success status, model info data, and message</returns>
         Task<(bool Success, object Data, string Message)> GetModelInfoAsync(Guid modelId);
+        Task<(bool Success, string Message, Guid? CompanyModelId)> RetryTrainingAsync(Guid companyId, string modelVersion = "1.0");
+        Task<(bool Success, string Message)> UpdateModelInfoAsync(Guid modelId, string modelName, string version);
     }
 }

@@ -86,21 +86,38 @@ namespace BusinessLogicLayer.Services
                 var hasFacesToTrain = await employeeFaceRepository.GetQueryable()
                     .Include(ef => ef.Employee)
                     .AnyAsync(ef => ef.Employee.CompanyID == companyId &&
-                                 ef.Status == FaceStatus.Active &&
-                                 !ef.IsTrainedInModel);
+                                 (ef.Status == FaceStatus.Active || ef.Status == FaceStatus.PendingTraining) &&
+                                 !ef.IsTrainedInModel & !ef.IsDeleted);
 
                 if (!hasFacesToTrain)
                 {
                     return (false, "Không có bức ảnh nào cần được train, vui lòng duyệt bức ảnh nhân viên nếu có", null);
                 }
 
+                var companyModelRepository = _unitOfWork.GetRepositoryByEntity<CompanyModel>();
+                var existingTrainingModels = await companyModelRepository.GetQueryable()
+                    .Where(m => m.CompanyID == companyId &&
+                                m.Status == ModelStatus.Training &&
+                                !m.IsDeleted)
+                    .ToListAsync();
+
+                foreach (var model in existingTrainingModels)
+                {
+                    model.Status = ModelStatus.Failed;
+                    model.TrainingMetrics = "Automatically marked as Failed due to retry.";
+                    companyModelRepository.Update(model);
+                }
+
+                _logger.LogInformation($"Marked {existingTrainingModels.Count} stale training models as Failed before starting new training for company {companyId}");
+
                 // Mark faces as pending training
                 var facesToTrain = await employeeFaceRepository.GetQueryable()
                     .Include(ef => ef.Employee)
                     .Where(ef => ef.Employee.CompanyID == companyId &&
-                               ef.Status == FaceStatus.Active &&
-                               !ef.IsTrainedInModel)
+                               (ef.Status == FaceStatus.Active || ef.Status == FaceStatus.PendingTraining) &&
+                               !ef.IsTrainedInModel & !ef.IsDeleted)
                     .ToListAsync();
+
 
                 foreach (var face in facesToTrain)
                 {
@@ -109,7 +126,6 @@ namespace BusinessLogicLayer.Services
                 }
 
                 // Create a pending company model record
-                var companyModelRepository = _unitOfWork.GetRepositoryByEntity<CompanyModel>();
                 var companyModel = new CompanyModel
                 {
                     Id = Guid.NewGuid(),
@@ -1053,6 +1069,72 @@ namespace BusinessLogicLayer.Services
             }
         }
 
+        public async Task<(bool Success, string Message, Guid? CompanyModelId)> RetryTrainingAsync(Guid companyId, string modelVersion = "1.0")
+        {
+            try
+            {
+                _logger.LogInformation($"Retrying training for company {companyId}");
+
+                // Reset các EmployeeFace đang bị kẹt ở trạng thái PendingTraining
+                var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
+                var pendingFaces = await employeeFaceRepository.GetQueryable()
+                    .Include(f => f.Employee)
+                    .Where(f => f.Employee.CompanyID == companyId &&
+                                f.Status == FaceStatus.PendingTraining &&
+                                !f.IsDeleted)
+                    .ToListAsync();
+
+                if (!pendingFaces.Any())
+                {
+                    _logger.LogInformation($"No pending faces to reset for retry in company {companyId}");
+                }
+
+                foreach (var face in pendingFaces)
+                {
+                    face.Status = FaceStatus.Active;
+                    face.IsTrainedInModel = false;
+                    employeeFaceRepository.Update(face);
+                }
+
+                await _unitOfWork.SaveChangesAsync();
+                _logger.LogInformation($"Reset {pendingFaces.Count} pending faces for company {companyId}");
+
+                // Sau khi reset, gọi lại StartTrainingAsync
+                return await StartTrainingAsync(companyId, modelVersion, skipUserValidation: true);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error retrying training for company {companyId}");
+                return (false, $"An error occurred while retrying training: {ex.Message}", null);
+            }
+        }
+
+        public async Task<(bool Success, string Message)> UpdateModelInfoAsync(Guid modelId, string modelName, string version)
+        {
+            try
+            {
+                var modelRepository = _unitOfWork.GetRepositoryByEntity<CompanyModel>();
+                var model = await modelRepository.GetQueryable()
+                    .FirstOrDefaultAsync(m => m.Id == modelId && !m.IsDeleted);
+
+                if (model == null)
+                {
+                    return (false, "Không tìm thấy model để cập nhật");
+                }
+
+                model.ModelName = modelName;
+                model.Version = version;
+                modelRepository.Update(model);
+                await _unitOfWork.SaveChangesAsync();
+
+                return (true, "Cập nhật model thành công");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Lỗi khi cập nhật model");
+                return (false, $"Đã có lỗi xảy ra: {ex.Message}");
+            }
+        }
         #endregion
     }
 }

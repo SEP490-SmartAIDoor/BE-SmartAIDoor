@@ -143,8 +143,21 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     );
 });
 
-builder.Services.AddCors(p =>
-    p.AddPolicy("corspolicy", build => build.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("corspolicy", policy =>
+    {
+        policy
+            .WithOrigins(
+                "http://localhost:4200",               // frontend dev
+                "https://fe-smartaidoor.vercel.app"    // prod
+            )
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();                     // bật credential support
+    });
+});
+
 
 try
 {
@@ -173,8 +186,6 @@ app.UseExceptionHandlingMiddleware();
 app.UseRouting();
 app.UseCors("corspolicy");
 
-app.MapHub<AccessLogHub>("/accessLogHub");
-
 app.UseSwagger();
 app.UseSwaggerUI();
 
@@ -182,6 +193,8 @@ app.UseHttpsRedirection();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapHub<AccessLogHub>("/accessLogHub");
 app.MapControllers();
 
 app.Run();

@@ -1,4 +1,6 @@
-﻿namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
+﻿using BusinessLogicLayer.Models.Responses.DeviceResponse;
+
+namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 
 public interface IEmailService
 {
@@ -19,26 +21,31 @@ public interface IEmailService
         DateTime expirationDate,
         string companyName,
         Guid orderId);
+
     Task SendForgotPasswordCodeAsync(string to, string otp, int expiryMinutes);
     Task SendEmailsAsync(string to, string subject, string htmlBody);
     Task SendApprovalEmailAsync(string to, string fullName, string organizationName, string companyName, Guid orderId);
     Task SendRejectEmailAsync(string to, string fullName, string organizationName, string companyName, string reason);
+
     Task SendEmployeeFaceApprovalEmailAsync(
         string employeeEmail,
         string employeeName,
         string organizationName,
         string companyName);
+
     Task SendEmployeeFaceRejectEmailAsync(
         string employeeEmail,
         string employeeName,
         string organizationName,
         string companyName,
         string declineReason);
+
     Task SendEmployeeFaceExpiredEmailAsync(
-            string employeeEmail,
-            string employeeName,
-            string organizationName,
-            string companyName);
+        string employeeEmail,
+        string employeeName,
+        string organizationName,
+        string companyName);
+
     Task SendOvertimeApprovalResultEmailAsync(
         string to,
         string fullName,
@@ -49,6 +56,7 @@ public interface IEmailService
         string location,
         bool isApproved,
         string? reason = null);
+
     Task SendOvertimeNotificationAsync(
         string toEmail,
         string userName,
@@ -57,4 +65,11 @@ public interface IEmailService
         TimeSpan startTime,
         TimeSpan endTime,
         string reason);
+
+    Task SendDeviceAssignmentEmailAsync(
+        string customerEmail,
+        string customerName,
+        string organizationName,
+        string companyName,
+        List<DeviceAssignmentDetailsForEmail> devices);
 }

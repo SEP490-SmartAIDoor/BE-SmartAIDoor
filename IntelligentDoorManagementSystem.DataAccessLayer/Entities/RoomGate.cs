@@ -4,7 +4,6 @@ public class RoomGate : BaseEntity
 {
     public Guid GateID { get; set; }
     public Guid RoomID { get; set; }
-    public int AssignedQuantity { get; set; }
     public string? InstalledBy { get; set; }
 
     public virtual Gate Gate { get; set; }

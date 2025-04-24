@@ -7,7 +7,7 @@ public class Gate : BaseEntity
     public string GateName { get; set; }
     public GateStatus Status { get; set; }
     public string Model { get; set; }
-    public int TotalQuantity { get; set; }
+    public string Description { get; set; }
 
     public virtual ICollection<AccessLog> AccessLogs { get; set; }
     public virtual ICollection<RoomGate> RoomGates { get; set; }

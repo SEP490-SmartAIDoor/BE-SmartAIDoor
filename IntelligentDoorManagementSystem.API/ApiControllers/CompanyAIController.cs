@@ -205,10 +205,57 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 return StatusCode(500, new { success = false, message = $"An error occurred: {ex.Message}" });
             }
         }
+
+        [HttpPost("{companyId}/retry-training")]
+        [Authorize(Roles = "CUSTOMER,ADMIN")]
+        public async Task<IActionResult> RetryTraining(Guid companyId)
+        {
+            try
+            {
+                _logger.LogInformation($"Received request to retry training for company {companyId}");
+
+                var result = await _companyAIService.RetryTrainingAsync(companyId, "1.0");
+
+                if (!result.Success)
+                {
+                    return BadRequest(new { success = false, message = result.Message });
+                }
+
+                return Ok(new
+                {
+                    success = true,
+                    message = result.Message,
+                    companyModelId = result.CompanyModelId
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error retrying training for company {companyId}");
+                return StatusCode(500, new { success = false, message = $"An error occurred: {ex.Message}" });
+            }
+        }
+
+        [HttpPut("{modelId}")]
+        [Authorize(Roles = "CUSTOMER,ADMIN")]
+        public async Task<IActionResult> UpdateModelInfo(Guid modelId, [FromBody] UpdateModelInfoRequest request)
+        {
+            var result = await _companyAIService.UpdateModelInfoAsync(modelId, request.ModelName, request.ModelVersion);
+
+            if (!result.Success)
+                return BadRequest(new { success = false, message = result.Message });
+
+            return Ok(new { success = true, message = result.Message });
+        }
     }
 
     public class TrainingRequestDto
     {
         public string ModelVersion { get; set; } = "1.0";
+    }
+
+    public class UpdateModelInfoRequest
+    {
+        public string ModelName { get; set; } = string.Empty;
+        public string ModelVersion { get; set; } = string.Empty;
     }
 }

@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.DeviceResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.GateResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services;
+using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.Interfaces;
@@ -35,6 +36,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
     private readonly IBaseRepository<Gate> _gateRepository;
     private readonly IBaseRepository<Role> _roleRepository;
     private readonly IBaseRepository<ApplicationUser> _userRepository;
+    private readonly IEmailService _emailService;
 
     public DeviceService(
         IUnitOfWork unitOfWork,
@@ -46,6 +48,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         IValidator<AssignDeviceToCustomerRequest> assignDeviceToCustomerValidator,
         IValidator<UnassignDeviceFromGateRequest> unassignDeviceFromGateValidator,
         IValidator<UnassignDeviceFromCustomerRequest> unassignDeviceFromCustomerValidator,
+        IEmailService emailService,
         IDistributedCache cache)
         : base(unitOfWork, mapper, logger, cache)
     {
@@ -54,6 +57,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         _httpContextAccessor = httpContextAccessor;
         _createOrUpdateDeviceValidator = createOrUpdateDeviceValidator;
         _assignDeviceValidator = assignDeviceValidator;
+        _emailService = emailService;
         _assignDeviceToCustomerValidator = assignDeviceToCustomerValidator;
         _unassignDeviceFromGateValidator = unassignDeviceFromGateValidator;
         _unassignDeviceFromCustomerValidator = unassignDeviceFromCustomerValidator;
@@ -404,7 +408,10 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                                     UserId = d.User.Id,
                                     PersonName = d.User.PersonName,
                                     Email = d.User.Email,
-                                    OrganizationName = d.User.Organizations.FirstOrDefault().OrganizationName,
+                                    OrganizationId = d.Company.OrganizationID,
+                                    OrganizationName = d.Company.Organization.OrganizationName,
+                                    CompanyId = d.CompanyID,
+                                    CompanyName = d.Company.CompanyName
                                 })
                                 .FirstOrDefaultAsync();
 
@@ -477,22 +484,10 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                                     UserId = customerDevice.UserId,
                                     PersonName = customerDevice.PersonName,
                                     Email = customerDevice.Email,
-                                    OrganizationId = await _unitOfWork.GetRepositoryByEntity<Organization>()
-                                        .GetQueryable()
-                                        .Where(o => o.OrganizationName == customerDevice.OrganizationName)
-                                        .Select(o => o.Id)
-                                        .FirstOrDefaultAsync(),
+                                    OrganizationId = customerDevice.OrganizationId,
                                     OrganizationName = customerDevice.OrganizationName,
-                                    CompanyId = await _unitOfWork.GetRepositoryByEntity<Company>()
-                                        .GetQueryable()
-                                        .Where(c => c.Organization.OrganizationName == customerDevice.OrganizationName)
-                                        .Select(c => c.Id)
-                                        .FirstOrDefaultAsync(),
-                                    CompanyName = await _unitOfWork.GetRepositoryByEntity<Company>()
-                                        .GetQueryable()
-                                        .Where(c => c.Organization.OrganizationName == customerDevice.OrganizationName)
-                                        .Select(c => c.CompanyName)
-                                        .FirstOrDefaultAsync() ?? string.Empty
+                                    CompanyId = customerDevice.CompanyId,
+                                    CompanyName = customerDevice.CompanyName
                                 };
                             }
                         }
@@ -723,9 +718,9 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     g.GateName,
                     g.Status,
                     g.Model,
+                    g.Description,
+                    g.Code,
                     g.CreatedDate,
-                    g.TotalQuantity,
-                    g.GateDevices.Count(gd => !gd.IsDeleted),
                     g.RoomGates.FirstOrDefault(ga => !ga.IsDeleted).Room.Location.CompanyID,
                     g.RoomGates.FirstOrDefault(ga => !ga.IsDeleted).Room.Location.Company.CompanyName,
                     g.RoomGates.FirstOrDefault(ga => !ga.IsDeleted).Room.Location.Company.OrganizationID,
@@ -739,8 +734,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             ga.Room.Floor,
                             ga.Room.Location.Address,
                             ga.Room.Location.Company.CompanyName,
-                            ga.Room.Location.Company.Organization.OrganizationName,
-                            ga.AssignedQuantity
+                            ga.Room.Location.Company.Organization.OrganizationName
                         )).ToList(),
                     g.GateDevices
                         .Where(gd => !gd.IsDeleted)
@@ -1310,6 +1304,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
 
             var assignmentResults = new List<string>();
             List<Device> devicesToAssign = new List<Device>();
+            var assignedDeviceDetails = new List<DeviceAssignmentDetailsForEmail>();
 
             await _unitOfWork.ExecuteInTransactionAsync(async () =>
             {
@@ -1343,7 +1338,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             Status = DeviceStatus.INSTALLED,
                             CreatedBy = adminRoleName,
                             CreatedDate = now,
-                            Code = GenerateCode(typeof(Device).Name.ToUpper()),
+                            Code = device.Code,
                             GateDevices = new List<GateDevice>()
                         };
                         await deviceRepo.AddAsync(customerDevice);
@@ -1385,12 +1380,43 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     }
 
                     devicesToAssign.Add(customerDevice);
-                    var companyName = companies.First(c => c.Id == request.CompanyId).CompanyName;
+                    var company = companies.First(c => c.Id == request.CompanyId);
                     assignmentResults.Add(
-                        $"Đã gán thiết bị {device.DeviceName} cho công ty {companyName}");
+                        $"Đã gán thiết bị {device.DeviceName} cho công ty {company.CompanyName}");
+
+                    assignedDeviceDetails.Add(new DeviceAssignmentDetailsForEmail
+                    {
+                        DeviceName = device.DeviceName,
+                        SerialNumber = device.SerialNumber,
+                        DeviceCode = customerDevice.Code,
+                        DeviceModel = device.Model
+                    });
+
+                    var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
+                    var notification = new Notification
+                    {
+                        UserId = customerUser.Id,
+                        Title = "Thiết Bị Mới Được Phân Công",
+                        Message = $"Thiết bị {device.DeviceName} (Mã: {customerDevice.Code}) " +
+                                  $"đã được phân công cho công ty {company.CompanyName}. " +
+                                  $"Vui lòng kiểm tra chi tiết.",
+                        CreatedDate = DateTime.UtcNow,
+                        IsRead = false,
+                        EndDate = DateTime.UtcNow.AddDays(7)
+                    };
+                    await notificationRepo.AddAsync(notification);
                 }
 
                 await _unitOfWork.SaveChangesAsync();
+
+                var assignedCompany = companies.First();
+                await _emailService.SendDeviceAssignmentEmailAsync(
+                    customerUser.Email,
+                    customerUser.PersonName,
+                    assignedCompany.Organization.OrganizationName,
+                    assignedCompany.CompanyName,
+                    assignedDeviceDetails
+                );
             });
 
             await InvalidateAllDeviceCache();
@@ -1423,6 +1449,9 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             if (batchRequest == null || !batchRequest.Any())
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Danh sách phân công không được để trống");
 
+            if (batchRequest.Count > 1)
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Chỉ được phân công một thiết bị cho mỗi cổng");
+
             var allErrors = new List<string>();
             foreach (var singleRequest in batchRequest)
             {
@@ -1451,7 +1480,6 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                         g.Id,
                         g.GateName,
                         g.Status,
-                        g.TotalQuantity
                     },
                     GateDevices = g.GateDevices.Count(gd => !gd.IsDeleted)
                 })
@@ -1463,6 +1491,10 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             if (gateBasicInfo.Gate.Status != GateStatus.ACTIVE)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult(
                     $"Cổng {gateBasicInfo.Gate.GateName} không hoạt động");
+
+            if (gateBasicInfo.GateDevices > 0)
+                return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                    $"Cổng {gateBasicInfo.Gate.GateName} đã có thiết bị được gán. Vui lòng gỡ bỏ thiết bị hiện tại trước khi gán thiết bị mới.");
 
             var roomGateInfo = await _unitOfWork.GetRepositoryByEntity<RoomGate>().GetQueryable()
                 .Where(rg => rg.GateID == gateId && !rg.IsDeleted)
@@ -1486,38 +1518,6 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
 
             if (roomGateInfo.OrganizationUserId != currentUserId)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Cổng không thuộc về tổ chức của bạn");
-
-            var activeOrder = await _unitOfWork.GetRepositoryByEntity<Order>().GetQueryable()
-                .Where(o => o.CompanyId == roomGateInfo.CompanyId &&
-                            o.OrderStatus == OrderStatus.COMPLETED &&
-                            !o.IsDeleted)
-                .OrderByDescending(o => o.CreatedDate)
-                .Select(o => new
-                {
-                    o.Id,
-                    o.EndDate,
-                    o.TotalDevices
-                })
-                .FirstOrDefaultAsync();
-
-            if (activeOrder == null)
-                return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                    "Không tìm thấy gói dịch vụ hoạt động cho công ty này");
-
-            DateTime? orderEndDate = activeOrder.EndDate;
-            if (!orderEndDate.HasValue)
-                return BaseResponse<DeviceDetailResponse>.ErrorResult("Không xác định được thời hạn của đơn hàng");
-
-            var deviceCount = batchRequest.Count;
-            var subscriptionLimits = await CheckSubscriptionDeviceLimit(roomGateInfo.CompanyId, deviceCount);
-            if (!subscriptionLimits.Success)
-                return BaseResponse<DeviceDetailResponse>.ErrorResult(subscriptionLimits.Message);
-
-            var currentGateAssignmentsCount = gateBasicInfo.GateDevices;
-
-            if (currentGateAssignmentsCount + deviceCount > gateBasicInfo.Gate.TotalQuantity)
-                return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                    $"Cổng {gateBasicInfo.Gate.GateName} không đủ dung lượng. Có sẵn: {gateBasicInfo.Gate.TotalQuantity - currentGateAssignmentsCount}, Yêu cầu: {deviceCount}");
 
             var deviceIds = batchRequest.Select(r => r.DeviceID).Distinct().ToList();
             var devices = await _repository.GetQueryable()
@@ -1546,12 +1546,16 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             foreach (var device in devices)
             {
                 if (device.CompanyID != roomGateInfo.CompanyId)
+                {
                     return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                        $"Thiết bị {device.DeviceName} thuộc về công ty khác. Không thể phân công thiết bị giữa các công ty khác nhau.");
+                        $"Thiết bị {device.DeviceName} thuộc về công ty khác. Không thể phân công thiết bị giữa các phòng của các công ty khác nhau.");
+                }
 
                 if (device.Status == DeviceStatus.MAINTENANCE || device.Status == DeviceStatus.INACTIVE)
+                {
                     return BaseResponse<DeviceDetailResponse>.ErrorResult(
                         $"Thiết bị {device.DeviceName} đang ở trạng thái {device.Status} và không thể được lắp đặt");
+                }
 
                 var existingGateDevice = device.CurrentGateDevices.FirstOrDefault();
                 if (existingGateDevice != null)
@@ -1568,6 +1572,34 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     }
                 }
             }
+
+            var activeOrder = await _unitOfWork.GetRepositoryByEntity<Order>().GetQueryable()
+                .Where(o => o.CompanyId == roomGateInfo.CompanyId &&
+                            o.OrderStatus == OrderStatus.COMPLETED &&
+                            !o.IsDeleted)
+                .OrderByDescending(o => o.CreatedDate)
+                .Select(o => new
+                {
+                    o.Id,
+                    o.EndDate,
+                    o.TotalDevices
+                })
+                .FirstOrDefaultAsync();
+
+            if (activeOrder == null)
+                return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                    "Không tìm thấy gói dịch vụ hoạt động cho công ty này");
+
+            DateTime? orderEndDate = activeOrder.EndDate;
+            if (!orderEndDate.HasValue)
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Không xác định được thời hạn của đơn hàng");
+
+            var deviceCount = batchRequest.Count;
+            var subscriptionLimits = await CheckSubscriptionDeviceLimit(roomGateInfo.CompanyId, deviceCount);
+            if (!subscriptionLimits.Success)
+                return BaseResponse<DeviceDetailResponse>.ErrorResult(subscriptionLimits.Message);
+
+            var currentGateAssignmentsCount = gateBasicInfo.GateDevices;
 
             var deviceAssignmentRepo = _unitOfWork.GetRepositoryByEntity<GateDevice>();
             var now = GetLocalTime();
@@ -1621,9 +1653,9 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 var notification = new Notification
                 {
                     UserId = adminUser.Id,
-                    Title = "Phân công thiết bị theo lô hoàn tất",
+                    Title = "Phân công thiết bị hoàn tất",
                     Message =
-                        $"Đã phân công {deviceIds.Count} thiết bị ({deviceNamesStr}) cho cổng {gateBasicInfo.Gate.GateName} tại phòng {roomGateInfo.RoomNumber}, tầng {roomGateInfo.Floor}, {roomGateInfo.Address}, {roomGateInfo.District}, {roomGateInfo.City}, bắt đầu từ ngày {startDate:dd/MM/yyyy}.",
+                        $"Đã phân công thiết bị {deviceNamesStr} cho cổng {gateBasicInfo.Gate.GateName} tại phòng {roomGateInfo.RoomNumber}, tầng {roomGateInfo.Floor}, {roomGateInfo.Address}, {roomGateInfo.District}, {roomGateInfo.City}, bắt đầu từ ngày {startDate:dd/MM/yyyy}.",
                     CreatedDate = DateTime.UtcNow,
                     IsRead = false,
                     EndDate = DateTime.UtcNow.AddDays(7)
@@ -1634,7 +1666,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
 
             return BaseResponse<DeviceDetailResponse>.SuccessResult(
                 null,
-                $"Phân công {deviceIds.Count} thiết bị cho cổng {gateBasicInfo.Gate.GateName} thành công. Tổng số thiết bị đã phân công cho cổng: {currentGateAssignmentsCount + deviceCount}."
+                $"Phân công thiết bị cho cổng {gateBasicInfo.Gate.GateName} thành công."
             );
         }
         catch (Exception ex)
@@ -1680,7 +1712,6 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     "Không tìm thấy thiết bị hoặc thiết bị không thuộc về bạn");
             }
 
-            // Tìm gate assignment hiện tại
             var deviceAssignment = device.GateDevices
                 .FirstOrDefault(da => da.GateID == request.GateId && !da.IsDeleted);
 
@@ -1704,6 +1735,19 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     "Không tìm thấy cổng hoặc cổng không thuộc về tổ chức của bạn");
             }
 
+            var roomGateInfo = await _unitOfWork.GetRepositoryByEntity<RoomGate>().GetQueryable()
+                .Where(rg => rg.GateID == request.GateId && !rg.IsDeleted)
+                .Select(rg => new
+                {
+                    RoomNumber = rg.Room.RoomNumber,
+                    Floor = rg.Room.Floor,
+                    Address = rg.Room.Location.Address,
+                    District = rg.Room.Location.District,
+                    City = rg.Room.Location.City,
+                    CompanyName = rg.Room.Location.Company.CompanyName
+                })
+                .FirstOrDefaultAsync();
+
             var deviceAssignmentRepo = _unitOfWork.GetRepositoryByEntity<GateDevice>();
             var now = GetLocalTime();
 
@@ -1718,6 +1762,28 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 device.LastUpdatedDate = now;
                 device.LastUpdatedBy = userPersonName;
                 await _repository.UpdateAsync(device);
+
+                var adminUser = await GetAdminUser();
+                if (adminUser != null && roomGateInfo != null)
+                {
+                    var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
+
+                    var notification = new Notification
+                    {
+                        UserId = adminUser.Id,
+                        Title = "Thiết bị đã được gỡ bỏ khỏi cổng",
+                        Message =
+                            $"Khách hàng {userPersonName} đã gỡ bỏ thiết bị {device.DeviceName} (Mã: {device.Code}) " +
+                            $"khỏi cổng {gate.GateName} tại phòng {roomGateInfo.RoomNumber}, tầng {roomGateInfo.Floor}, " +
+                            $"{roomGateInfo.Address}, {roomGateInfo.District}, {roomGateInfo.City}, " +
+                            $"thuộc công ty {roomGateInfo.CompanyName}.",
+                        CreatedDate = DateTime.UtcNow,
+                        IsRead = false,
+                        EndDate = DateTime.UtcNow.AddDays(7)
+                    };
+
+                    await notificationRepo.AddAsync(notification);
+                }
 
                 await _unitOfWork.SaveChangesAsync();
             });
@@ -2283,8 +2349,9 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                         UserId = d.User.Id,
                         PersonName = d.User.PersonName,
                         Email = d.User.Email,
-                        OrganizationName = d.User.Organizations.FirstOrDefault().OrganizationName
-                    }
+                    },
+                    Company = d.Company,
+                    Organization = d.Company.Organization
                 })
                 .FirstOrDefaultAsync();
 
@@ -2348,12 +2415,6 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 District = gd.District ?? string.Empty
             }).ToList();
 
-            var companyName = await _unitOfWork.GetRepositoryByEntity<Company>()
-                .GetQueryable()
-                .Where(c => c.Id == customerDeviceInfo.Device.CompanyID)
-                .Select(c => c.CompanyName)
-                .FirstOrDefaultAsync() ?? string.Empty;
-
             var detailedInfo = new DeviceAssignedByAdminResponse
             {
                 DeviceId = customerDeviceInfo.Device.Id,
@@ -2367,14 +2428,10 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     UserId = customerDeviceInfo.User.UserId,
                     PersonName = customerDeviceInfo.User.PersonName,
                     Email = customerDeviceInfo.User.Email,
-                    OrganizationId = await _unitOfWork.GetRepositoryByEntity<Organization>()
-                        .GetQueryable()
-                        .Where(o => o.OrganizationName == customerDeviceInfo.User.OrganizationName)
-                        .Select(o => o.Id)
-                        .FirstOrDefaultAsync(),
-                    OrganizationName = customerDeviceInfo.User.OrganizationName,
+                    OrganizationId = customerDeviceInfo.Organization?.Id ?? Guid.Empty,
+                    OrganizationName = customerDeviceInfo.Organization?.OrganizationName ?? string.Empty,
                     CompanyId = customerDeviceInfo.Device.CompanyID,
-                    CompanyName = companyName
+                    CompanyName = customerDeviceInfo.Company?.CompanyName ?? string.Empty
                 },
                 InstallationDates = installationDates
             };

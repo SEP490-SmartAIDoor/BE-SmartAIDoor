@@ -1,0 +1,162 @@
+﻿<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
+        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html dir="ltr" xmlns="http://www.w3.org/1999/xhtml" lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta content="telephone=no" name="format-detection">
+    <title>Thông Báo Phân Công Thiết Bị - Smart AI Door</title>
+    <style>
+        body, table, td, div, p, a {
+            margin: 0;
+            padding: 0;
+            border: 0;
+            font-size: 100%;
+            vertical-align: baseline;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            line-height: 1.6;
+            background-color: #000000;
+            color: #ffffff;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 30px auto;
+            background: #121212;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            padding: 25px;
+        }
+
+        .header {
+            text-align: center;
+            padding: 15px 0;
+            border-bottom: 3px solid #e60000;
+            margin-bottom: 20px;
+        }
+
+        .title {
+            font-size: 28px;
+            font-weight: bold;
+            color: #e60000;
+            margin: 0 0 15px 0;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .subtitle {
+            font-size: 16px;
+            color: #ffffff;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            font-weight: 400;
+        }
+
+        .device-list {
+            background-color: #1e1e1e;
+            border-radius: 6px;
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 1px solid #333333;
+        }
+
+        .device-item {
+            margin-bottom: 15px;
+            border-bottom: 1px solid #333333;
+            padding-bottom: 15px;
+        }
+
+        .device-item:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .footer {
+            text-align: center;
+            padding: 15px 0 0;
+            color: #999999;
+            font-size: 13px;
+            border-top: 1px solid #333333;
+            margin-top: 25px;
+        }
+
+        .highlight {
+            color: #e60000;
+            font-weight: bold;
+        }
+
+        .device-name {
+            font-weight: 600;
+            color: #ffffff;
+        }
+
+        .device-code {
+            color: #e60000;
+            font-weight: 500;
+        }
+
+        .device-details {
+            color: #cccccc;
+            font-size: 14px;
+        }
+
+        .support-info {
+            text-align: center;
+            margin-top: 15px;
+            font-size: 14px;
+            color: #cccccc;
+        }
+
+        .support-link {
+            color: #e60000;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .red-line {
+            height: 2px;
+            background-color: #e60000;
+            margin: 10px 0 20px 0;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1 class="title">Thông Báo Phân Công Thiết Bị</h1>
+    </div>
+
+    <p class="subtitle">
+        Xin chào <strong>{{CustomerName}}</strong>,
+    </p>
+
+    <p class="subtitle">
+        Chúng tôi xin thông báo các thiết bị sau đã được phân công cho tổ chức
+        <span class="highlight">{{OrganizationName}}</span> thuộc công ty
+        <span class="highlight">{{CompanyName}}</span>:
+    </p>
+
+    <div class="device-list">
+        {{DeviceList}}
+    </div>
+
+    <p class="subtitle">
+        Mỗi thiết bị đã được cấu hình và sẵn sàng để sử dụng. Vui lòng kiểm tra và xác nhận thông tin.
+    </p>
+
+    <div class="footer">
+        <p>© {{CurrentYear}} Smart AI Door. Bảo lưu mọi quyền.</p>
+        <p class="support-info">
+            Nếu bạn có bất kỳ câu hỏi nào, vui lòng <a href="mailto:support@smartaidoor.com" class="support-link">liên hệ với bộ phận hỗ trợ</a> của chúng tôi.
+        </p>
+    </div>
+</div>
+</body>
+</html>

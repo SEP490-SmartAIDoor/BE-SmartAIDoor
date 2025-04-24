@@ -6,12 +6,10 @@ public record GateAssignmentResponse(
     string Floor,
     string LocationName,
     string CompanyName,
-    string OrganizationName,
-    int AssignedQuantity
-)
+    string OrganizationName)
 {
     public GateAssignmentResponse() : this(default, default, default, default, default,
-        default, default)
+        default)
     {
     }
 }

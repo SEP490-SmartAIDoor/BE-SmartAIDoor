@@ -564,6 +564,7 @@ public class EmployeeService : IEmployeeService
             accessResponse.HasAccessPermission = hasAccessPermission;
             accessResponse.AccessDeniedReason = accessDeniedReason;
             accessResponse.AccessLogId = accessLog?.Id;
+            accessResponse.AccessLog = accessLogResponse;
 
             if (hasAccessPermission)
             {

@@ -1,4 +1,5 @@
-﻿using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
+﻿using BusinessLogicLayer.Models.Responses.AccessLogResponse;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,5 +21,6 @@ namespace BusinessLogicLayer.Models.Responses.EmployeeResponse
         public DateTime? ScheduleEndTime { get; set; }
         public string AccessDeniedReason { get; set; }
         public Guid? AccessLogId { get; set; }
+        public AccessLogResponse.AccessLogResponse? AccessLog { get; set; }
     }
 }

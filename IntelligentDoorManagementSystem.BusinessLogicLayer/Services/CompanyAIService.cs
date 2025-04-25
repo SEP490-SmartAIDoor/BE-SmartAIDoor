@@ -87,7 +87,7 @@ namespace BusinessLogicLayer.Services
                     .Include(ef => ef.Employee)
                     .AnyAsync(ef => ef.Employee.CompanyID == companyId &&
                                  (ef.Status == FaceStatus.Active || ef.Status == FaceStatus.PendingTraining) &&
-                                 !ef.IsTrainedInModel & !ef.IsDeleted);
+                                 !ef.IsTrainedInModel && !ef.IsDeleted);
 
                 if (!hasFacesToTrain)
                 {
@@ -115,9 +115,8 @@ namespace BusinessLogicLayer.Services
                     .Include(ef => ef.Employee)
                     .Where(ef => ef.Employee.CompanyID == companyId &&
                                (ef.Status == FaceStatus.Active || ef.Status == FaceStatus.PendingTraining) &&
-                               !ef.IsTrainedInModel & !ef.IsDeleted)
+                               !ef.IsTrainedInModel && !ef.IsDeleted)
                     .ToListAsync();
-
 
                 foreach (var face in facesToTrain)
                 {

@@ -4,6 +4,7 @@ using System.Text;
 using AutoMapper;
 using BusinessLogicLayer.Models.Requests;
 using BusinessLogicLayer.Models.Requests.EmployeeRequest;
+using BusinessLogicLayer.Models.Responses.AccessLogResponse;
 using BusinessLogicLayer.Models.Responses.EmployeeResponse;
 using BusinessLogicLayer.ServiceContracts;
 using ClosedXML.Excel;
@@ -557,10 +558,13 @@ public class EmployeeService : IEmployeeService
             var accessLog =
                 await CreateAccessLog(employeeId, gateId, accessType, hasAccessPermission, accessDeniedReason);
 
+            var accessLogResponse = _mapper.Map<AccessLogResponse>(accessLog);
+
             // Update response
             accessResponse.HasAccessPermission = hasAccessPermission;
             accessResponse.AccessDeniedReason = accessDeniedReason;
             accessResponse.AccessLogId = accessLog?.Id;
+            accessResponse.AccessLog = accessLogResponse;
 
             if (hasAccessPermission)
             {

@@ -22,7 +22,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.GateVali
                 RuleFor(x => x.GateStatus)
                     .IsInEnum().WithMessage("Trạng thái cổng không hợp lệ");
             });
-            
+
             RuleFor(x => x.Description)
                 .MaximumLength(500).WithMessage("Mô tả không được vượt quá 500 ký tự.");
         }

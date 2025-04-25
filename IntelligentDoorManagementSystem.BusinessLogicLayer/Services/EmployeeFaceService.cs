@@ -456,6 +456,19 @@ namespace BusinessLogicLayer.Services
                 {
                     return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Không tìm thấy thông tin gói dịch vụ!");
                 }
+                
+                var deviceRepository = _unitOfWork.GetRepositoryByEntity<Device>();
+                var assignedDevices = await deviceRepository.GetQueryable()
+                    .AnyAsync(d => d.CompanyID == company.Id && 
+                                   !d.IsDeleted && 
+                                   d.Status == DeviceStatus.INSTALLED && 
+                                   d.GateDevices.Any(gd => !gd.IsDeleted));
+
+                if (!assignedDevices)
+                {
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
+                        "Vui lòng gắn ít nhất một thiết bị vào cổng trước khi phê duyệt khuôn mặt nhân viên!");
+                }
 
                 var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
                 var facesToUpdate = await employeeFaceRepository.GetQueryable()

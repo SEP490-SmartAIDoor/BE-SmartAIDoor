@@ -70,7 +70,7 @@ public class MomoService : IMomoService
                 if (payment.Status == PaymentStatus.FAILED)
                 {
                     payment.Status = PaymentStatus.PENDING;
-                    payment.LastUpdatedDate = DateTime.UtcNow;
+                    payment.LastUpdatedDate = DateTime.Now;
 
                     _unitOfWork.GetRepositoryByEntity<Payment>().Update(payment);
                     await _unitOfWork.SaveChangesAsync();
@@ -90,7 +90,7 @@ public class MomoService : IMomoService
                     PersonName = userPersonName,
                     Status = PaymentStatus.PENDING,
                     Method = PaymentMethod.MOMO,
-                    CreatedDate = DateTime.UtcNow
+                    CreatedDate = DateTime.Now
                 };
 
                 await _unitOfWork.GetRepositoryByEntity<Payment>().AddAsync(payment);
@@ -185,7 +185,7 @@ public class MomoService : IMomoService
 
     protected virtual string GeneratePaymentCode(string entityPrefix, int length = 6)
     {
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
         var sequence = Guid.NewGuid().ToString().Substring(0, length);
         return $"{entityPrefix}-{now:ddMMyyyy}-{sequence}";
     }

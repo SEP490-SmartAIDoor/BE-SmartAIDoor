@@ -202,6 +202,8 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                         .Where(g => g.Id == id && !g.IsDeleted &&
                                     (g.CreatedBy == userPersonName ||
                                      g.RoomGates.Any(ga =>
+                                         !ga.IsDeleted && 
+                                         !ga.Room.IsDeleted &&
                                          ga.Room.Location.Company.Organization.UserID == currentUserId)))
                         .Select(g => new GateDetailResponse(
                             g.Id,
@@ -217,7 +219,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                             g.RoomGates.FirstOrDefault(ga => !ga.IsDeleted).Room.Location.Company.Organization
                                 .OrganizationName,
                             g.RoomGates
-                                .Where(ga => !ga.IsDeleted)
+                                .Where(ga => !ga.IsDeleted && !ga.Room.IsDeleted)
                                 .Select(ga => new GateAssignmentResponse(
                                     ga.Room.Id,
                                     ga.Room.RoomNumber,

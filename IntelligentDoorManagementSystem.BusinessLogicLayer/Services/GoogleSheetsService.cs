@@ -281,9 +281,9 @@ public class GoogleSheetsService : ISheetsService
                     Title = "Google Sheet",
                     Message =
                         $"Đã có người đăng kí gói dịch vụ doanh nghiệp mới check ngay",
-                    CreatedDate = DateTime.UtcNow,
+                    CreatedDate = DateTime.Now,
                     IsRead = false,
-                    EndDate = DateTime.UtcNow.AddDays(7)
+                    EndDate = DateTime.Now.AddDays(7)
                 };
                 await notificationRepo.AddAsync(notification);
                 await _unitOfWork.SaveChangesAsync();

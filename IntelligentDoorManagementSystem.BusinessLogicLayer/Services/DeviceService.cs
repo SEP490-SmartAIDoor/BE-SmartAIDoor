@@ -1400,9 +1400,9 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                         Message = $"Thiết bị {device.DeviceName} (Mã: {customerDevice.Code}) " +
                                   $"đã được phân công cho công ty {company.CompanyName}. " +
                                   $"Vui lòng kiểm tra chi tiết.",
-                        CreatedDate = DateTime.UtcNow,
+                        CreatedDate = GetLocalTime(),
                         IsRead = false,
-                        EndDate = DateTime.UtcNow.AddDays(7)
+                        EndDate = now.AddDays(7)
                     };
                     await notificationRepo.AddAsync(notification);
                 }
@@ -1656,9 +1656,9 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     Title = "Phân công thiết bị hoàn tất",
                     Message =
                         $"Đã phân công thiết bị {deviceNamesStr} cho cổng {gateBasicInfo.Gate.GateName} tại phòng {roomGateInfo.RoomNumber}, tầng {roomGateInfo.Floor}, {roomGateInfo.Address}, {roomGateInfo.District}, {roomGateInfo.City}, bắt đầu từ ngày {startDate:dd/MM/yyyy}.",
-                    CreatedDate = DateTime.UtcNow,
+                    CreatedDate = GetLocalTime(),
                     IsRead = false,
-                    EndDate = DateTime.UtcNow.AddDays(7)
+                    EndDate = now.AddDays(7)
                 };
                 await notificationRepo.AddAsync(notification);
                 await _unitOfWork.SaveChangesAsync();
@@ -1777,9 +1777,9 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             $"khỏi cổng {gate.GateName} tại phòng {roomGateInfo.RoomNumber}, tầng {roomGateInfo.Floor}, " +
                             $"{roomGateInfo.Address}, {roomGateInfo.District}, {roomGateInfo.City}, " +
                             $"thuộc công ty {roomGateInfo.CompanyName}.",
-                        CreatedDate = DateTime.UtcNow,
+                        CreatedDate = now,
                         IsRead = false,
-                        EndDate = DateTime.UtcNow.AddDays(7)
+                        EndDate = now.AddDays(7)
                     };
 
                     await notificationRepo.AddAsync(notification);

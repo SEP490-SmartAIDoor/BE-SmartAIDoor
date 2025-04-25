@@ -94,7 +94,7 @@ public class FeaturePricingService : IFeaturePricingService
 
             // Cập nhật giá
             featurePricing.Price = price;
-            featurePricing.LastUpdatedDate = DateTime.UtcNow;
+            featurePricing.LastUpdatedDate = DateTime.Now;
 
             // Cập nhật giá của các Subscription liên quan
             await UpdateRelatedSubscriptionsAsync(featurePricing);
@@ -140,7 +140,7 @@ public class FeaturePricingService : IFeaturePricingService
             // Tính toán lại BasePrice
             double newBasePrice = await CalculateBasePriceForSubscription(subscription);
             subscription.BasePrice = Math.Round(newBasePrice, 2);
-            subscription.LastUpdatedDate = DateTime.UtcNow;
+            subscription.LastUpdatedDate = DateTime.Now;
 
             _unitOfWork.GetRepositoryByEntity<Subscription>().Update(subscription);
         }

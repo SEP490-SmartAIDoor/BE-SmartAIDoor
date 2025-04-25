@@ -795,7 +795,7 @@ namespace BusinessLogicLayer.Services
 
         public async Task InvalidateExpiredFacesAsync()
         {
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
             var repo = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
             // Load luôn Employee → Company → Organization
             var expiredFaces = await repo.GetQueryable()

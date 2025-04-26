@@ -698,10 +698,10 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     .ToListAsync();
 
                 var (mobileMaintenancePrice, employeePrice, cloudPrice, devicePrice) = await GetFeaturePricesAsync();
-                if (mobileMaintenancePrice == 0.0 || employeePrice == 0.0 || cloudPrice == 0.0 || devicePrice == 0.0)
+                if (employeePrice == 0.0 || cloudPrice == 0.0 || devicePrice == 0.0)
                 {
                     _logger.LogWarning(
-                        "Thiếu FeaturePricing cho một hoặc nhiều FeatureType: MobileMaintenance, Employee, Cloud, Device.");
+                        "Thiếu FeaturePricing cho một hoặc nhiều FeatureType: Employee, Cloud, Device.");
                     return BaseListResponse<Models.Responses.UserResponse.OrderResponse>.ErrorResult(
                         "Không thể tính giá hàng tháng vì thiếu thông tin FeaturePricing.");
                 }

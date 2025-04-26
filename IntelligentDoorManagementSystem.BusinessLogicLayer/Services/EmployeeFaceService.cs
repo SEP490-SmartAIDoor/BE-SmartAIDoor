@@ -456,12 +456,12 @@ namespace BusinessLogicLayer.Services
                 {
                     return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Không tìm thấy thông tin gói dịch vụ!");
                 }
-                
+
                 var deviceRepository = _unitOfWork.GetRepositoryByEntity<Device>();
                 var assignedDevices = await deviceRepository.GetQueryable()
-                    .AnyAsync(d => d.CompanyID == company.Id && 
-                                   !d.IsDeleted && 
-                                   d.Status == DeviceStatus.INSTALLED && 
+                    .AnyAsync(d => d.CompanyID == company.Id &&
+                                   !d.IsDeleted &&
+                                   d.Status == DeviceStatus.INSTALLED &&
                                    d.GateDevices.Any(gd => !gd.IsDeleted));
 
                 if (!assignedDevices)

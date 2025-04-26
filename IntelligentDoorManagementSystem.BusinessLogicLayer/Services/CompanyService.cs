@@ -1070,8 +1070,7 @@ namespace BusinessLogicLayer.Services
                                m.UserId == userId &&
                                m.IsActive &&
                                !m.IsDeleted &&
-                               (m.MemberRole == OrganizationMemberRole.CompanyManager ||
-                                m.MemberRole == OrganizationMemberRole.LocationManager));
+                               (m.MemberRole == OrganizationMemberRole.CompanyManager));
         }
 
         private async Task<bool> HasPermissionForOrganization(Guid organizationId, Guid userId,

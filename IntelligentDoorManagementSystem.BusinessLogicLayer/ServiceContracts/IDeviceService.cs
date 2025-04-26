@@ -26,4 +26,7 @@ public interface IDeviceService : IBaseService<Device, DeviceDetailResponse, Cre
     Task<BaseResponse<List<GateDetailResponse>>> GetAllActiveGatesAsync(CancellationToken cancellationToken = default);
     Task EnableDevicesAndGatesAsync(Company company);
     Task DisableDevicesAndGatesAsync(Order order);
+    Task<BaseResponse<DeviceDetailResponse>> ConfirmDeviceInstallationAsync(Guid deviceId);
+    Task<BaseResponse<DeviceDetailResponse>> RestoreDeviceFromMaintenanceAsync(Guid deviceId);
+    Task<BaseResponse<DeviceDetailResponse>> MoveDeviceToMaintenanceAsync(Guid deviceId);
 }

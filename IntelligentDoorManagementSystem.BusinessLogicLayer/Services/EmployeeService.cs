@@ -483,7 +483,7 @@ public class EmployeeService : IEmployeeService
             var gate = await gateRepository.GetQueryable()
                 .Include(g => g.RoomGates.Where(rg => !rg.IsDeleted))
                 .ThenInclude(rg => rg.Room)
-                .FirstOrDefaultAsync(g => g.Id == gateId);
+                .FirstOrDefaultAsync(g => g.Id == gateId && g.Status == GateStatus.ACTIVE && g.IsDeleted);
 
             if (gate == null)
             {

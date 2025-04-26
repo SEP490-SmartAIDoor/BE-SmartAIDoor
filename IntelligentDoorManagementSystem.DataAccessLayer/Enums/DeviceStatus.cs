@@ -6,5 +6,6 @@ public enum DeviceStatus
     INSTALLED,
     MAINTENANCE,
     INACTIVE,
-    OUTOFSTOCK
+    PENDING_REQUEST,
+    PENDING_INSTALLATION
 }

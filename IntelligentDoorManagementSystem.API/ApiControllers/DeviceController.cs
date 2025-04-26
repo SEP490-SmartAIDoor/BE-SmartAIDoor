@@ -261,6 +261,65 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
             return StatusCode(500, BaseResponse<DeviceDetailResponse>.ErrorResult("Internal server error"));
         }
     }
+    
+    [HttpPut("{id}/confirm-installation")]
+    [Authorize(Roles = "ADMIN,CUSTOMER")]
+    public async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> ConfirmDeviceInstallation(
+        Guid id)
+    {
+        try
+        {
+            var response = await _deviceService.ConfirmDeviceInstallationAsync(id);
+
+            if (!response.Success)
+                return BadRequest(response);
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error confirming installation for device with ID {Id}", id);
+            return StatusCode(500, BaseResponse<DeviceDetailResponse>.ErrorResult("Internal server error"));
+        }
+    }
+    
+    [HttpPut("{id}/maintenance")]
+    public async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> MoveToMaintenance(Guid id)
+    {
+        try
+        {
+            var result = await _deviceService.MoveDeviceToMaintenanceAsync(id);
+
+            if (!result.Success)
+                return BadRequest(result);
+
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error confirming maintenance for device with ID {Id}", id);
+            return StatusCode(500, BaseResponse<DeviceDetailResponse>.ErrorResult("Internal server error"));
+        }
+    }
+
+    [HttpPut("{id}/restore-maintenance")]
+    public async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> RestoreFromMaintenance(Guid id)
+    {
+        try
+        {
+            var result = await _deviceService.RestoreDeviceFromMaintenanceAsync(id);
+
+            if (!result.Success)
+                return BadRequest(result);
+
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error restore maintenance for device with ID {Id}", id);
+            return StatusCode(500, BaseResponse<DeviceDetailResponse>.ErrorResult("Internal server error"));
+        }
+    }
 
     [HttpPost("{id}/batch/gate")]
     [Authorize(Roles = "CUSTOMER")]

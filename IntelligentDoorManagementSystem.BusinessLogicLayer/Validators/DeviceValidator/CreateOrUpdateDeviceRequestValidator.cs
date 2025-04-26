@@ -37,8 +37,11 @@ public class CreateOrUpdateDeviceRequestValidator : AbstractValidator<CreateOrUp
             .Must(status => !status.HasValue ||
                             (status.HasValue && (status.Value == DeviceStatus.AVAILABLE
                                                  || status.Value == DeviceStatus.INSTALLED
-                                                 || status.Value == DeviceStatus.MAINTENANCE)))
-            .WithMessage("Trạng thái phải là AVAILABLE, INSTALLED, hoặc MAINTENANCE")
+                                                 || status.Value == DeviceStatus.MAINTENANCE
+                                                 || status.Value == DeviceStatus.PENDING_INSTALLATION
+                                                 || status.Value == DeviceStatus.INACTIVE
+                                                 || status.Value == DeviceStatus.PENDING_REQUEST)))
+            .WithMessage("Trạng thái phải là Có sẵn, Chờ yêu cầu, Chờ lắp đặt, Đã lắp đặt, hoặc Đang bảo trì")
             .When(x => x.Status.HasValue);
     }
 }

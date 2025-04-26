@@ -23,7 +23,7 @@ public class CreateOrUpdateDeviceRequestValidator : AbstractValidator<CreateOrUp
 
         RuleFor(x => x.ManufactureDate)
             .NotEmpty().WithMessage("Ngày sản xuất là bắt buộc")
-            .LessThanOrEqualTo(DateTime.UtcNow).WithMessage("Ngày sản xuất không thể ở tương lai");
+            .LessThanOrEqualTo(DateTime.Now).WithMessage("Ngày sản xuất không thể ở tương lai");
 
         RuleFor(x => x.Manufacturer)
             .NotEmpty().WithMessage("Nhà sản xuất là bắt buộc")

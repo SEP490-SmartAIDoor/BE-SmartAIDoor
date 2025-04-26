@@ -140,7 +140,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     return BaseResponse<OrderResponse>.ErrorResult("Công ty không hợp lệ.");
 
                 var activeOrders = company.Orders
-                    .Where(o => o.OrderStatus == OrderStatus.COMPLETED && o.EndDate > DateTime.UtcNow)
+                    .Where(o => o.OrderStatus == OrderStatus.COMPLETED && o.EndDate > DateTime.Now)
                     .OrderByDescending(o => o.EndDate)
                     .ToList();
 
@@ -165,7 +165,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                 if (activeOrders.Any())
                 {
                     var latestActive = activeOrders.First();
-                    var remainingDays = (latestActive.EndDate.Value - DateTime.UtcNow).TotalDays;
+                    var remainingDays = (latestActive.EndDate.Value - DateTime.Now).TotalDays;
 
                     if (remainingDays > 7)
                         return BaseResponse<OrderResponse>.ErrorResult(
@@ -176,7 +176,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     _unitOfWork.GetRepositoryByEntity<Order>().Update(latestActive);
 
                     var totalPriceRenew = mobileMaintenancePrice + cloudPrice + (employeePrice * totalMaxEmployees);
-                    var startDate = DateTime.UtcNow;
+                    var startDate = DateTime.Now;
                     var endDate = startDate.AddMonths(subscriptions.Max(s => s.DurationMonths));
 
                     var renewOrder = new Order
@@ -191,8 +191,8 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                         OrderStatus = OrderStatus.PENDING,
                         CreatedBy = userPersonName,
                         LastUpdatedBy = userPersonName,
-                        CreatedDate = DateTime.UtcNow,
-                        LastUpdatedDate = DateTime.UtcNow,
+                        CreatedDate = DateTime.Now,
+                        LastUpdatedDate = DateTime.Now,
                         StartDate = startDate,
                         EndDate = endDate,
                         OrderType = OrderType.RENEW,
@@ -253,7 +253,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                         totalPriceRenew = mobileMaintenancePrice + cloudPrice + (employeePrice * newMaxEmployees);
                     }
 
-                    var startDate = DateTime.UtcNow;
+                    var startDate = DateTime.Now;
                     var endDate = startDate.AddMonths(subscriptions.Max(s => s.DurationMonths));
 
                     var renewOrder = new Order
@@ -268,8 +268,8 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                         OrderStatus = OrderStatus.PENDING,
                         CreatedBy = userPersonName,
                         LastUpdatedBy = userPersonName,
-                        CreatedDate = DateTime.UtcNow,
-                        LastUpdatedDate = DateTime.UtcNow,
+                        CreatedDate = DateTime.Now,
+                        LastUpdatedDate = DateTime.Now,
                         StartDate = startDate,
                         EndDate = endDate,
                         OrderType = OrderType.RENEW,
@@ -300,7 +300,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                 }
 
                 var totalPrice = subscriptions.Sum(s => s.BasePrice);
-                var startDateNew = DateTime.UtcNow;
+                var startDateNew = DateTime.Now;
                 var endDateNew = startDateNew.AddMonths(subscriptions.Max(s => s.DurationMonths));
 
                 var newOrder = new Order
@@ -315,8 +315,8 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     OrderStatus = OrderStatus.PENDING,
                     CreatedBy = userPersonName,
                     LastUpdatedBy = userPersonName,
-                    CreatedDate = DateTime.UtcNow,
-                    LastUpdatedDate = DateTime.UtcNow,
+                    CreatedDate = DateTime.Now,
+                    LastUpdatedDate = DateTime.Now,
                     StartDate = startDateNew,
                     EndDate = endDateNew,
                     OrderType = OrderType.NEW,
@@ -368,7 +368,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     return BaseResponse<OrderResponse>.ErrorResult("Công ty không hợp lệ.");
 
                 var activeOrders = company.Orders
-                    .Where(o => o.OrderStatus == OrderStatus.COMPLETED && o.EndDate > DateTime.UtcNow)
+                    .Where(o => o.OrderStatus == OrderStatus.COMPLETED && o.EndDate > DateTime.Now)
                     .OrderByDescending(o => o.EndDate)
                     .ToList();
 
@@ -393,7 +393,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
 
                 if (!activeOrders.Any())
                 {
-                    var startDate = DateTime.UtcNow;
+                    var startDate = DateTime.Now;
                     var endDate = startDate.AddMonths(subscriptions.Max(s => s.DurationMonths));
 
                     var newOrder = new Order
@@ -408,8 +408,8 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                         OrderStatus = OrderStatus.PENDING,
                         CreatedBy = userPersonName,
                         LastUpdatedBy = userPersonName,
-                        CreatedDate = DateTime.UtcNow,
-                        LastUpdatedDate = DateTime.UtcNow,
+                        CreatedDate = DateTime.Now,
+                        LastUpdatedDate = DateTime.Now,
                         StartDate = startDate,
                         EndDate = endDate,
                         OrderType = OrderType.NEW,
@@ -441,7 +441,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                 if (latestOrder?.EndDate == null)
                     return BaseResponse<OrderResponse>.ErrorResult("Không xác định được hạn cũ để gia hạn.");
 
-                var remainingDays = (latestOrder.EndDate.Value - DateTime.UtcNow).TotalDays;
+                var remainingDays = (latestOrder.EndDate.Value - DateTime.Now).TotalDays;
                 if (remainingDays > 7)
                     return BaseResponse<OrderResponse>.ErrorResult(
                         "Công ty đã có gói đăng ký hoạt động (còn hơn 7 ngày). " +
@@ -451,7 +451,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                 _unitOfWork.GetRepositoryByEntity<Order>().Update(latestOrder);
 
                 var totalSubscriptionPrice = totalPrice - (totalDevices * devicePrice);
-                var startDateRenew = DateTime.UtcNow;
+                var startDateRenew = DateTime.Now;
                 var endDateRenew = startDateRenew.AddMonths(subscriptions.Max(s => s.DurationMonths));
 
                 var renewOrder = new Order
@@ -466,8 +466,8 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     OrderStatus = OrderStatus.PENDING,
                     CreatedBy = userPersonName,
                     LastUpdatedBy = userPersonName,
-                    CreatedDate = DateTime.UtcNow,
-                    LastUpdatedDate = DateTime.UtcNow,
+                    CreatedDate = DateTime.Now,
+                    LastUpdatedDate = DateTime.Now,
                     StartDate = startDateRenew,
                     EndDate = endDateRenew,
                     OrderType = OrderType.RENEW,
@@ -947,7 +947,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
 
         protected virtual async Task<string> GenerateOrderCodeAsync(string entityPrefix)
         {
-            var now = DateTime.UtcNow;
+            var now = DateTime.Now;
             var today = now.Date;
             var tomorrow = today.AddDays(1);
 

@@ -58,7 +58,7 @@ public class EmployeeService : IEmployeeService
         var orgMemberRepository = _unitOfWork.GetRepositoryByEntity<OrganizationMember>();
         var currentUserId = GetCurrentUserId();
         var isAdmin = await IsUserAdmin();
-        var currentTime = DateTime.UtcNow;
+        var currentTime = DateTime.Now;
         var company = await companyRepository.GetQueryable()
             .AsNoTracking()
             .Include(c => c.Organization)
@@ -305,7 +305,7 @@ public class EmployeeService : IEmployeeService
         employee.Id = Guid.NewGuid();
         employee.CustomerID = currentUserId;
         employee.EmployeeLoginCode = GenerateEmployeeLoginCode();
-        employee.CreatedDate = DateTime.UtcNow;
+        employee.CreatedDate = DateTime.Now;
         employee.IsDeleted = false;
 
         await empRepo.AddAsync(employee);
@@ -393,7 +393,7 @@ public class EmployeeService : IEmployeeService
         }
 
         _mapper.Map(request, employee);
-        employee.LastUpdatedDate = DateTime.UtcNow;
+        employee.LastUpdatedDate = DateTime.Now;
         employeeRepository.UpdateAsync(employee);
         await _unitOfWork.SaveChangesAsync();
         var response = _mapper.Map<EmployeeDetailResponse>(employee);
@@ -615,8 +615,8 @@ public class EmployeeService : IEmployeeService
                 GateID = gateId,
                 AccessGranted = accessGranted,
                 AccessType = accessType,
-                Timestamp = DateTime.UtcNow,
-                CreatedDate = DateTime.UtcNow
+                Timestamp = DateTime.Now,
+                CreatedDate = DateTime.Now
             };
 
             await accessLogRepository.AddAsync(accessLog);
@@ -737,7 +737,7 @@ public class EmployeeService : IEmployeeService
                 .ToListAsync();
 
             int processedCount = 0;
-            DateTime currentUtcTime = DateTime.UtcNow;
+            DateTime currentUtcTime = DateTime.Now;
 
             using var httpClient = new HttpClient();
             httpClient.Timeout = TimeSpan.FromSeconds(30);
@@ -953,8 +953,8 @@ public class EmployeeService : IEmployeeService
                                     Quality = FaceQuality.Unknown,
                                     IsTrainedInModel = false,
                                     Status = FaceStatus.WaitingApproval,
-                                    ValidFrom = DateTime.UtcNow,
-                                    ValidTo = DateTime.UtcNow.AddYears(10),
+                                    ValidFrom = DateTime.Now,
+                                    ValidTo = DateTime.Now.AddYears(10),
                                     CreatedDate = currentUtcTime
                                 };
 

@@ -31,7 +31,7 @@ public class VnPayService : IVnPayService
     public async Task<string> CreatePaymentUrl(VnpayPaymentRequest model, HttpContext context)
     {
         var timeZoneById = TimeZoneInfo.FindSystemTimeZoneById(_configuration["TimeZoneId"]);
-        var timeNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, timeZoneById);
+        var timeNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.Now, timeZoneById);
         var pay = new VnPayLibrary();
         var urlCallBack = _configuration["Vnpay:PaymentBackReturnUrl"];
         var order = await _unitOfWork.GetRepositoryByEntity<Order>()
@@ -54,7 +54,7 @@ public class VnPayService : IVnPayService
             if (payment.Status == PaymentStatus.FAILED)
             {
                 payment.Status = PaymentStatus.PENDING;
-                payment.LastUpdatedDate = DateTime.UtcNow;
+                payment.LastUpdatedDate = DateTime.Now;
 
                 _unitOfWork.GetRepositoryByEntity<Payment>().Update(payment);
                 await _unitOfWork.SaveChangesAsync();
@@ -73,7 +73,7 @@ public class VnPayService : IVnPayService
                 PersonName = userPersonName,
                 Status = PaymentStatus.PENDING,
                 Method = PaymentMethod.VNPAY,
-                CreatedDate = DateTime.UtcNow
+                CreatedDate = DateTime.Now
             };
 
             await _unitOfWork.GetRepositoryByEntity<Payment>().AddAsync(payment);
@@ -127,7 +127,7 @@ public class VnPayService : IVnPayService
 
     protected virtual async Task<string> GeneratePaymentCode(string entityPrefix)
     {
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
         var today = now.Date;
         var tomorrow = today.AddDays(1);
         var transactionCount = await _unitOfWork.GetRepositoryByEntity<Payment>()

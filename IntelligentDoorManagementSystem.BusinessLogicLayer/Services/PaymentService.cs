@@ -218,7 +218,7 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
             var userPersonName = await GetUserPersonName(existingPayment.UserId.ToString());
 
             existingPayment.Status = PaymentStatus.PENDING;
-            existingPayment.LastUpdatedDate = DateTime.UtcNow;
+            existingPayment.LastUpdatedDate = DateTime.Now;
 
             _unitOfWork.GetRepositoryByEntity<Payment>().Update(existingPayment);
             await _unitOfWork.SaveChangesAsync();
@@ -361,14 +361,14 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
 
     protected virtual string GeneratePaymentCode(string entityPrefix, int length = 6)
     {
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
         var sequence = Guid.NewGuid().ToString().Substring(0, length);
         return $"{entityPrefix}-{now:ddMMyyyy}-{sequence}";
     }
 
     protected virtual string GenerateInvoiceCode()
     {
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
         var datePart = now.ToString("yyyyMMdd");
         var uniquePart = Guid.NewGuid().ToString("N").Substring(0, 6).ToUpper();
         return $"INV-{datePart}-{uniquePart}";

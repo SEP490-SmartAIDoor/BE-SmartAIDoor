@@ -301,12 +301,13 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
     {
         try
         {
+            await InvalidateCache(GetAllItemsCacheKey());
+            var cacheKey = GetItemCacheKey(id);
             if (!IsUserAdmin() && !IsUserCustomer())
             {
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Không có quyền truy cập thiết bị");
             }
 
-            var cacheKey = GetItemCacheKey(id);
             var device = await GetFromCacheOrDatabase<DeviceDetailResponse>(
                 cacheKey,
                 async () =>
@@ -888,13 +889,13 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
     {
         try
         {
+            await InvalidatePagedCache();
+            var cacheKey = GetPagedCacheKey(pageIndex, pageSize, filter?.ToString(), orderBy, searchTerm);
             if (!IsUserAdmin())
             {
                 return BaseListResponse<DeviceDetailResponse>.ErrorResult(
                     "Chỉ ADMIN mới có thể xem danh sách thiết bị");
             }
-
-            var cacheKey = GetPagedCacheKey(pageIndex, pageSize, filter?.ToString(), orderBy, searchTerm);
 
             var pagedResult = await GetFromCacheOrDatabase<BaseListResponse<DeviceDetailResponse>>(
                 cacheKey,
@@ -1019,6 +1020,18 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             if (requests == null || !requests.Any())
                 throw new ArgumentNullException(nameof(requests), "Danh sách thiết bị không được để trống");
 
+            var invalidStatusRequests = requests
+                .Select((req, index) => new { req, index })
+                .Where(x => x.req.Status.HasValue && x.req.Status != DeviceStatus.AVAILABLE)
+                .Select(x => x.index + 1)
+                .ToList();
+
+            if (invalidStatusRequests.Any())
+            {
+                return BaseResponse<List<DeviceDetailResponse>>.ErrorResult(
+                    $"Thiết bị mới phải ở trạng thái có sẵn");
+            }
+
             var allErrors = new Dictionary<int, List<string>>();
             for (int i = 0; i < requests.Count; i++)
             {
@@ -1048,7 +1061,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             if (duplicateSerials.Any())
             {
                 return BaseResponse<List<DeviceDetailResponse>>.ErrorResult(
-                    $"Có số sê-ri trùng lặp trong danh sách: {string.Join(", ", duplicateSerials)}");
+                    $"Có số sê-ri trùng lặp trong danh sách");
             }
 
             var serialNumbers = requests.Select(r => r.SerialNumber).ToList();
@@ -1060,7 +1073,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             if (existingSerials.Any())
             {
                 return BaseResponse<List<DeviceDetailResponse>>.ErrorResult(
-                    $"Thiết bị với số sê-ri đã tồn tại: {string.Join(", ", existingSerials)}");
+                    $"Thiết bị với số sê-ri đã tồn tại, vui lòng nhập số sê-ri khác");
             }
 
             var adminUser = await GetAdminUser();
@@ -1086,6 +1099,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 device.CreatedDate = now;
                 device.CreatedBy = adminRoleName;
                 device.UserID = adminUser.Id;
+                device.Status = DeviceStatus.AVAILABLE;
                 devices.Add(device);
             }
 
@@ -1152,10 +1166,41 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             if (device == null)
                 return BaseResponse<DeviceDetailResponse>.ErrorResult("Không tìm thấy thiết bị");
 
-            if (device.Status == DeviceStatus.INSTALLED && request.Status == DeviceStatus.AVAILABLE)
+            if (device.UserDevices != null && device.UserDevices.Any(ud => !ud.IsDeleted))
             {
                 return BaseResponse<DeviceDetailResponse>.ErrorResult(
-                    "Không thể chuyển thiết bị từ trạng thái 'Đã lắp đặt' sang 'Có sẵn'. Thiết bị đã được phân công cho khách hàng.");
+                    "Không thể cập nhật thiết bị đã được phân công cho khách hàng. Vui lòng gỡ bỏ phân công trước khi cập nhật.");
+            }
+
+            var currentStatus = device.Status;
+            bool isSpecialStatus = (currentStatus == DeviceStatus.INSTALLED ||
+                                    currentStatus == DeviceStatus.PENDING_INSTALLATION ||
+                                    currentStatus == DeviceStatus.PENDING_REQUEST);
+
+            if (request.Status.HasValue && isSpecialStatus)
+            {
+                if (request.Status.Value != currentStatus)
+                {
+                    if (currentStatus == DeviceStatus.INSTALLED)
+                        return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                            "Không thể thay đổi trạng thái của thiết bị đã được lắp đặt");
+
+                    if (currentStatus == DeviceStatus.PENDING_INSTALLATION)
+                        return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                            "Không thể thay đổi trạng thái của thiết bị đang trong quá trình lắp đặt");
+
+                    if (currentStatus == DeviceStatus.PENDING_REQUEST)
+                        return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                            "Không thể thay đổi trạng thái của thiết bị đã được phân công");
+                }
+            }
+            else if (request.Status.HasValue && !isSpecialStatus)
+            {
+                if (!IsValidStatusTransition(device.Status, request.Status.Value))
+                {
+                    return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                        $"Không thể chuyển trạng thái từ {device.Status} sang {request.Status.Value}");
+                }
             }
 
             if (device.SerialNumber != request.SerialNumber &&
@@ -1173,6 +1218,11 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             }
 
             _mapper.Map(request, device);
+
+            if (isSpecialStatus)
+            {
+                device.Status = currentStatus;
+            }
 
             device.LastUpdatedDate = GetLocalTime();
             device.LastUpdatedBy = await GetAdminRoleName();
@@ -1194,6 +1244,241 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         {
             _logger.LogError(ex, "Lỗi cập nhật thiết bị với {Id}", id);
             return BaseResponse<DeviceDetailResponse>.ErrorResult("Lỗi khi cập nhật thiết bị");
+        }
+    }
+
+    public async Task<BaseResponse<DeviceDetailResponse>> ConfirmDeviceInstallationAsync(Guid deviceId)
+    {
+        try
+        {
+            if (!IsUserAdmin())
+            {
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Chỉ ADMIN mới có thể xác nhận lắp đặt thiết bị");
+            }
+
+            var device = await _repository.GetQueryable()
+                .FirstOrDefaultAsync(d => d.Id == deviceId && !d.IsDeleted);
+
+            if (device == null)
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Không tìm thấy thiết bị");
+
+            if (device.Status != DeviceStatus.PENDING_INSTALLATION)
+                return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                    "Chỉ thiết bị ở trạng thái chờ lắp đặt mới có thể xác nhận lắp đặt");
+
+            device.Status = DeviceStatus.INSTALLED;
+            device.LastUpdatedDate = GetLocalTime();
+            device.LastUpdatedBy = await GetAdminRoleName();
+
+            await _repository.UpdateAsync(device);
+
+            var adminUser = await GetAdminUser();
+            if (adminUser != null && device.UserID != adminUser.Id)
+            {
+                var customerDevice = await _repository.GetQueryable()
+                    .FirstOrDefaultAsync(d => d.SerialNumber == device.SerialNumber &&
+                                              d.UserID != adminUser.Id &&
+                                              !d.IsDeleted);
+                if (customerDevice != null)
+                {
+                    customerDevice.Status = DeviceStatus.INSTALLED;
+                    customerDevice.LastUpdatedDate = GetLocalTime();
+                    customerDevice.LastUpdatedBy = await GetAdminRoleName();
+                    await _repository.UpdateAsync(customerDevice);
+                    await InvalidateCache(GetItemCacheKey(customerDevice.Id));
+                }
+            }
+
+            var result = await _unitOfWork.SaveChangesAsync();
+            if (!result)
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Lỗi khi xác nhận lắp đặt thiết bị");
+
+            await InvalidateCache(GetAllItemsCacheKey());
+            await InvalidateCache(GetItemCacheKey(deviceId));
+            await InvalidatePagedCache();
+
+            var updatedDevice = await GetByIdAsync(deviceId);
+            return BaseResponse<DeviceDetailResponse>.SuccessResult(
+                updatedDevice.Data,
+                "Xác nhận lắp đặt thiết bị thành công"
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi xác nhận lắp đặt thiết bị với ID {Id}", deviceId);
+            return BaseResponse<DeviceDetailResponse>.ErrorResult("Lỗi khi xác nhận lắp đặt thiết bị");
+        }
+    }
+
+    public async Task<BaseResponse<DeviceDetailResponse>> MoveDeviceToMaintenanceAsync(Guid deviceId)
+    {
+        try
+        {
+            if (!IsUserAdmin())
+            {
+                return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                    "Chỉ ADMIN mới có thể chuyển thiết bị sang chế độ bảo trì");
+            }
+
+            var device = await _repository.GetQueryable()
+                .FirstOrDefaultAsync(d => d.Id == deviceId && !d.IsDeleted);
+
+            if (device == null)
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Không tìm thấy thiết bị");
+
+            if (device.Status != DeviceStatus.INSTALLED && device.Status != DeviceStatus.AVAILABLE)
+                return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                    "Chỉ thiết bị đã lắp đặt hoặc có sẵn mới có thể chuyển sang chế độ bảo trì");
+
+            var previousStatus = device.Status;
+            device.Status = DeviceStatus.MAINTENANCE;
+            device.LastUpdatedDate = GetLocalTime();
+            device.LastUpdatedBy = await GetAdminRoleName();
+
+            await _repository.UpdateAsync(device);
+
+            var adminUser = await GetAdminUser();
+            if (adminUser != null)
+            {
+                var customerDevices = await _repository.GetQueryable()
+                    .Where(d => d.SerialNumber == device.SerialNumber &&
+                                d.UserID != adminUser.Id &&
+                                !d.IsDeleted)
+                    .ToListAsync();
+
+                foreach (var customerDevice in customerDevices)
+                {
+                    customerDevice.Status = DeviceStatus.MAINTENANCE;
+                    customerDevice.LastUpdatedDate = GetLocalTime();
+                    customerDevice.LastUpdatedBy = await GetAdminRoleName();
+
+                    await _repository.UpdateAsync(customerDevice);
+                    await InvalidateCache(GetItemCacheKey(customerDevice.Id));
+
+                    var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
+                    var notification = new Notification
+                    {
+                        UserId = customerDevice.UserID,
+                        Title = "Thiết bị chuyển đang trong quá trình bảo trì",
+                        Message =
+                            $"Thiết bị {customerDevice.DeviceName} (Số sê-ri: {customerDevice.SerialNumber}) đã được chuyển sang chế độ bảo trì. Chúng tôi thành thật xin lỗi vì sự bất tiện này, mong quý khách thông cảm.",
+                        CreatedDate = GetLocalTime(),
+                        IsRead = false,
+                        EndDate = DateTime.Now.AddDays(7)
+                    };
+                    await notificationRepo.AddAsync(notification);
+                }
+            }
+
+            var result = await _unitOfWork.SaveChangesAsync();
+            if (!result)
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Lỗi khi chuyển thiết bị sang chế độ bảo trì");
+
+            await InvalidateCache(GetAllItemsCacheKey());
+            await InvalidateCache(GetItemCacheKey(deviceId));
+            await InvalidatePagedCache();
+
+            var updatedDevice = await GetByIdAsync(deviceId);
+            return BaseResponse<DeviceDetailResponse>.SuccessResult(
+                updatedDevice.Data,
+                "Chuyển thiết bị sang chế độ bảo trì thành công"
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi chuyển thiết bị sang chế độ bảo trì với ID {Id}", deviceId);
+            return BaseResponse<DeviceDetailResponse>.ErrorResult("Lỗi khi chuyển thiết bị sang chế độ bảo trì");
+        }
+    }
+
+    public async Task<BaseResponse<DeviceDetailResponse>> RestoreDeviceFromMaintenanceAsync(Guid deviceId)
+    {
+        try
+        {
+            if (!IsUserAdmin())
+            {
+                return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                    "Chỉ ADMIN mới có thể khôi phục thiết bị từ chế độ bảo trì");
+            }
+
+            var device = await _repository.GetQueryable()
+                .FirstOrDefaultAsync(d => d.Id == deviceId && !d.IsDeleted);
+
+            if (device == null)
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Không tìm thấy thiết bị");
+
+            if (device.Status != DeviceStatus.MAINTENANCE)
+                return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                    "Chỉ thiết bị đang bảo trì mới có thể được khôi phục");
+
+            DeviceStatus newStatus = DeviceStatus.INSTALLED; //
+
+            var wasInstalled = await _unitOfWork.GetRepositoryByEntity<GateDevice>().GetQueryable()
+                .AnyAsync(gd => gd.DeviceID == deviceId && !gd.IsDeleted);
+
+            if (wasInstalled)
+            {
+                newStatus = DeviceStatus.INSTALLED;
+            }
+
+            device.Status = newStatus;
+            device.LastUpdatedDate = GetLocalTime();
+            device.LastUpdatedBy = await GetAdminRoleName();
+
+            await _repository.UpdateAsync(device);
+
+
+            var adminUser = await GetAdminUser();
+            if (adminUser != null)
+            {
+                var customerDevices = await _repository.GetQueryable()
+                    .Where(d => d.SerialNumber == device.SerialNumber &&
+                                d.UserID != adminUser.Id &&
+                                !d.IsDeleted)
+                    .ToListAsync();
+
+                foreach (var customerDevice in customerDevices)
+                {
+                    customerDevice.Status = newStatus;
+                    customerDevice.LastUpdatedDate = GetLocalTime();
+                    customerDevice.LastUpdatedBy = await GetAdminRoleName();
+
+                    await _repository.UpdateAsync(customerDevice);
+                    await InvalidateCache(GetItemCacheKey(customerDevice.Id));
+
+                    var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
+                    var notification = new Notification
+                    {
+                        UserId = customerDevice.UserID,
+                        Title = "Thiết bị đã được khôi phục",
+                        Message =
+                            $"Thiết bị {customerDevice.DeviceName} (Số sê-ri: {customerDevice.SerialNumber}) đã được khôi phục từ chế độ bảo trì và sẵn sàng sử dụng.",
+                        CreatedDate = GetLocalTime(),
+                        IsRead = false,
+                        EndDate = DateTime.Now.AddDays(7)
+                    };
+                    await notificationRepo.AddAsync(notification);
+                }
+            }
+
+            var result = await _unitOfWork.SaveChangesAsync();
+            if (!result)
+                return BaseResponse<DeviceDetailResponse>.ErrorResult("Lỗi khi khôi phục thiết bị từ chế độ bảo trì");
+
+            await InvalidateCache(GetAllItemsCacheKey());
+            await InvalidateCache(GetItemCacheKey(deviceId));
+            await InvalidatePagedCache();
+
+            var updatedDevice = await GetByIdAsync(deviceId);
+            return BaseResponse<DeviceDetailResponse>.SuccessResult(
+                updatedDevice.Data,
+                "Khôi phục thiết bị từ chế độ bảo trì thành công"
+            );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi khôi phục thiết bị từ chế độ bảo trì với ID {Id}", deviceId);
+            return BaseResponse<DeviceDetailResponse>.ErrorResult("Lỗi khi khôi phục thiết bị từ chế độ bảo trì");
         }
     }
 
@@ -1306,17 +1591,39 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             List<Device> devicesToAssign = new List<Device>();
             var assignedDeviceDetails = new List<DeviceAssignmentDetailsForEmail>();
 
+            foreach (var request in requests)
+            {
+                var device = await deviceRepo.GetQueryable()
+                    .FirstOrDefaultAsync(d => d.Id == request.DeviceId && d.UserID == adminUser.Id && !d.IsDeleted);
+
+                if (device == null)
+                {
+                    return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                        $"Không tìm thấy thiết bị với ID {request.DeviceId}");
+                }
+
+                if (device.Status == DeviceStatus.PENDING_REQUEST ||
+                    device.Status == DeviceStatus.PENDING_INSTALLATION ||
+                    device.Status == DeviceStatus.INSTALLED)
+                {
+                    return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                        $"Không thể phân công thiết bị ở trạng thái {device.Status}");
+                }
+
+                if (device.Status == DeviceStatus.INACTIVE ||
+                    device.Status == DeviceStatus.MAINTENANCE)
+                {
+                    return BaseResponse<DeviceDetailResponse>.ErrorResult(
+                        $"Không thể phân công thiết bị ở trạng thái {device.Status}");
+                }
+            }
+
             await _unitOfWork.ExecuteInTransactionAsync(async () =>
             {
                 foreach (var request in requests)
                 {
                     var device = await deviceRepo.GetQueryable()
                         .FirstOrDefaultAsync(d => d.Id == request.DeviceId && d.UserID == adminUser.Id && !d.IsDeleted);
-
-                    if (device == null)
-                    {
-                        throw new Exception($"Không tìm thấy thiết bị với ID {request.DeviceId}");
-                    }
 
                     var customerDevice = await deviceRepo.GetQueryable()
                         .FirstOrDefaultAsync(d => d.SerialNumber == device.SerialNumber &&
@@ -1335,7 +1642,7 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                             Manufacturer = device.Manufacturer,
                             Model = device.Model,
                             ManufactureDate = device.ManufactureDate,
-                            Status = DeviceStatus.INSTALLED,
+                            Status = DeviceStatus.PENDING_REQUEST,
                             CreatedBy = adminRoleName,
                             CreatedDate = now,
                             Code = device.Code,
@@ -1347,13 +1654,13 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     {
                         customerDevice.LastUpdatedDate = now;
                         customerDevice.LastUpdatedBy = adminRoleName;
-                        customerDevice.Status = DeviceStatus.INSTALLED;
+                        customerDevice.Status = DeviceStatus.PENDING_REQUEST;
                         await deviceRepo.UpdateAsync(customerDevice);
                     }
 
                     device.LastUpdatedDate = now;
                     device.LastUpdatedBy = adminRoleName;
-                    device.Status = DeviceStatus.INSTALLED;
+                    device.Status = DeviceStatus.PENDING_REQUEST;
                     await deviceRepo.UpdateAsync(device);
 
                     var userDevice = await userDeviceRepo.GetQueryable()
@@ -1551,7 +1858,8 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                         $"Thiết bị {device.DeviceName} thuộc về công ty khác. Không thể phân công thiết bị giữa các phòng của các công ty khác nhau.");
                 }
 
-                if (device.Status == DeviceStatus.MAINTENANCE || device.Status == DeviceStatus.INACTIVE)
+                if (device.Status == DeviceStatus.INACTIVE ||
+                    device.Status == DeviceStatus.MAINTENANCE)
                 {
                     return BaseResponse<DeviceDetailResponse>.ErrorResult(
                         $"Thiết bị {device.DeviceName} đang ở trạng thái {device.Status} và không thể được lắp đặt");
@@ -1626,10 +1934,29 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                     };
                     await deviceAssignmentRepo.AddAsync(newAssignment);
 
-                    device.Status = DeviceStatus.INSTALLED;
+                    device.Status = DeviceStatus.PENDING_INSTALLATION;
                     device.LastUpdatedDate = now;
                     device.LastUpdatedBy = userPersonName;
                     await _repository.UpdateAsync(device);
+
+                    var adminUser = await GetAdminUser();
+                    if (adminUser != null)
+                    {
+                        var adminDevice = await _repository.GetQueryable()
+                            .FirstOrDefaultAsync(d => d.SerialNumber == device.SerialNumber &&
+                                                      d.UserID == adminUser.Id &&
+                                                      !d.IsDeleted);
+
+                        if (adminDevice != null)
+                        {
+                            adminDevice.Status = DeviceStatus.PENDING_INSTALLATION;
+                            adminDevice.LastUpdatedDate = now;
+                            adminDevice.LastUpdatedBy = userPersonName;
+                            await _repository.UpdateAsync(adminDevice);
+
+                            await InvalidateCache(GetItemCacheKey(adminDevice.Id));
+                        }
+                    }
                 }
 
                 await _unitOfWork.SaveChangesAsync();
@@ -1653,9 +1980,9 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 var notification = new Notification
                 {
                     UserId = adminUser.Id,
-                    Title = "Phân công thiết bị hoàn tất",
+                    Title = "Yêu cầu lắp đặt thiết bị",
                     Message =
-                        $"Đã phân công thiết bị {deviceNamesStr} cho cổng {gateBasicInfo.Gate.GateName} tại phòng {roomGateInfo.RoomNumber}, tầng {roomGateInfo.Floor}, {roomGateInfo.Address}, {roomGateInfo.District}, {roomGateInfo.City}, bắt đầu từ ngày {startDate:dd/MM/yyyy}.",
+                        $"Khách hàng đã lắp đặt thiết bị {deviceNamesStr} cho cổng {gateBasicInfo.Gate.GateName} tại phòng {roomGateInfo.RoomNumber}, tầng {roomGateInfo.Floor}, {roomGateInfo.Address}, {roomGateInfo.District}, {roomGateInfo.City}, bắt đầu từ ngày {startDate:dd/MM/yyyy}.",
                     CreatedDate = GetLocalTime(),
                     IsRead = false,
                     EndDate = now.AddDays(7)
@@ -1758,14 +2085,28 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
                 deviceAssignment.LastUpdatedBy = userPersonName;
                 await deviceAssignmentRepo.UpdateAsync(deviceAssignment);
 
-                device.Status = DeviceStatus.AVAILABLE;
+                device.Status = DeviceStatus.PENDING_REQUEST;
                 device.LastUpdatedDate = now;
                 device.LastUpdatedBy = userPersonName;
                 await _repository.UpdateAsync(device);
 
                 var adminUser = await GetAdminUser();
-                if (adminUser != null && roomGateInfo != null)
+                if (adminUser != null)
                 {
+                    var adminDevice = await _repository.GetQueryable()
+                        .FirstOrDefaultAsync(d => d.SerialNumber == device.SerialNumber &&
+                                                  d.UserID == adminUser.Id &&
+                                                  !d.IsDeleted);
+
+                    if (adminDevice != null)
+                    {
+                        adminDevice.Status = DeviceStatus.PENDING_REQUEST;
+                        adminDevice.LastUpdatedDate = now;
+                        adminDevice.LastUpdatedBy = userPersonName;
+                        await _repository.UpdateAsync(adminDevice);
+                        await InvalidateCache(GetItemCacheKey(adminDevice.Id));
+                    }
+
                     var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
 
                     var notification = new Notification
@@ -2442,6 +2783,38 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
         {
             _logger.LogError(ex, "Lỗi khi lấy thông tin lắp đặt chi tiết cho thiết bị {Id}", deviceId);
             return null;
+        }
+    }
+
+    private bool IsValidStatusTransition(DeviceStatus currentStatus, DeviceStatus newStatus)
+    {
+        if (currentStatus == newStatus)
+            return true;
+
+        switch (currentStatus)
+        {
+            case DeviceStatus.AVAILABLE:
+                return newStatus == DeviceStatus.INACTIVE ||
+                       newStatus == DeviceStatus.MAINTENANCE;
+
+            case DeviceStatus.PENDING_REQUEST:
+                return false;
+
+            case DeviceStatus.PENDING_INSTALLATION:
+                return newStatus == DeviceStatus.INSTALLED;
+
+            case DeviceStatus.INSTALLED:
+                return newStatus == DeviceStatus.MAINTENANCE;
+
+            case DeviceStatus.MAINTENANCE:
+                return newStatus == DeviceStatus.AVAILABLE ||
+                       newStatus == DeviceStatus.INACTIVE;
+
+            case DeviceStatus.INACTIVE:
+                return newStatus == DeviceStatus.AVAILABLE;
+
+            default:
+                return false;
         }
     }
 

@@ -30,8 +30,8 @@ public class VnPayService : IVnPayService
 
     public async Task<string> CreatePaymentUrl(VnpayPaymentRequest model, HttpContext context)
     {
-        var timeZoneById = TimeZoneInfo.FindSystemTimeZoneById(_configuration["TimeZoneId"]);
-        var timeNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.Now, timeZoneById);
+        // var timeZoneById = TimeZoneInfo.FindSystemTimeZoneById(_configuration["TimeZoneId"]);
+        var timeNow = DateTime.Now;
         var pay = new VnPayLibrary();
         var urlCallBack = _configuration["Vnpay:PaymentBackReturnUrl"];
         var order = await _unitOfWork.GetRepositoryByEntity<Order>()
@@ -104,7 +104,6 @@ public class VnPayService : IVnPayService
 
         return paymentUrl;
     }
-
 
     public PaymentResponse PaymentExecute(IQueryCollection collections)
     {

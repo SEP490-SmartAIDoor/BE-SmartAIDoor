@@ -189,7 +189,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                             "Không thể giảm gói: số nhân viên hiện tại vượt quá giới hạn mới.");
 
                     var monthlyCost = mobileMaintenancePrice + cloudPrice + (employeePrice * totalMaxEmployees);
-                    var totalPrice = monthlyCost * months;
+                    var totalPrice = monthlyCost;// * months;
 
                     var order = new Order
                     {
@@ -253,7 +253,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                         var deltaEmployees = Math.Max(0, totalMaxEmployees - oldMaxEmployees);
                         var deltaDevices = Math.Max(0, totalDevices - oldDevices);
                         var upgradeCost = (deltaEmployees * employeePrice) + (deltaDevices * devicePrice);
-                        totalPrice = upgradeCost * months;
+                        totalPrice = upgradeCost; //* months;
                     }
                     else
                     {
@@ -262,7 +262,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                                        + cloudPrice
                                        + (employeePrice * totalMaxEmployees)
                                        + (devicePrice * totalDevices);
-                        totalPrice = monthlySum * months;
+                        totalPrice = monthlySum; //* months;
                     }
 
                     var order = new Order
@@ -307,7 +307,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
 
                 // 3. New Order
                 var monthlyNew = mobileMaintenancePrice + cloudPrice + (employeePrice * totalMaxEmployees) + (devicePrice * totalDevices);
-                var totalPriceNew = monthlyNew * months;
+                var totalPriceNew = monthlyNew; //* months;
                 
                 var newOrder = new Order
                 {

@@ -165,27 +165,6 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
 
         var organizationId = company.OrganizationID;
 
-        // Kiểm tra người dùng có thuộc tổ chức không (là owner hoặc member)
-        var isOwner = await _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable()
-            .AnyAsync(o => o.Id == organizationId && o.UserID == currentUserId && !o.IsDeleted);
-
-        // Cho phép tất cả thành viên tổ chức đều xem được, bao gồm LocationManager và CompanyManager
-        if (!isOwner && !isAdmin)
-        {
-            // Kiểm tra xem người dùng có phải là thành viên của tổ chức không
-            var isMember = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
-                .AnyAsync(m => m.OrganizationId == organizationId
-                               && m.UserId == currentUserId
-                               && m.IsActive
-                               && !m.IsDeleted);
-
-            if (!isMember)
-            {
-                return BaseListResponse<RoomResponse>.ErrorResult(
-                    "Bạn không có quyền xem danh sách phòng của công ty này");
-            }
-        }
-
         // Lọc danh sách phòng theo công ty và không bị xóa
         query = query.Where(r => r.Location.CompanyID == companyId && !r.IsDeleted);
 
@@ -237,14 +216,6 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
                         return null;
 
                     var currentUserId = GetCurrentUserId();
-
-                    // Kiểm tra quyền truy cập (Admin, chủ sở hữu, CompanyManager hoặc LocationManager)
-                    var hasAccess = await IsUserAdmin() ||
-                                    room.Location.Company.Organization.UserID == currentUserId ||
-                                    await HasViewPermission(room.Location.Id, room.Location.CompanyID);
-
-                    if (!hasAccess)
-                        return null;
 
                     return _mapper.Map<RoomResponse>(room);
                 });

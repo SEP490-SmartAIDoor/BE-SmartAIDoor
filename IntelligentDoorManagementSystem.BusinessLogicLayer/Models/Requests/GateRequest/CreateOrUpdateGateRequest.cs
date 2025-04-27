@@ -7,5 +7,5 @@ public class CreateOrUpdateGateRequest : BaseRequest
     public string GateName { get; set; }
     public string Model { get; set; }
     public GateStatus? GateStatus { get; set; }
-    public int Quantity { get; set; }
+    public string Description { get; set; }
 }

@@ -23,9 +23,8 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Validators.GateVali
                     .IsInEnum().WithMessage("Trạng thái cổng không hợp lệ");
             });
 
-            RuleFor(x => x.Quantity)
-                .GreaterThan(0).WithMessage("Số lượng phải lớn hơn 0")
-                .LessThanOrEqualTo(1000).WithMessage("Số lượng không được vượt quá 1000 đơn vị");
+            RuleFor(x => x.Description)
+                .MaximumLength(500).WithMessage("Mô tả không được vượt quá 500 ký tự.");
         }
     }
 }

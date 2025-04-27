@@ -14,8 +14,6 @@ public class GateMappingProfile : Profile
             .ForMember(dest => dest.Id, opt => opt.Ignore())
             .ForMember(dest => dest.Status,
                 opt => opt.MapFrom(src => src.GateStatus ?? GateStatus.ACTIVE))
-            .ForMember(dest => dest.TotalQuantity,
-                opt => opt.MapFrom(src => src.Quantity))
             .ForMember(dest => dest.IsDeleted,
                 opt => opt.MapFrom(src => false))
             .ForMember(dest => dest.CreatedDate,
@@ -41,10 +39,8 @@ public class GateMappingProfile : Profile
             .ForMember(dest => dest.Model,
                 opt => opt.MapFrom(src => src.Model))
             .ForMember(dest => dest.CreatedDate, opt => opt.MapFrom(src => src.CreatedDate))
-            .ForMember(dest => dest.TotalQuantity,
-                opt => opt.MapFrom(src => src.TotalQuantity))
-            .ForMember(dest => dest.TotalAssigned,
-                opt => opt.MapFrom(src => src.RoomGates.Sum(ga => ga.AssignedQuantity)))
+            .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Description))
+            .ForMember(dest => dest.Code, src => src.MapFrom(src => src.Code))
             .ForMember(dest => dest.GateAssignments,
                 opt => opt.MapFrom(src => src.RoomGates));
 
@@ -60,8 +56,6 @@ public class GateMappingProfile : Profile
             .ForMember(dest => dest.CompanyName,
                 opt => opt.MapFrom(src => src.Room.Location.Company.CompanyName))
             .ForMember(dest => dest.OrganizationName,
-                opt => opt.MapFrom(src => src.Room.Location.Company.Organization.OrganizationName))
-            .ForMember(dest => dest.AssignedQuantity,
-                opt => opt.MapFrom(src => src.AssignedQuantity));
+                opt => opt.MapFrom(src => src.Room.Location.Company.Organization.OrganizationName));
     }
 }

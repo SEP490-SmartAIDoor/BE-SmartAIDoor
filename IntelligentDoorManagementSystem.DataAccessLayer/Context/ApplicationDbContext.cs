@@ -907,6 +907,7 @@ public class ApplicationDbContext : DbContext
             IsDeleted = false
         });
     }
+
     private void SeedManagerAccount(ModelBuilder modelBuilder)
     {
         // Định nghĩa ID cho tài khoản manager

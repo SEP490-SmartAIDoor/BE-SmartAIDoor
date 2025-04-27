@@ -7,8 +7,11 @@ using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Requests.GateRequest;
 using BusinessLogicLayer.Models.Responses.DeviceResponse;
 using BusinessLogicLayer.ServiceContracts;
+using DataAccessLayer.Entities;
+using DataAccessLayer.Enums;
 using FluentValidation;
 using FluentValidation.Results;
+using Google.Apis.Requests;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
@@ -34,6 +37,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
     private readonly IBaseRepository<Role> _roleRepository;
     private readonly IBaseRepository<RoomGate> _gateAssignmentRepository;
     private readonly IBaseRepository<Organization> _organizationRepository;
+    private readonly IBaseRepository<OrganizationMember> _organizationMemberRepository;
 
     public GateService(
         IUnitOfWork unitOfWork,
@@ -56,6 +60,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
         _roleRepository = _unitOfWork.GetRepositoryByEntity<Role>();
         _gateAssignmentRepository = _unitOfWork.GetRepositoryByEntity<RoomGate>();
         _organizationRepository = _unitOfWork.GetRepositoryByEntity<Organization>();
+        _organizationMemberRepository = _unitOfWork.GetRepositoryByEntity<OrganizationMember>();
     }
 
     public async Task<BaseResponse<List<GateRoomAssignmentResponse>>> GetAllAssignedGatesWithRoomDetailsAsync(
@@ -94,7 +99,6 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                     GateName = rg.Gate.GateName,
                     GateModel = rg.Gate.Model,
                     GateStatus = rg.Gate.Status,
-                    AssignedQuantity = rg.AssignedQuantity,
 
                     RoomId = rg.RoomID,
                     RoomNumber = rg.Room.RoomNumber,
@@ -190,9 +194,10 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
     {
         try
         {
+            await InvalidateCache(GetAllItemsCacheKey());
+            var cacheKey = GetItemCacheKey(id);
             var currentUserId = GetCurrentUserId();
             var userPersonName = await GetUserPersonName(currentUserId.ToString());
-            var cacheKey = GetItemCacheKey(id);
 
             var gate = await GetFromCacheOrDatabase<GateDetailResponse>(
                 cacheKey,
@@ -202,30 +207,31 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                         .Where(g => g.Id == id && !g.IsDeleted &&
                                     (g.CreatedBy == userPersonName ||
                                      g.RoomGates.Any(ga =>
+                                         !ga.IsDeleted &&
+                                         !ga.Room.IsDeleted &&
                                          ga.Room.Location.Company.Organization.UserID == currentUserId)))
                         .Select(g => new GateDetailResponse(
                             g.Id,
                             g.GateName,
                             g.Status,
                             g.Model,
+                            g.Description,
+                            g.Code,
                             g.CreatedDate,
-                            g.TotalQuantity,
-                            g.RoomGates.Where(ga => !ga.IsDeleted).Sum(ga => ga.AssignedQuantity),
                             g.RoomGates.FirstOrDefault(ga => !ga.IsDeleted).Room.Location.Company.Id,
                             g.RoomGates.FirstOrDefault(ga => !ga.IsDeleted).Room.Location.Company.CompanyName,
                             g.RoomGates.FirstOrDefault(ga => !ga.IsDeleted).Room.Location.Company.Organization.Id,
                             g.RoomGates.FirstOrDefault(ga => !ga.IsDeleted).Room.Location.Company.Organization
                                 .OrganizationName,
                             g.RoomGates
-                                .Where(ga => !ga.IsDeleted)
+                                .Where(ga => !ga.IsDeleted && !ga.Room.IsDeleted)
                                 .Select(ga => new GateAssignmentResponse(
                                     ga.Room.Id,
                                     ga.Room.RoomNumber,
                                     ga.Room.Floor,
                                     ga.Room.Location.Address,
                                     ga.Room.Location.Company.CompanyName,
-                                    ga.Room.Location.Company.Organization.OrganizationName,
-                                    ga.AssignedQuantity
+                                    ga.Room.Location.Company.Organization.OrganizationName
                                 )).ToList(),
                             g.GateDevices
                                 .Where(gd => !gd.IsDeleted)
@@ -273,6 +279,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
     {
         try
         {
+            await InvalidatePagedCache();
             var cacheKey = GetPagedCacheKey(pageIndex, pageSize, filter?.ToString(), orderBy, searchTerm);
 
             var pagedResult = await GetFromCacheOrDatabase<BaseListResponse<GateDetailResponse>>(
@@ -332,9 +339,9 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                             g.GateName,
                             g.Status,
                             g.Model,
+                            g.Description,
+                            g.Code,
                             g.CreatedDate,
-                            g.TotalQuantity,
-                            g.RoomGates.Where(ga => !ga.IsDeleted).Sum(ga => ga.AssignedQuantity),
                             g.RoomGates.FirstOrDefault(ga => !ga.IsDeleted).Room.Location.CompanyID,
                             g.RoomGates.FirstOrDefault(ga => !ga.IsDeleted).Room.Location.Company.CompanyName,
                             g.RoomGates.FirstOrDefault(ga => !ga.IsDeleted).Room.Location.Company.OrganizationID,
@@ -348,8 +355,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                                     ga.Room.Floor,
                                     ga.Room.Location.Address,
                                     ga.Room.Location.Company.CompanyName,
-                                    ga.Room.Location.Company.Organization.OrganizationName,
-                                    ga.AssignedQuantity
+                                    ga.Room.Location.Company.Organization.OrganizationName
                                 )).ToList(),
                             g.GateDevices
                                 .Where(gd => !gd.IsDeleted)
@@ -392,11 +398,6 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
     {
         try
         {
-            if (!IsUserCustomer())
-            {
-                return BaseResponse<GateDetailResponse>.ErrorResult("Chỉ khách hàng (CUSTOMER) mới có thể tạo cổng");
-            }
-
             if (request == null)
                 throw new ArgumentNullException(nameof(request));
 
@@ -412,6 +413,30 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
             var currentUserId = GetCurrentUserId();
             var userPersonName = await GetUserPersonName(currentUserId.ToString());
 
+            var isUserCustomer = IsUserCustomer();
+            var isAdmin = await IsUserAdmin();
+
+            var hasPermission = isUserCustomer || isAdmin;
+
+            // For LocationManager, we need to check their specific permissions
+            if (!hasPermission)
+            {
+                var isLocationManager = await _organizationMemberRepository.GetQueryable()
+                    .AnyAsync(m => m.UserId == currentUserId
+                                  && m.IsActive
+                                  && !m.IsDeleted
+                                  && m.MemberRole == OrganizationMemberRole.LocationManager);
+
+                hasPermission = isLocationManager;
+
+            }
+
+            if (!hasPermission)
+            {
+                return BaseResponse<GateDetailResponse>.ErrorResult(
+                    "Bạn không có quyền tạo cổng. Chỉ khách hàng (CUSTOMER), admin hoặc quản lý địa điểm (LocationManager) mới có thể tạo cổng");
+            }
+
             if (await _repository.GetQueryable()
                     .AnyAsync(g => g.GateName == request.GateName && !g.IsDeleted &&
                                    g.CreatedBy == userPersonName))
@@ -420,8 +445,14 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                     $"Cổng có tên {request.GateName} đã tồn tại");
             }
 
+            var now = GetLocalTime();
+            var today = now.Date;
+            var tomorrow = today.AddDays(1);
+            var currentCount = await _repository.GetQueryable()
+                .CountAsync(d => d.CreatedDate >= today && d.CreatedDate < tomorrow && !d.IsDeleted);
+
             var gate = _mapper.Map<Gate>(request);
-            gate.Code = GenerateCode(typeof(Gate).Name.ToUpper());
+            gate.Code = GenerateGateCode(typeof(Gate).Name.ToUpper(), currentCount + 1);
             gate.CreatedDate = GetLocalTime();
             gate.CreatedBy = userPersonName;
 
@@ -450,12 +481,6 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
     {
         try
         {
-            if (!IsUserCustomer())
-            {
-                return BaseResponse<GateDetailResponse>.ErrorResult(
-                    "Chỉ khách hàng (CUSTOMER) mới có thể cập nhật cổng");
-            }
-
             if (request == null)
                 throw new ArgumentNullException(nameof(request));
 
@@ -472,13 +497,61 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
             var userPersonName = await GetUserPersonName(currentUserId.ToString());
             var gate = await _repository.GetQueryable()
                 .Include(g => g.RoomGates)
-                .FirstOrDefaultAsync(g => g.Id == id && !g.IsDeleted &&
-                                          (g.CreatedBy == userPersonName ||
-                                           g.RoomGates.Any(ga =>
-                                               ga.Room.Location.Company.Organization.UserID == currentUserId)));
+                .ThenInclude(ga => ga.Room)
+                .ThenInclude(r => r.Location)
+                .ThenInclude(l => l.Company)
+                .Include(g => g.GateDevices)
+                .FirstOrDefaultAsync(g => g.Id == id && !g.IsDeleted);
 
             if (gate == null)
-                return BaseResponse<GateDetailResponse>.ErrorResult("Không tìm thấy cổng hoặc không có quyền truy cập");
+                return BaseResponse<GateDetailResponse>.ErrorResult("Không tìm thấy cổng");
+
+            // Check permissions
+            var isUserCustomer = IsUserCustomer();
+            var isAdmin = await IsUserAdmin();
+            var isOwner = gate.RoomGates.Any(ga => !ga.IsDeleted &&
+                                ga.Room.Location.Company.Organization.UserID == currentUserId);
+            var createdByUser = gate.CreatedBy == userPersonName;
+
+            var hasPermission = isUserCustomer || isAdmin || isOwner || createdByUser;
+
+            // Check if user is a LocationManager for this organization
+            if (!hasPermission && gate.RoomGates.Any(ga => !ga.IsDeleted))
+            {
+                // Load the complete room data if it's not already loaded
+                var roomGate = gate.RoomGates.FirstOrDefault(ga => !ga.IsDeleted);
+                if (roomGate?.Room?.Location?.Company == null)
+                {
+                    // Load the necessary data
+                    var roomId = roomGate?.RoomID ?? Guid.Empty;
+                    if (roomId != Guid.Empty)
+                    {
+                        var room = await _roomRepository.GetQueryable()
+                            .Include(r => r.Location)
+                            .ThenInclude(l => l.Company)
+                            .FirstOrDefaultAsync(r => r.Id == roomId && !r.IsDeleted);
+
+                        if (room != null)
+                        {
+                            hasPermission = await HasEditPermission(room.LocationID, room.Location.CompanyID);
+                        }
+                    }
+                }
+                else
+                {
+                    // Use the already loaded data
+                    var locationId = roomGate.Room.LocationID;
+                    var companyId = roomGate.Room.Location.CompanyID;
+
+                    hasPermission = await HasEditPermission(locationId, companyId);
+                }
+            }
+
+            if (!hasPermission)
+            {
+                return BaseResponse<GateDetailResponse>.ErrorResult(
+                    "Bạn không có quyền cập nhật cổng này. Chỉ khách hàng (CUSTOMER), admin, chủ sở hữu hoặc quản lý địa điểm (LocationManager) mới có thể cập nhật cổng");
+            }
 
             if (gate.GateName != request.GateName &&
                 await _repository.GetQueryable()
@@ -489,27 +562,32 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                     $"Cổng có tên {request.GateName} đã tồn tại");
             }
 
-            int totalAssigned = gate.RoomGates.Sum(ga => ga.AssignedQuantity);
-            if (request.Quantity < totalAssigned)
-            {
-                return BaseResponse<GateDetailResponse>.ErrorResult(
-                    $"Không thể giảm số lượng xuống dưới số lượng đã được phân công ({totalAssigned})");
-            }
-
             _mapper.Map(request, gate);
 
             if (request.GateStatus.HasValue)
             {
-                if (request.GateStatus == GateStatus.INACTIVE && totalAssigned > 0)
+                if (request.GateStatus == GateStatus.INACTIVE)
                 {
-                    return BaseResponse<GateDetailResponse>.ErrorResult(
-                        "Không thể đặt cổng ở trạng thái không hoạt động khi đã có đơn vị được phân công");
+                    bool hasDevices = gate.GateDevices != null && gate.GateDevices.Any(gd => !gd.IsDeleted);
+                    bool hasRooms = gate.RoomGates != null && gate.RoomGates.Any(rg => !rg.IsDeleted);
+
+                    if (hasDevices || hasRooms)
+                    {
+                        return BaseResponse<GateDetailResponse>.ErrorResult(
+                            "Không thể đặt cổng ở trạng thái không hoạt động khi đã có thiết bị hoặc phòng được phân công");
+                    }
                 }
 
-                if (request.GateStatus == GateStatus.MAINTENANCE && totalAssigned > 0)
+                if (request.GateStatus == GateStatus.MAINTENANCE)
                 {
-                    return BaseResponse<GateDetailResponse>.ErrorResult(
-                        "Không thể đặt cổng ở trạng thái bảo trì khi đã có đơn vị được phân công");
+                    bool hasDevices = gate.GateDevices != null && gate.GateDevices.Any(gd => !gd.IsDeleted);
+                    bool hasRooms = gate.RoomGates != null && gate.RoomGates.Any(rg => !rg.IsDeleted);
+
+                    if (hasDevices || hasRooms)
+                    {
+                        return BaseResponse<GateDetailResponse>.ErrorResult(
+                            "Không thể đặt cổng ở trạng thái bảo trì khi đã có thiết bị hoặc phòng được phân công");
+                    }
                 }
 
                 gate.Status = request.GateStatus.Value;
@@ -549,8 +627,11 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                     "Chỉ khách hàng (CUSTOMER) mới có thể phân công cổng");
             }
 
-            if (batchRequest == null)
-                throw new ArgumentNullException(nameof(batchRequest));
+            if (batchRequest == null || !batchRequest.Any())
+                throw new ArgumentNullException(nameof(batchRequest), "Danh sách phân công không được để trống");
+
+            if (batchRequest.Count > 1 || batchRequest.Select(r => r.RoomID).Distinct().Count() > 1)
+                return BaseResponse<GateDetailResponse>.ErrorResult("Chỉ được chọn một phòng cho mỗi lần phân công");
 
             var allErrors = new List<string>();
 
@@ -584,21 +665,47 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
             if (gate == null)
                 return BaseResponse<GateDetailResponse>.ErrorResult("Không tìm thấy cổng hoặc không có quyền truy cập");
 
-            int totalCurrentlyAssigned = gate.RoomGates.Sum(ga => ga.AssignedQuantity);
-            int totalNewRequested = batchRequest.Sum(r => r.Quantity);
-            int availableQuantity = gate.TotalQuantity - totalCurrentlyAssigned;
+            var isUserCustomer = IsUserCustomer();
+            var isAdmin = await IsUserAdmin();
+            var isOwner = gate.RoomGates.Any(ga => !ga.IsDeleted &&
+                                ga.Room.Location.Company.Organization.UserID == currentUserId);
+            var createdByUser = gate.CreatedBy == userPersonName;
 
-            if (availableQuantity < totalNewRequested)
+            var hasPermission = isUserCustomer || isAdmin || isOwner || createdByUser;
+
+            // For LocationManager, check their specific permissions
+            if (!hasPermission)
+            {
+                var roomIdCheck = batchRequest.First().RoomID;
+                var roomCheck = await _roomRepository.GetQueryable()
+                    .Include(r => r.Location)
+                    .ThenInclude(l => l.Company)
+                    .FirstOrDefaultAsync(r => r.Id == roomIdCheck && !r.IsDeleted);
+
+                if (roomCheck != null)
+                {
+                    hasPermission = await HasEditPermission(roomCheck.LocationID, roomCheck.Location.CompanyID);
+                }
+            }
+
+            if (!hasPermission)
+            {
                 return BaseResponse<GateDetailResponse>.ErrorResult(
-                    $"Số lượng cổng khả dụng không đủ. Yêu cầu: {totalNewRequested}, Khả dụng: {availableQuantity}");
+                    "Bạn không có quyền phân công cổng này. Chỉ khách hàng (CUSTOMER), admin, chủ sở hữu hoặc quản lý địa điểm (LocationManager) mới có thể phân công cổng");
+            }
 
             if (gate.Status != GateStatus.ACTIVE)
                 return BaseResponse<GateDetailResponse>.ErrorResult(
                     $"Cổng {gate.GateName} không ở trạng thái kích hoạt và không thể cài đặt");
 
-            var roomIds = batchRequest.Select(r => r.RoomID).Distinct().ToList();
+            if (gate.RoomGates.Any())
+                return BaseResponse<GateDetailResponse>.ErrorResult(
+                    $"Cổng {gate.GateName} đã được phân công cho phòng khác. Vui lòng gỡ bỏ phân công hiện tại trước khi phân công cho phòng mới");
+
+            var roomId = batchRequest.First().RoomID;
+
             var rooms = await _roomRepository.GetQueryable()
-                .Where(r => roomIds.Contains(r.Id) && !r.IsDeleted &&
+                .Where(r => r.Id == roomId && !r.IsDeleted &&
                             r.Location.Company.Organization.UserID == currentUserId)
                 .Select(r => new
                 {
@@ -613,48 +720,27 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                 })
                 .ToListAsync();
 
-            if (rooms.Count != roomIds.Count)
+            if (!rooms.Any())
                 return BaseResponse<GateDetailResponse>.ErrorResult(
-                    "Một hoặc nhiều phòng không tồn tại hoặc không có quyền truy cập");
+                    "Phòng không tồn tại hoặc không có quyền truy cập");
+
+            var room = rooms.First().Room;
+            if (rooms.First().LocationInfo?.Company == null)
+                return BaseResponse<GateDetailResponse>.ErrorResult(
+                    $"Phòng {room.RoomNumber} phải thuộc một vị trí hợp lệ của công ty");
 
             var now = GetLocalTime();
-
-            foreach (var roomInfo in rooms)
+            var newAssignment = new RoomGate
             {
-                var room = roomInfo.Room;
+                GateID = gate.Id,
+                RoomID = roomId,
+                InstalledBy = userPersonName,
+                CreatedDate = now,
+                CreatedBy = userPersonName,
+            };
 
-                if (roomInfo.LocationInfo?.Company == null)
-                    return BaseResponse<GateDetailResponse>.ErrorResult(
-                        $"Phòng {room.RoomNumber} phải thuộc một vị trí hợp lệ của công ty");
-
-                var requestsForRoom = batchRequest.Where(r => r.RoomID == room.Id).ToList();
-                foreach (var request in requestsForRoom)
-                {
-                    var existingAssignment = gate.RoomGates.FirstOrDefault(ga => ga.RoomID == room.Id);
-                    if (existingAssignment != null)
-                    {
-                        existingAssignment.AssignedQuantity += request.Quantity;
-                        existingAssignment.LastUpdatedDate = now;
-                        existingAssignment.LastUpdatedBy = userPersonName;
-                    }
-                    else
-                    {
-                        var newAssignment = new RoomGate
-                        {
-                            GateID = gate.Id,
-                            RoomID = request.RoomID,
-                            AssignedQuantity = request.Quantity,
-                            InstalledBy = userPersonName,
-                            CreatedDate = now,
-                            CreatedBy = userPersonName,
-                        };
-                        await _gateAssignmentRepository.AddAsync(newAssignment);
-                        gate.RoomGates.Add(newAssignment);
-                    }
-                }
-            }
-
-            int totalFinalAssigned = gate.RoomGates.Sum(ga => ga.AssignedQuantity);
+            await _gateAssignmentRepository.AddAsync(newAssignment);
+            gate.RoomGates.Add(newAssignment);
 
             gate.LastUpdatedDate = now;
             gate.LastUpdatedBy = userPersonName;
@@ -668,7 +754,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
 
             return BaseResponse<GateDetailResponse>.SuccessResult(
                 null,
-                $"Phân công cổng thành công. Tổng số đã phân công: {totalFinalAssigned}. Còn lại: {gate.TotalQuantity - totalFinalAssigned}."
+                $"Phân công cổng thành công cho phòng {room.RoomNumber}"
             );
         }
         catch (Exception ex)
@@ -718,36 +804,48 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                     "Không tìm thấy phân công cổng cho phòng này hoặc không có quyền truy cập");
             }
 
-            if (roomGateAssignment.AssignedQuantity < request.Quantity)
+            // Check permissions
+            var isUserCustomer = IsUserCustomer();
+            var isAdmin = await IsUserAdmin();
+            var isOwner = roomGateAssignment.Room.Location.Company.Organization.UserID == currentUserId;
+            var createdByUser = roomGateAssignment.CreatedBy == userPersonName;
+
+            var hasPermission = isUserCustomer || isAdmin || isOwner || createdByUser;
+
+            // Check if user is a LocationManager with permission for this room
+            if (!hasPermission)
+            {
+                hasPermission = await HasEditPermission(
+                    roomGateAssignment.Room.LocationID,
+                    roomGateAssignment.Room.Location.CompanyID);
+            }
+
+            if (!hasPermission)
             {
                 return BaseResponse<UnassignGateFromRoomResponse>.ErrorResult(
-                    $"Số lượng cần gỡ bỏ ({request.Quantity}) vượt quá số lượng đã phân công ({roomGateAssignment.AssignedQuantity})");
+                    "Bạn không có quyền gỡ bỏ cổng khỏi phòng này. Chỉ khách hàng (CUSTOMER), admin, chủ sở hữu hoặc quản lý địa điểm (LocationManager) mới có thể thực hiện");
             }
 
             var gate = roomGateAssignment.Gate;
             var room = roomGateAssignment.Room;
 
-            int originalAssignedQuantity = roomGateAssignment.AssignedQuantity;
-            int remainingQuantity = originalAssignedQuantity - request.Quantity;
+            var hasAssignedDevices = await _unitOfWork.GetRepositoryByEntity<GateDevice>().GetQueryable()
+                .AnyAsync(gd => gd.GateID == request.GateId && !gd.IsDeleted);
+
+            if (hasAssignedDevices)
+            {
+                return BaseResponse<UnassignGateFromRoomResponse>.ErrorResult(
+                    "Cổng này đang có thiết bị được gán. Vui lòng gỡ bỏ thiết bị trước khi gỡ bỏ cổng khỏi phòng.");
+            }
 
             var now = GetLocalTime();
 
             await _unitOfWork.ExecuteInTransactionAsync(async () =>
             {
-                if (remainingQuantity == 0)
-                {
-                    roomGateAssignment.IsDeleted = true;
-                    roomGateAssignment.LastUpdatedDate = now;
-                    roomGateAssignment.LastUpdatedBy = userPersonName;
-                    await _gateAssignmentRepository.UpdateAsync(roomGateAssignment);
-                }
-                else
-                {
-                    roomGateAssignment.AssignedQuantity = remainingQuantity;
-                    roomGateAssignment.LastUpdatedDate = now;
-                    roomGateAssignment.LastUpdatedBy = userPersonName;
-                    await _gateAssignmentRepository.UpdateAsync(roomGateAssignment);
-                }
+                roomGateAssignment.IsDeleted = true;
+                roomGateAssignment.LastUpdatedDate = now;
+                roomGateAssignment.LastUpdatedBy = userPersonName;
+                await _gateAssignmentRepository.UpdateAsync(roomGateAssignment);
 
                 gate.LastUpdatedDate = now;
                 gate.LastUpdatedBy = userPersonName;
@@ -760,7 +858,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
 
             return BaseResponse<UnassignGateFromRoomResponse>.SuccessResult(
                 null,
-                $"Đã gỡ bỏ {request.Quantity} cổng khỏi phòng {room.RoomNumber} thành công"
+                $"Đã gỡ bỏ cổng khỏi phòng {room.RoomNumber} thành công"
             );
         }
         catch (Exception ex)
@@ -780,25 +878,81 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
             var userPersonName = await GetUserPersonName(currentUserId.ToString());
             var gate = await _repository.GetQueryable()
                 .Include(g => g.RoomGates)
-                .FirstOrDefaultAsync(g => g.Id == id && !g.IsDeleted &&
-                                          (g.CreatedBy == userPersonName ||
-                                           g.RoomGates.Any(ga =>
-                                               ga.Room.Location.Company.Organization.UserID == currentUserId)));
+                .ThenInclude(ga => ga.Room)
+                .ThenInclude(r => r.Location)
+                .ThenInclude(l => l.Company)
+                .FirstOrDefaultAsync(g => g.Id == id && !g.IsDeleted);
 
             if (gate == null)
-                return BaseResponse<bool>.ErrorResult("Không tìm thấy cổng hoặc không có quyền truy cập");
+                return BaseResponse<bool>.ErrorResult("Không tìm thấy cổng");
 
-            if (gate.RoomGates.Any())
-                return BaseResponse<bool>.ErrorResult("Không thể xóa cổng có đơn vị đã được phân công");
+            // Check permissions
+            var isUserCustomer = IsUserCustomer();
+            var isAdmin = await IsUserAdmin();
+            var isOwner = gate.RoomGates.Any(ga => !ga.IsDeleted &&
+                                ga.Room.Location.Company.Organization.UserID == currentUserId);
+            var createdByUser = gate.CreatedBy == userPersonName;
 
-            var result = await base.DeleteAsync(id);
+            var hasPermission = isUserCustomer || isAdmin || isOwner || createdByUser;
 
-            if (result.Success)
+            // Check if user is a LocationManager for this organization
+            if (!hasPermission && gate.RoomGates.Any(ga => !ga.IsDeleted))
             {
-                await InvalidateAllGateCache();
+                // Load the complete room data if it's not already loaded
+                var roomGate = gate.RoomGates.FirstOrDefault(ga => !ga.IsDeleted);
+                if (roomGate?.Room?.Location?.Company == null)
+                {
+                    // Load the necessary data
+                    var roomId = roomGate?.RoomID ?? Guid.Empty;
+                    if (roomId != Guid.Empty)
+                    {
+                        var room = await _roomRepository.GetQueryable()
+                            .Include(r => r.Location)
+                            .ThenInclude(l => l.Company)
+                            .FirstOrDefaultAsync(r => r.Id == roomId && !r.IsDeleted);
+
+                        if (room != null)
+                        {
+                            hasPermission = await HasEditPermission(room.LocationID, room.Location.CompanyID);
+                        }
+                    }
+                }
+                else
+                {
+                    // Use the already loaded data
+                    var locationId = roomGate.Room.LocationID;
+                    var companyId = roomGate.Room.Location.CompanyID;
+
+                    hasPermission = await HasEditPermission(locationId, companyId);
+                }
             }
 
-            return result;
+            if (!hasPermission)
+            {
+                return BaseResponse<bool>.ErrorResult(
+                    "Bạn không có quyền xóa cổng này. Chỉ khách hàng (CUSTOMER), admin, chủ sở hữu hoặc quản lý địa điểm (LocationManager) mới có thể xóa cổng");
+            }
+
+            if (gate.RoomGates.Any(rg => !rg.IsDeleted))
+                return BaseResponse<bool>.ErrorResult("Không thể xóa cổng có đơn vị đã được phân công");
+
+            // Now proceed with base delete operation
+            gate.IsDeleted = true;
+            gate.LastUpdatedDate = GetLocalTime();
+            gate.LastUpdatedBy = userPersonName;
+
+            await _repository.UpdateAsync(gate);
+            var result = await _unitOfWork.SaveChangesAsync();
+
+            if (result)
+            {
+                await InvalidateAllGateCache();
+                return BaseResponse<bool>.SuccessResult(true, "Xóa cổng thành công");
+            }
+            else
+            {
+                return BaseResponse<bool>.ErrorResult("Lỗi khi xóa cổng");
+            }
         }
         catch (Exception ex)
         {
@@ -897,6 +1051,29 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
                     EF.Functions.Like(g.Model ?? "", $"%{searchTerm}%");
     }
 
+    private string GenerateGateCode(string prefix, int sequence, int length = 6)
+    {
+        try
+        {
+            // Get current date components
+            var now = DateTime.Now;
+            var year = now.Year.ToString().Substring(2); // Get last 2 digits of year
+            var month = now.Month.ToString().PadLeft(2, '0');
+            var day = now.Day.ToString().PadLeft(2, '0');
+
+            // Format sequence number
+            var sequenceStr = sequence.ToString().PadLeft(length, '0');
+
+            // Format: PREFIX-YYMMDD-SEQUENCE
+            return $"{prefix}-{year}{month}{day}-{sequenceStr}";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error generating code for {EntityType}", typeof(Device).Name);
+            return null;
+        }
+    }
+
     private IQueryable<Gate> ApplyOrdering(IQueryable<Gate> query, string propertyName, bool isDescending)
     {
         return propertyName.ToLower() switch
@@ -910,14 +1087,157 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
             "model" => isDescending
                 ? query.OrderByDescending(g => g.Model)
                 : query.OrderBy(g => g.Model),
-            "totalquantity" => isDescending
-                ? query.OrderByDescending(g => g.TotalQuantity)
-                : query.OrderBy(g => g.TotalQuantity),
             "createddate" => isDescending
                 ? query.OrderByDescending(g => g.CreatedDate)
                 : query.OrderBy(g => g.CreatedDate),
             _ => query.OrderByDescending(g => g.CreatedDate) // Default sort
         };
+    }
+
+    private async Task<bool> IsUserAdmin()
+    {
+        var currentUserId = GetCurrentUserId();
+
+        var userRoles = await _unitOfWork.GetRepositoryByEntity<UserRole>().GetQueryable()
+            .Include(ur => ur.Role)
+            .Where(ur => ur.UserID == currentUserId)
+            .Select(ur => ur.Role.RoleName)
+            .ToListAsync();
+
+        return userRoles.Any(r => r.Equals("ADMIN", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<bool> HasAccessToOrganization(Guid organizationId)
+    {
+        try
+        {
+            var currentUserId = GetCurrentUserId();
+
+            // Check if user is admin
+            var isAdmin = await IsUserAdmin();
+            if (isAdmin)
+            {
+                return true;
+            }
+
+            // Check if user is owner of the organization
+            var isOwner = await _organizationRepository.GetQueryable()
+                .AnyAsync(o => o.Id == organizationId && o.UserID == currentUserId && !o.IsDeleted);
+
+            if (isOwner)
+            {
+                return true;
+            }
+
+            // Check if user is a member of the organization
+            var isMember = await _organizationMemberRepository.GetQueryable()
+                .AnyAsync(m =>
+                    m.OrganizationId == organizationId && m.UserId == currentUserId && m.IsActive && !m.IsDeleted);
+
+            return isMember;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    // Check if user has view permission (all org members can view)
+    private async Task<bool> HasViewPermission(Guid locationId, Guid companyId)
+    {
+        try
+        {
+            var currentUserId = GetCurrentUserId();
+
+            // Check if user is admin
+            var isAdmin = await IsUserAdmin();
+            if (isAdmin)
+            {
+                return true;
+            }
+
+            // Get location info to know which company and organization it belongs to
+            var location = await _unitOfWork.GetRepositoryByEntity<Location>().GetQueryable()
+                .Include(l => l.Company)
+                .FirstOrDefaultAsync(l => l.Id == locationId && !l.IsDeleted);
+
+            if (location == null)
+            {
+                return false;
+            }
+
+            // Check if user is the owner of the organization
+            var organizationId = location.Company.OrganizationID;
+            var isOwner = await _organizationRepository.GetQueryable()
+                .AnyAsync(o => o.Id == organizationId && o.UserID == currentUserId && !o.IsDeleted);
+
+            if (isOwner)
+            {
+                return true;
+            }
+
+            // Check if user is a member of the organization
+            // All members have view permissions (LocationManager, CompanyManager, and other roles)
+            var isMember = await _organizationMemberRepository.GetQueryable()
+                .AnyAsync(m => m.OrganizationId == organizationId
+                               && m.UserId == currentUserId
+                               && m.IsActive
+                               && !m.IsDeleted);
+
+            return isMember;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    // Check if user has edit permission (only Admin, Owner, LocationManager)
+    // CompanyManager does NOT have edit/delete permissions
+    private async Task<bool> HasEditPermission(Guid locationId, Guid companyId)
+    {
+        try
+        {
+            var currentUserId = GetCurrentUserId();
+
+            // Check if user is admin
+            var isAdmin = await IsUserAdmin();
+            if (isAdmin)
+            {
+                return true;
+            }
+
+            var location = await _unitOfWork.GetRepositoryByEntity<Location>().GetQueryable()
+                .Include(l => l.Company)
+                .FirstOrDefaultAsync(l => l.Id == locationId && !l.IsDeleted);
+
+            if (location == null)
+            {
+                return false;
+            }
+
+            var organizationId = location.Company.OrganizationID;
+            var isOwner = await _organizationRepository.GetQueryable()
+                .AnyAsync(o => o.Id == organizationId && o.UserID == currentUserId && !o.IsDeleted);
+
+            if (isOwner)
+            {
+                return true;
+            }
+
+            var isLocationManager = await _organizationMemberRepository.GetQueryable()
+                .AnyAsync(m => m.OrganizationId == organizationId
+                               && m.UserId == currentUserId
+                               && m.IsActive
+                               && !m.IsDeleted
+                               && m.MemberRole == OrganizationMemberRole.LocationManager);
+
+            return isLocationManager;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     #endregion

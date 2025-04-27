@@ -51,8 +51,8 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
     {
         try
         {
+            await InvalidatePagedCache();
             var cacheKey = GetPagedCacheKey(pageIndex, pageSize, filter?.ToString(), orderBy, searchTerm);
-
             var pagedResult = await GetFromCacheOrDatabase<BaseListResponse<RoomResponse>>(
                 cacheKey,
                 async () =>
@@ -165,27 +165,6 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
 
         var organizationId = company.OrganizationID;
 
-        // Kiểm tra người dùng có thuộc tổ chức không (là owner hoặc member)
-        var isOwner = await _unitOfWork.GetRepositoryByEntity<Organization>().GetQueryable()
-            .AnyAsync(o => o.Id == organizationId && o.UserID == currentUserId && !o.IsDeleted);
-
-        // Cho phép tất cả thành viên tổ chức đều xem được, bao gồm LocationManager và CompanyManager
-        if (!isOwner && !isAdmin)
-        {
-            // Kiểm tra xem người dùng có phải là thành viên của tổ chức không
-            var isMember = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
-                .AnyAsync(m => m.OrganizationId == organizationId
-                               && m.UserId == currentUserId
-                               && m.IsActive
-                               && !m.IsDeleted);
-
-            if (!isMember)
-            {
-                return BaseListResponse<RoomResponse>.ErrorResult(
-                    "Bạn không có quyền xem danh sách phòng của công ty này");
-            }
-        }
-
         // Lọc danh sách phòng theo công ty và không bị xóa
         query = query.Where(r => r.Location.CompanyID == companyId && !r.IsDeleted);
 
@@ -220,6 +199,7 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
     {
         try
         {
+            await InvalidateCache(GetAllItemsCacheKey());
             var cacheKey = GetItemCacheKey(id);
             var response = await GetFromCacheOrDatabase<RoomResponse>(
                 cacheKey,
@@ -236,14 +216,6 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
                         return null;
 
                     var currentUserId = GetCurrentUserId();
-
-                    // Kiểm tra quyền truy cập (Admin, chủ sở hữu, CompanyManager hoặc LocationManager)
-                    var hasAccess = await IsUserAdmin() ||
-                                    room.Location.Company.Organization.UserID == currentUserId ||
-                                    await HasViewPermission(room.Location.Id, room.Location.CompanyID);
-
-                    if (!hasAccess)
-                        return null;
 
                     return _mapper.Map<RoomResponse>(room);
                 });
@@ -518,14 +490,14 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
                     "Không thể xóa phòng có cổng đang hoạt động. Vui lòng gỡ bỏ hoặc vô hiệu hóa cổng trước.");
             }
 
-            var result = await _repository.DeleteAsync(id);
+            var result = await base.DeleteAsync(id);
 
-            if (!result)
-                return BaseResponse<bool>.ErrorResult("Lỗi khi xóa phòng");
+            if (result.Success)
+            {
+                await InvalidateAllRoomCache();
+            }
 
-            await InvalidateCache(GetAllItemsCacheKey(), GetItemCacheKey(id));
-
-            return BaseResponse<bool>.SuccessResult(true, "Xóa phòng thành công");
+            return result;
         }
         catch (Exception ex)
         {
@@ -759,6 +731,43 @@ public class RoomService : BaseService<Room, RoomResponse, RoomRequest>, IRoomSe
         catch (Exception)
         {
             return false;
+        }
+    }
+
+    private async Task InvalidateAllRoomCache()
+    {
+        try
+        {
+            await InvalidateCache(GetAllItemsCacheKey());
+            await InvalidateAllPagedCache();
+
+            _logger.LogInformation("Cache của cổng đã được xóa thành công");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi xóa cache của cổng");
+        }
+    }
+
+    private async Task InvalidateAllPagedCache()
+    {
+        try
+        {
+            var keysToDelete = new List<string>();
+            for (int i = 1; i <= 10; i++)
+            {
+                keysToDelete.Add(GetPagedCacheKey(i, 10, null, null, null));
+            }
+
+            foreach (var key in keysToDelete)
+            {
+                await _cache.RemoveAsync(key);
+                _logger.LogInformation($"Đã xóa cache key: {key}");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lỗi khi xóa cache phân trang");
         }
     }
 

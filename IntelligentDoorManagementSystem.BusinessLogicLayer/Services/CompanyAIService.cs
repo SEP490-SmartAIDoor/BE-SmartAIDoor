@@ -2,6 +2,7 @@
 using Azure.Storage.Blobs;
 using BusinessLogicLayer.Helpers;
 using BusinessLogicLayer.Models.Responses.CompanyModelResponse;
+using BusinessLogicLayer.Models.Training;
 using BusinessLogicLayer.Publisher;
 using BusinessLogicLayer.ServiceContracts;
 using DataAccessLayer.Entities;
@@ -85,20 +86,36 @@ namespace BusinessLogicLayer.Services
                 var hasFacesToTrain = await employeeFaceRepository.GetQueryable()
                     .Include(ef => ef.Employee)
                     .AnyAsync(ef => ef.Employee.CompanyID == companyId &&
-                                 ef.Status == FaceStatus.Active &&
-                                 !ef.IsTrainedInModel);
+                                 (ef.Status == FaceStatus.Active || ef.Status == FaceStatus.PendingTraining) &&
+                                 !ef.IsTrainedInModel && !ef.IsDeleted);
 
                 if (!hasFacesToTrain)
                 {
                     return (false, "Không có bức ảnh nào cần được train, vui lòng duyệt bức ảnh nhân viên nếu có", null);
                 }
 
+                var companyModelRepository = _unitOfWork.GetRepositoryByEntity<CompanyModel>();
+                var existingTrainingModels = await companyModelRepository.GetQueryable()
+                    .Where(m => m.CompanyID == companyId &&
+                                m.Status == ModelStatus.Training &&
+                                !m.IsDeleted)
+                    .ToListAsync();
+
+                foreach (var model in existingTrainingModels)
+                {
+                    model.Status = ModelStatus.Failed;
+                    model.TrainingMetrics = "Automatically marked as Failed due to retry.";
+                    companyModelRepository.Update(model);
+                }
+
+                _logger.LogInformation($"Marked {existingTrainingModels.Count} stale training models as Failed before starting new training for company {companyId}");
+
                 // Mark faces as pending training
                 var facesToTrain = await employeeFaceRepository.GetQueryable()
                     .Include(ef => ef.Employee)
                     .Where(ef => ef.Employee.CompanyID == companyId &&
-                               ef.Status == FaceStatus.Active &&
-                               !ef.IsTrainedInModel)
+                               (ef.Status == FaceStatus.Active || ef.Status == FaceStatus.PendingTraining) &&
+                               !ef.IsTrainedInModel && !ef.IsDeleted)
                     .ToListAsync();
 
                 foreach (var face in facesToTrain)
@@ -108,7 +125,6 @@ namespace BusinessLogicLayer.Services
                 }
 
                 // Create a pending company model record
-                var companyModelRepository = _unitOfWork.GetRepositoryByEntity<CompanyModel>();
                 var companyModel = new CompanyModel
                 {
                     Id = Guid.NewGuid(),
@@ -251,18 +267,34 @@ namespace BusinessLogicLayer.Services
         {
             try
             {
-                // Parse training result
-                var result = JsonSerializer.Deserialize<TrainingResult>(trainingResult);
+                _logger.LogInformation($"Completing training for company {companyId}, result: {trainingResult}");
 
-                // Xác định xem có phải là thành công một phần không dựa trên FaceResults
-                bool hasFailedFaces = false;
+                // Parse training result với case insensitive để xử lý cả camelCase và PascalCase
+                var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                var result = JsonSerializer.Deserialize<TrainingResult>(trainingResult, options);
+
+                // Xác định xem có phải là thành công một phần không dựa trên cả PartiallyFailed và FaceResults
+                bool hasFailedFaces = result.PartiallyFailed;
                 List<string> failedEmployeeIds = new List<string>();
                 HashSet<string> uniqueFailedEmployees = new HashSet<string>();
 
+                // Đọc danh sách failedEmployees trực tiếp từ kết quả nếu có
+                if (result.FailedEmployees != null && result.FailedEmployees.Any())
+                {
+                    _logger.LogInformation($"Found {result.FailedEmployees.Count} failed employees in result");
+                    foreach (var empId in result.FailedEmployees)
+                    {
+                        uniqueFailedEmployees.Add(empId);
+                        failedEmployeeIds.Add(empId);
+                    }
+                    hasFailedFaces = true;
+                }
+
+                // Tiếp tục kiểm tra FaceResults nếu có
                 if (result.FaceResults != null && result.FaceResults.Any())
                 {
                     // Kiểm tra xem có khuôn mặt nào thất bại không
-                    hasFailedFaces = result.FaceResults.Any(fr => !fr.Success);
+                    hasFailedFaces = hasFailedFaces || result.FaceResults.Any(fr => !fr.Success);
 
                     // Update face statuses
                     var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
@@ -316,10 +348,23 @@ namespace BusinessLogicLayer.Services
                                    !ef.IsDeleted)
                         .ToListAsync();
 
+                    _logger.LogInformation($"Updating {pendingFaces.Count} pending faces");
+
+                    // Nếu có danh sách failed employees, đánh dấu không thành công
                     foreach (var face in pendingFaces)
                     {
-                        face.Status = FaceStatus.Active;
-                        face.IsTrainedInModel = true;
+                        if (face.EmployeeID.HasValue && uniqueFailedEmployees.Contains(face.EmployeeID.Value.ToString()))
+                        {
+                            face.Status = FaceStatus.Failed;
+                            face.IsTrainedInModel = false;
+                            _logger.LogInformation($"Face {face.Id} for employee {face.EmployeeID} marked as Failed");
+                        }
+                        else
+                        {
+                            face.Status = FaceStatus.Active;
+                            face.IsTrainedInModel = true;
+                            _logger.LogInformation($"Face {face.Id} for employee {face.EmployeeID} marked as Active");
+                        }
                         employeeFaceRepository.Update(face);
                     }
                 }
@@ -335,73 +380,51 @@ namespace BusinessLogicLayer.Services
 
                 Guid? modelIdToBeDeployed = null;
 
+                Dictionary<string, object> metricsObj = new Dictionary<string, object>();
+
+                // Xử lý metrics từ result object
+                if (result.Metrics != null)
+                {
+                    try
+                    {
+                        // Copy metrics trực tiếp nếu đã là Dictionary<string, object>
+                        metricsObj = result.Metrics;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning($"Could not process metrics: {ex.Message}");
+                        metricsObj = new Dictionary<string, object>
+                {
+                    { "metrics_error", "Could not process metrics" }
+                };
+                    }
+                }
+
+                // Thêm thông tin về thất bại một phần
+                if (hasFailedFaces)
+                {
+                    metricsObj["partially_failed"] = true;
+                    metricsObj["failed_employees"] = uniqueFailedEmployees.ToList();
+                    metricsObj["failed_employees_count"] = uniqueFailedEmployees.Count;
+                }
+
                 if (model != null)
                 {
                     // Đặt trạng thái model thành Active
                     model.Status = ModelStatus.Active;
                     model.ModelPath = result.ModelPath;
-
-                    // Lưu thêm thông tin về thất bại một phần trong metrics
-                    var metricsObj = new Dictionary<string, object>();
-
-                    // Parse metrics hiện tại nếu có
-                    if (!string.IsNullOrEmpty(result.Metrics))
-                    {
-                        try
-                        {
-                            metricsObj = JsonSerializer.Deserialize<Dictionary<string, object>>(result.Metrics);
-                        }
-                        catch
-                        {
-                            metricsObj = new Dictionary<string, object>
-                    {
-                        { "original_metrics", result.Metrics }
-                    };
-                        }
-                    }
-
-                    // Thêm thông tin về thất bại một phần
-                    if (hasFailedFaces)
-                    {
-                        metricsObj["partially_failed"] = true;
-                        metricsObj["failed_employees"] = uniqueFailedEmployees.ToList();
-                        metricsObj["failed_employees_count"] = uniqueFailedEmployees.Count;
-                    }
-
                     model.TrainingMetrics = JsonSerializer.Serialize(metricsObj);
                     model.TotalFacesCount = result.TotalFacesCount;
                     model.TotalEmployeesCount = result.TotalEmployeesCount;
                     companyModelRepository.Update(model);
                     modelIdToBeDeployed = model.Id;
+
+                    _logger.LogInformation($"Updated existing model {model.Id} to Active status");
                 }
                 else
                 {
-                    // Tạo model mới
-                    var metricsObj = new Dictionary<string, object>();
-
-                    // Parse metrics hiện tại nếu có
-                    if (!string.IsNullOrEmpty(result.Metrics))
-                    {
-                        try
-                        {
-                            metricsObj = JsonSerializer.Deserialize<Dictionary<string, object>>(result.Metrics);
-                        }
-                        catch
-                        {
-                            metricsObj = new Dictionary<string, object>
-                    {
-                        { "original_metrics", result.Metrics }
-                    };
-                        }
-                    }
-
-                    // Thêm thông tin về thất bại một phần
-                    if (hasFailedFaces)
-                    {
-                        metricsObj["partially_failed"] = true;
-                        metricsObj["failed_employees"] = uniqueFailedEmployees.ToList();
-                        metricsObj["failed_employees_count"] = uniqueFailedEmployees.Count;
-                    }
+                    // Tạo model mới nếu không tìm thấy model đang training
+                    _logger.LogWarning($"No training model found for company {companyId}, creating new model");
 
                     var newModel = new CompanyModel
                     {
@@ -421,6 +444,8 @@ namespace BusinessLogicLayer.Services
 
                     await companyModelRepository.AddAsync(newModel);
                     modelIdToBeDeployed = newModel.Id;
+
+                    _logger.LogInformation($"Created new model {newModel.Id} with Active status");
                 }
 
                 await _unitOfWork.SaveChangesAsync();
@@ -430,6 +455,8 @@ namespace BusinessLogicLayer.Services
                 if (hasFailedFaces && failedEmployeeIds.Count > 0)
                 {
                     int successCount = result.TotalEmployeesCount - uniqueFailedEmployees.Count;
+
+                    _logger.LogInformation($"Sending partial success notification: {successCount} succeeded, {uniqueFailedEmployees.Count} failed");
 
                     await _notificationService.SendTrainingPartialSuccessNotificationAsync(
                         companyId,
@@ -441,6 +468,8 @@ namespace BusinessLogicLayer.Services
                 }
                 else
                 {
+                    _logger.LogInformation($"Sending success notification: {result.TotalFacesCount} faces, {result.TotalEmployeesCount} employees");
+
                     await _notificationService.SendTrainingSuccessNotificationAsync(
                         companyId,
                         modelIdToBeDeployed.Value,
@@ -476,6 +505,8 @@ namespace BusinessLogicLayer.Services
         {
             try
             {
+                _logger.LogInformation($"Handling training error for company {companyId}, error: {errorMessage}");
+
                 if (!Guid.TryParse(companyId, out Guid companyGuid))
                 {
                     _logger.LogError($"Invalid company ID format: {companyId}");
@@ -488,13 +519,14 @@ namespace BusinessLogicLayer.Services
 
                 try
                 {
-                    // Cố gắng parse thông điệp lỗi để trích xuất thông tin về nhân viên bị lỗi
+                    // Kiểm tra xem errorMessage đã là JSON hay chỉ là string đơn giản
                     if (errorMessage.StartsWith("{") && errorMessage.EndsWith("}"))
                     {
-                        errorDetails = JsonSerializer.Deserialize<Dictionary<string, object>>(errorMessage);
+                        // Nếu là JSON, deserialize để lấy thông tin chi tiết
+                        var errorObj = JsonSerializer.Deserialize<JsonElement>(errorMessage);
 
-                        // Tìm danh sách nhân viên thất bại trong errorDetails nếu có
-                        if (errorDetails.ContainsKey("ErrorDetails") && errorDetails["ErrorDetails"] is JsonElement errorDetailsElem)
+                        // Trích xuất danh sách nhân viên thất bại
+                        if (errorObj.TryGetProperty("errorDetails", out JsonElement errorDetailsElem))
                         {
                             if (errorDetailsElem.TryGetProperty("failed_employees", out JsonElement failedEmpElem) &&
                                 failedEmpElem.ValueKind == JsonValueKind.Array)
@@ -503,13 +535,14 @@ namespace BusinessLogicLayer.Services
                                 {
                                     failedEmployeeIds.Add(elem.GetString());
                                 }
+                                _logger.LogInformation($"Found {failedEmployeeIds.Count} failed employees in error details");
                             }
                         }
                     }
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogWarning($"Could not parse error message as JSON: {ex.Message}");
+                    _logger.LogWarning($"Could not parse error message as JSON: {ex.Message}. Treating as simple string.");
                 }
 
                 // Tìm model đang trong trạng thái training
@@ -521,12 +554,20 @@ namespace BusinessLogicLayer.Services
                     .OrderByDescending(cm => cm.TrainedDate)
                     .FirstOrDefaultAsync();
 
+                if (model == null)
+                {
+                    _logger.LogWarning($"No active training model found for company {companyId}");
+                    // Vẫn tiếp tục xử lý các khuôn mặt đang chờ
+                }
+
                 bool isPartialFailure = failedEmployeeIds.Count > 0;
                 var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
 
                 if (isPartialFailure)
                 {
                     // Xử lý thất bại một phần - một số nhân viên không thể được xử lý
+                    _logger.LogInformation($"Processing partial failure for {failedEmployeeIds.Count} employees");
+
                     foreach (var failedEmployeeId in failedEmployeeIds)
                     {
                         if (Guid.TryParse(failedEmployeeId, out Guid empId))
@@ -537,11 +578,14 @@ namespace BusinessLogicLayer.Services
                                           !ef.IsDeleted)
                                 .ToListAsync();
 
+                            _logger.LogInformation($"Found {facesToUpdate.Count} pending faces for employee {empId}");
+
                             foreach (var face in facesToUpdate)
                             {
                                 // Nếu là lỗi phát hiện khuôn mặt, đánh dấu là Failed
-                                if (errorMessage.Contains("không phát hiện khuôn mặt") ||
-                                    errorMessage.Contains("no face detected"))
+                                if (errorMessage.Contains("no face detected") ||
+                                    errorMessage.Contains("no valid faces") ||
+                                    errorMessage.Contains("không phát hiện khuôn mặt"))
                                 {
                                     face.Status = FaceStatus.Failed;
                                     _logger.LogWarning($"Face {face.Id} for employee {empId} marked as Failed due to detection failure");
@@ -556,6 +600,10 @@ namespace BusinessLogicLayer.Services
                                 employeeFaceRepository.Update(face);
                             }
                         }
+                        else
+                        {
+                            _logger.LogWarning($"Invalid employee ID format in failed employees list: {failedEmployeeId}");
+                        }
                     }
                 }
                 else
@@ -567,11 +615,14 @@ namespace BusinessLogicLayer.Services
                                   ef.Status == FaceStatus.PendingTraining)
                         .ToListAsync();
 
+                    _logger.LogInformation($"Processing complete failure, resetting {pendingFaces.Count} pending faces");
+
                     foreach (var face in pendingFaces)
                     {
                         // Đối với lỗi phát hiện khuôn mặt, đánh dấu là Failed
-                        if (errorMessage.Contains("không phát hiện khuôn mặt") ||
-                            errorMessage.Contains("no face detected"))
+                        if (errorMessage.Contains("no face detected") ||
+                            errorMessage.Contains("no valid faces") ||
+                            errorMessage.Contains("không phát hiện khuôn mặt"))
                         {
                             face.Status = FaceStatus.Failed;
                             _logger.LogWarning($"Face {face.Id} marked as Failed due to detection failure");
@@ -606,6 +657,7 @@ namespace BusinessLogicLayer.Services
 
                     model.TrainingMetrics = JsonSerializer.Serialize(metricsObj);
                     companyModelRepository.Update(model);
+                    _logger.LogInformation($"Updated model {model.Id} status to Failed");
                 }
 
                 await _unitOfWork.SaveChangesAsync();
@@ -1016,23 +1068,72 @@ namespace BusinessLogicLayer.Services
             }
         }
 
+        public async Task<(bool Success, string Message, Guid? CompanyModelId)> RetryTrainingAsync(Guid companyId, string modelVersion = "1.0")
+        {
+            try
+            {
+                _logger.LogInformation($"Retrying training for company {companyId}");
+
+                // Reset các EmployeeFace đang bị kẹt ở trạng thái PendingTraining
+                var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
+                var pendingFaces = await employeeFaceRepository.GetQueryable()
+                    .Include(f => f.Employee)
+                    .Where(f => f.Employee.CompanyID == companyId &&
+                                f.Status == FaceStatus.PendingTraining &&
+                                !f.IsDeleted)
+                    .ToListAsync();
+
+                if (!pendingFaces.Any())
+                {
+                    _logger.LogInformation($"No pending faces to reset for retry in company {companyId}");
+                }
+
+                foreach (var face in pendingFaces)
+                {
+                    face.Status = FaceStatus.Active;
+                    face.IsTrainedInModel = false;
+                    employeeFaceRepository.Update(face);
+                }
+
+                await _unitOfWork.SaveChangesAsync();
+                _logger.LogInformation($"Reset {pendingFaces.Count} pending faces for company {companyId}");
+
+                // Sau khi reset, gọi lại StartTrainingAsync
+                return await StartTrainingAsync(companyId, modelVersion, skipUserValidation: true);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"Error retrying training for company {companyId}");
+                return (false, $"An error occurred while retrying training: {ex.Message}", null);
+            }
+        }
+
+        public async Task<(bool Success, string Message)> UpdateModelInfoAsync(Guid modelId, string modelName, string version)
+        {
+            try
+            {
+                var modelRepository = _unitOfWork.GetRepositoryByEntity<CompanyModel>();
+                var model = await modelRepository.GetQueryable()
+                    .FirstOrDefaultAsync(m => m.Id == modelId && !m.IsDeleted);
+
+                if (model == null)
+                {
+                    return (false, "Không tìm thấy model để cập nhật");
+                }
+
+                model.ModelName = modelName;
+                model.Version = version;
+                modelRepository.Update(model);
+                await _unitOfWork.SaveChangesAsync();
+
+                return (true, "Cập nhật model thành công");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Lỗi khi cập nhật model");
+                return (false, $"Đã có lỗi xảy ra: {ex.Message}");
+            }
+        }
         #endregion
-    }
-
-    public class TrainingResult
-    {
-        public string ModelVersion { get; set; }
-        public bool? PartiallyFailed { get; set; }
-        public string ModelPath { get; set; }
-        public string Metrics { get; set; }
-        public int TotalFacesCount { get; set; }
-        public int TotalEmployeesCount { get; set; }
-        public List<FaceTrainingResult> FaceResults { get; set; }
-    }
-
-    public class FaceTrainingResult
-    {
-        public string FaceId { get; set; }
-        public bool Success { get; set; }
     }
 }

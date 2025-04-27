@@ -233,7 +233,7 @@ public class AuthService : IAuthService
         var roleName = userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER";
 
         // Store refresh token to Redis Cache
-        var expiryDate = DateTime.UtcNow.AddDays(1); // Thời gian hết hạn refresh token
+        var expiryDate = DateTime.Now.AddDays(1); // Thời gian hết hạn refresh token
         await SaveRefreshTokenToRedis(user.Id.ToString(), refreshToken, expiryDate);
 
         await _unitOfWork.SaveChangesAsync();
@@ -344,7 +344,7 @@ public class AuthService : IAuthService
 
         var refreshToken = GenerateRefreshToken();
         // Sử dụng employee.Id làm key để lưu refresh token
-        await SaveRefreshTokenToRedis(employee.Id.ToString(), refreshToken, DateTime.UtcNow.AddDays(1));
+        await SaveRefreshTokenToRedis(employee.Id.ToString(), refreshToken, DateTime.Now.AddDays(1));
 
         return new EmployeeLoginResponse
         {
@@ -501,7 +501,7 @@ public class AuthService : IAuthService
         var storedToken = await GetRefreshTokenFromRedis(userId);
         if (storedToken == null
             || storedToken.Value.Token != refresh.RefreshToken
-            || storedToken.Value.ExpiryDate < DateTime.UtcNow)
+            || storedToken.Value.ExpiryDate < DateTime.Now)
         {
             throw new SecurityTokenException("Invalid or expired refresh token.");
         }
@@ -616,7 +616,7 @@ public class AuthService : IAuthService
 
         // Lưu refresh token mới vào Redis với key là userForToken.Id
         await SaveRefreshTokenToRedis(userForToken.Id.ToString(), newRefreshToken,
-            DateTime.UtcNow.AddDays(loginType == LoginType.Mobile ? 30 : 30));
+            DateTime.Now.AddDays(loginType == LoginType.Mobile ? 30 : 30));
 
         var roleName = userRoles.FirstOrDefault()?.Role?.RoleName ?? "CUSTOMER";
 
@@ -707,7 +707,7 @@ public class AuthService : IAuthService
 
                 // Tạo và lưu refresh token vào Redis (ví dụ: hiệu lực 30 ngày)
                 var refreshToken = GenerateRefreshToken();
-                await SaveRefreshTokenToRedis(user.Id.ToString(), refreshToken, DateTime.UtcNow.AddDays(30));
+                await SaveRefreshTokenToRedis(user.Id.ToString(), refreshToken, DateTime.Now.AddDays(30));
 
                 return new ExternalAuthResponse
                 {
@@ -749,7 +749,7 @@ public class AuthService : IAuthService
             {
                 var jwtForPasswordSetup = await GenerateJwtToken(user, prioritizedLogins, LoginType.Web);
                 var refreshToken = GenerateRefreshToken();
-                await SaveRefreshTokenToRedis(user.Id.ToString(), refreshToken, DateTime.UtcNow.AddDays(30));
+                await SaveRefreshTokenToRedis(user.Id.ToString(), refreshToken, DateTime.Now.AddDays(30));
 
                 return new ExternalAuthResponse
                 {
@@ -765,7 +765,7 @@ public class AuthService : IAuthService
 
             // Người dùng đã có mật khẩu, đăng nhập bình thường
             var normalRefreshToken = GenerateRefreshToken();
-            await SaveRefreshTokenToRedis(user.Id.ToString(), normalRefreshToken, DateTime.UtcNow.AddDays(30));
+            await SaveRefreshTokenToRedis(user.Id.ToString(), normalRefreshToken, DateTime.Now.AddDays(30));
 
             return new ExternalAuthResponse
             {
@@ -949,7 +949,7 @@ public class AuthService : IAuthService
                 settings["ValidIssuer"],
                 settings["ValidAudience"],
                 claims,
-                expires: DateTime.UtcNow.AddMinutes(double.Parse(settings["ExpiryMinutes"])),
+                expires: DateTime.Now.AddMinutes(double.Parse(settings["ExpiryMinutes"])),
                 signingCredentials: new SigningCredentials(
                     new SymmetricSecurityKey(key),
                     SecurityAlgorithms.HmacSha256
@@ -991,7 +991,7 @@ public class AuthService : IAuthService
             settings["ValidIssuer"],
             settings["ValidAudience"],
             regularClaims,
-            expires: DateTime.UtcNow.AddMinutes(double.Parse(settings["ExpiryMinutes"])),
+            expires: DateTime.Now.AddMinutes(double.Parse(settings["ExpiryMinutes"])),
             signingCredentials: new SigningCredentials(
                 new SymmetricSecurityKey(key),
                 SecurityAlgorithms.HmacSha256
@@ -1078,7 +1078,7 @@ public class AuthService : IAuthService
         var value = JsonSerializer.Serialize(new { Token = refreshToken, ExpiryDate = expiryDate });
 
         // Set the refresh token in Redis with expiration
-        var expiryTimeSpan = expiryDate - DateTime.UtcNow;
+        var expiryTimeSpan = expiryDate - DateTime.Now;
         await db.StringSetAsync(key, value, expiryTimeSpan);
     }
 

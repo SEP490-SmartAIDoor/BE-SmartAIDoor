@@ -1,10 +1,6 @@
-﻿using BusinessLogicLayer.Services;
-using System;
+﻿using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Text.Json.Serialization;
-using System.Threading.Tasks;
 
 namespace BusinessLogicLayer.Models.Training
 {
@@ -12,6 +8,7 @@ namespace BusinessLogicLayer.Models.Training
     {
         [JsonPropertyName("companyId")]
         public Guid CompanyId { get; set; }
+
         [JsonPropertyName("result")]
         public TrainingResultContent Result { get; set; }
     }
@@ -41,5 +38,32 @@ namespace BusinessLogicLayer.Models.Training
 
         [JsonPropertyName("error")]
         public string? Error { get; set; }
+
+        [JsonPropertyName("errorDetails")]
+        public ErrorDetails? ErrorDetails { get; set; }
+
+        [JsonPropertyName("status")]
+        public string? Status { get; set; }
+
+        [JsonPropertyName("partiallyFailed")]
+        public bool PartiallyFailed { get; set; }
+
+        [JsonPropertyName("failedEmployees")]
+        public List<string>? FailedEmployees { get; set; }
+    }
+
+    public class ErrorDetails
+    {
+        [JsonPropertyName("message")]
+        public string? Message { get; set; }
+
+        [JsonPropertyName("timestamp")]
+        public double Timestamp { get; set; }
+
+        [JsonPropertyName("error_type")]
+        public string? ErrorType { get; set; }
+
+        [JsonPropertyName("failed_employees")]
+        public List<string>? FailedEmployees { get; set; }
     }
 }

@@ -164,7 +164,7 @@ public class EmployeeController : ControllerBase
 
             if (response.Success)
             {
-                await _hubContext.Clients.All.SendAsync("ReceiveAccessLog", response.Data);
+                await _hubContext.Clients.All.SendAsync("ReceiveAccessLog", response.Data.AccessLog);
             }
 
             return Ok(response);

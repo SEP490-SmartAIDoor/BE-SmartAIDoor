@@ -51,30 +51,57 @@ namespace BusinessLogicLayer.Services
                     var message = Encoding.UTF8.GetString(body);
                     _logger.LogInformation($"Received message: {message}");
 
-                    var result = JsonSerializer.Deserialize<TrainingResultMessage>(message);
+                    // Tùy chọn deserialize với cấu hình case-insensitive
+                    var options = new JsonSerializerOptions
+                    {
+                        PropertyNameCaseInsensitive = true
+                    };
+
+                    var result = JsonSerializer.Deserialize<TrainingResultMessage>(message, options);
 
                     using var scope = _serviceProvider.CreateScope();
                     var aiService = scope.ServiceProvider.GetRequiredService<ICompanyAIService>();
 
-                    if (!string.IsNullOrEmpty(result?.Result?.Error))
+                    if (result != null && result.Result != null)
                     {
-                        // Handle training error
-                        await aiService.HandleTrainingErrorAsync(result.CompanyId.ToString(), result.Result.Error);
-                    }
-                    else if (!string.IsNullOrEmpty(result?.Result?.ModelPath))
-                    {
-                        // Convert result back to string JSON to pass to CompleteTrainingAsync
-                        var trainingResultJson = JsonSerializer.Serialize(new
-                        {
-                            ModelVersion = result.Result.ModelVersion,
-                            ModelPath = result.Result.ModelPath,
-                            Metrics = JsonSerializer.Serialize(result.Result.Metrics ?? new Dictionary<string, object>()),
-                            TotalFacesCount = result.Result.TotalFacesCount,
-                            TotalEmployeesCount = result.Result.TotalEmployeesCount,
-                            FaceResults = new List<object>()
-                        });
+                        _logger.LogInformation($"Processing message for company: {result.CompanyId}, Error: {(result.Result.Error != null ? "Yes" : "No")}, ModelPath: {result.Result.ModelPath}");
 
-                        await aiService.CompleteTrainingAsync(result.CompanyId, trainingResultJson);
+                        if (!string.IsNullOrEmpty(result.Result.Error))
+                        {
+                            // Handle training error
+                            _logger.LogWarning($"Training error for company {result.CompanyId}: {result.Result.Error}");
+                            await aiService.HandleTrainingErrorAsync(result.CompanyId.ToString(), result.Result.Error);
+                        }
+                        else if (!string.IsNullOrEmpty(result.Result.ModelPath))
+                        {
+                            // Convert result back to string JSON to pass to CompleteTrainingAsync
+                            var trainingResultJson = JsonSerializer.Serialize(new
+                            {
+                                ModelId = result.Result.ModelId,
+                                ModelVersion = result.Result.ModelVersion,
+                                ModelPath = result.Result.ModelPath,
+                                Metrics = result.Result.Metrics ?? new Dictionary<string, object>(),
+                                TotalFacesCount = result.Result.TotalFacesCount,
+                                TotalEmployeesCount = result.Result.TotalEmployeesCount,
+                                FaceResults = result.Result.FaceResults ?? new List<object>(),
+                                PartiallyFailed = result.Result.PartiallyFailed,
+                                FailedEmployees = result.Result.FailedEmployees ?? new List<string>()
+                            });
+
+                            _logger.LogInformation($"Completing training for company {result.CompanyId}");
+                            await aiService.CompleteTrainingAsync(result.CompanyId, trainingResultJson);
+                        }
+                        else
+                        {
+                            _logger.LogWarning($"Received message without error or model path: {message}");
+                            // Acknowledge the message but log a warning
+                            _channel.BasicAck(ea.DeliveryTag, false);
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        _logger.LogWarning($"Invalid message format received: {message}");
                     }
 
                     _channel.BasicAck(ea.DeliveryTag, false);
@@ -82,6 +109,7 @@ namespace BusinessLogicLayer.Services
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Error processing training result");
+                    // Retry the message if it's a processing error
                     _channel.BasicNack(ea.DeliveryTag, false, true);
                 }
             };

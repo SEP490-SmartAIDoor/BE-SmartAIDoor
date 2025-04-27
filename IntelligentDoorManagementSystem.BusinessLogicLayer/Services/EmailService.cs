@@ -1,5 +1,7 @@
 ﻿using System.Net;
 using System.Net.Mail;
+using System.Text;
+using BusinessLogicLayer.Models.Responses.DeviceResponse;
 using Microsoft.Extensions.Configuration;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces;
 
@@ -151,6 +153,7 @@ public class EmailService : IEmailService
 
         await smtpClient.SendMailAsync(mailMessage);
     }
+
     public async Task SendEmployeeFaceApprovalEmailAsync(
         string employeeEmail,
         string employeeName,
@@ -158,7 +161,8 @@ public class EmailService : IEmailService
         string companyName)
     {
         var template = await GetEmailTemplateAsync("EmployeeFaceApproveEmailTemplate.html");
-        var expiryNotice = "Lưu ý: khuôn mặt của bạn cần phải đăng ký lại sau 6 tháng. Khuyến nghị nên đăng ký mỗi tháng một lần.";
+        var expiryNotice =
+            "Lưu ý: khuôn mặt của bạn cần phải đăng ký lại sau 6 tháng. Khuyến nghị nên đăng ký mỗi tháng một lần.";
         var body = template
             .Replace("{{EmployeeName}}", employeeName)
             .Replace("{{OrganizationName}}", organizationName)
@@ -170,6 +174,7 @@ public class EmailService : IEmailService
             "Khuôn mặt của bạn đã được phê duyệt – Smart AI Door",
             body);
     }
+
     public async Task SendEmployeeFaceRejectEmailAsync(
         string employeeEmail,
         string employeeName,
@@ -194,6 +199,7 @@ public class EmailService : IEmailService
             "Khuôn mặt của bạn đã bị từ chối – Smart AI Door",
             body);
     }
+
     public async Task SendEmployeeFaceExpiredEmailAsync(
         string employeeEmail,
         string employeeName,
@@ -275,6 +281,40 @@ public class EmailService : IEmailService
             body);
     }
 
+    public async Task SendDeviceAssignmentEmailAsync(
+        string customerEmail,
+        string customerName,
+        string organizationName,
+        string companyName,
+        List<DeviceAssignmentDetailsForEmail> devices)
+    {
+        var template = await GetEmailTemplateAsync("DeviceAssignmentEmailTemplate.html");
+
+        var deviceListHtml = new StringBuilder();
+        foreach (var device in devices)
+        {
+            deviceListHtml.Append($@"
+        <div class='device-item'>
+            <p><strong style=""color: #ffffff;"">Tên thiết bị:</strong> <span style=""color: #ffffff;"">{device.DeviceName}</span></p>
+            <p><strong style=""color: #ffffff;"">Số sê-ri:</strong> <span style=""color: #e60000;"">{device.SerialNumber}</span></p>
+            <p><strong style=""color: #ffffff;"">Mã thiết bị:</strong> <span style=""color: #e60000;"">{device.DeviceCode}</span></p>
+            <p><strong style=""color: #ffffff;"">Mô hình:</strong> <span style=""color: #ffffff;"">{device.DeviceModel}</span></p>
+        </div>");
+        }
+
+        var emailBody = template
+            .Replace("{{CustomerName}}", customerName)
+            .Replace("{{OrganizationName}}", organizationName)
+            .Replace("{{CompanyName}}", companyName)
+            .Replace("{{DeviceList}}", deviceListHtml.ToString())
+            .Replace("{{CurrentYear}}", DateTime.Now.Year.ToString());
+
+        await SendEmailInternalAsync(
+            customerEmail,
+            "Thông Báo: Phân Công Thiết Bị Mới - Smart AI Door",
+            emailBody
+        );
+    }
 
     private async Task<string> GetEmailTemplateAsync(string templateFileName)
     {

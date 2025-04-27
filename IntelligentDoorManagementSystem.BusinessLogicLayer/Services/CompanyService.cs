@@ -746,7 +746,7 @@ namespace BusinessLogicLayer.Services
                         "Bạn không có quyền xem công ty của tổ chức này");
                 }
 
-                var today = DateTime.UtcNow;
+                var today = DateTime.Now;
                 var companies = await _repository.GetQueryable()
                     .AsSplitQuery()
                     .AsNoTracking()
@@ -961,7 +961,7 @@ namespace BusinessLogicLayer.Services
                 .Include(c => c.CompanyType)
                 .Include(c => c.Location)
                 .Include(c => c.Orders.Where(o =>
-                    o.EndDate > DateTime.UtcNow && o.OrderStatus == OrderStatus.COMPLETED))
+                    o.EndDate > DateTime.Now && o.OrderStatus == OrderStatus.COMPLETED))
                 .ThenInclude(o => o.OrderSubscriptions)
                 .ThenInclude(os => os.Subscription);
         }
@@ -1037,7 +1037,7 @@ namespace BusinessLogicLayer.Services
             return company.Orders.Any(o =>
                 o.OrderStatus == OrderStatus.COMPLETED &&
                 o.EndDate.HasValue &&
-                o.EndDate.Value > DateTime.UtcNow);
+                o.EndDate.Value > DateTime.Now);
         }
 
         private async Task<List<Guid>> GetOrganizationsWhereUserIsCompanyManager(
@@ -1070,8 +1070,7 @@ namespace BusinessLogicLayer.Services
                                m.UserId == userId &&
                                m.IsActive &&
                                !m.IsDeleted &&
-                               (m.MemberRole == OrganizationMemberRole.CompanyManager ||
-                                m.MemberRole == OrganizationMemberRole.LocationManager));
+                               (m.MemberRole == OrganizationMemberRole.CompanyManager));
         }
 
         private async Task<bool> HasPermissionForOrganization(Guid organizationId, Guid userId,

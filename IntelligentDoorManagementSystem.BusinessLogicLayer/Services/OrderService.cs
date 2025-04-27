@@ -180,11 +180,12 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                 else
                     orderType = OrderType.NEW;
 
-                // 7. Compute totalPrice
+                // 7. Compute totalPrice with 10% discount if 12-month
                 double totalPrice;
                 switch (orderType)
                 {
                     case OrderType.NEW:
+                        // NEW uses BasePrice (already includes any package discount)
                         totalPrice = subscriptions.Sum(s => s.BasePrice);
                         break;
                     case OrderType.DOWNGRADE:
@@ -206,7 +207,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                             }
                             else
                             {
-                                // Renew same: no additional device charge
+                                // Renew same: no device charge
                                 double unit = CalculateFeatureBundlePrice(newEmp, 0, mobileMaintenancePrice, employeePrice, cloudPrice, devicePrice);
                                 totalPrice = unit * months;
                             }
@@ -214,6 +215,12 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                         break;
                     default:
                         throw new InvalidOperationException("Loại đơn hàng không hợp lệ khi tính giá.");
+                }
+
+                // Apply 10% discount for 12-month duration (for non-NEW types)
+                if (months == 12 && orderType != OrderType.NEW)
+                {
+                    totalPrice *= 0.9;
                 }
 
                 // 8. Build and save order

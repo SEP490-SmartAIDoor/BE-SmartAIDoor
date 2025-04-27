@@ -145,7 +145,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
 
                 // 3. Feature prices
                 var (mobileMaintenancePrice, employeePrice, cloudPrice, devicePrice) = await GetFeaturePricesAsync();
-                if (mobileMaintenancePrice == 0 || employeePrice == 0 || cloudPrice == 0 || devicePrice == 0)
+                if (employeePrice == 0 || cloudPrice == 0 || devicePrice == 0)
                     return BaseResponse<OrderResponse>.ErrorResult("Thiếu thông tin FeaturePricing.");
 
                 // 4. Load legacy orders

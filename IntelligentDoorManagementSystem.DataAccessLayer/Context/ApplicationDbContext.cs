@@ -384,7 +384,7 @@ public class ApplicationDbContext : DbContext
                 Id = Guid.Parse("6de93ae8-7b24-4747-9979-1cc1b93bb7aa"),
                 FeatureName = "Giá bảo trì Mobile",
                 FeatureType = FeatureType.MobileMaintenance,
-                Price = 1000.0,
+                Price = 0.0,
                 CreatedDate = DateTime.Now,
                 IsDeleted = false
             }
@@ -476,7 +476,7 @@ public class ApplicationDbContext : DbContext
         double employeePrice = 10000.0; // Employee Feature
         double devicePrice = 4000000.0; // Device Feature
         double cloudPrice = 2000000.0; // Cloud Feature
-        double mobilePrice = 1000.0; // Mobile Maintenance
+        double mobilePrice = 0.0; // Mobile Maintenance
 
         // Tính BasePrice cho gói 1 tháng
         int basicDurationMonths = 1;

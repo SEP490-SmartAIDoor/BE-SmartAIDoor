@@ -1273,13 +1273,15 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             await _repository.UpdateAsync(device);
 
             var adminUser = await GetAdminUser();
-            if (adminUser != null && device.UserID != adminUser.Id)
+            if (adminUser != null)
             {
-                var customerDevice = await _repository.GetQueryable()
-                    .FirstOrDefaultAsync(d => d.SerialNumber == device.SerialNumber &&
-                                              d.UserID != adminUser.Id &&
-                                              !d.IsDeleted);
-                if (customerDevice != null)
+                var customerDevices = await _repository.GetQueryable()
+                    .Where(d => d.SerialNumber == device.SerialNumber &&
+                                d.UserID != adminUser.Id &&
+                                !d.IsDeleted)
+                    .ToListAsync();
+
+                foreach (var customerDevice in customerDevices)
                 {
                     customerDevice.Status = DeviceStatus.INSTALLED;
                     customerDevice.LastUpdatedDate = GetLocalTime();
@@ -2037,6 +2039,12 @@ public class DeviceService : BaseService<Device, DeviceDetailResponse, CreateOrU
             {
                 return BaseResponse<UnassignDeviceFromGateResponse>.ErrorResult(
                     "Không tìm thấy thiết bị hoặc thiết bị không thuộc về bạn");
+            }
+
+            if (device.Status == DeviceStatus.MAINTENANCE)
+            {
+                return BaseResponse<UnassignDeviceFromGateResponse>.ErrorResult(
+                    "Không thể gỡ bỏ thiết bị đang trong trạng thái bảo trì khỏi cổng. Vui lòng liên hệ quản trị viên để được hỗ trợ.");
             }
 
             var deviceAssignment = device.GateDevices

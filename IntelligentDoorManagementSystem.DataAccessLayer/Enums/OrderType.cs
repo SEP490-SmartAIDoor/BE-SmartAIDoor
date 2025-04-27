@@ -5,4 +5,5 @@ public enum OrderType
     NEW,
     RENEW,
     EXPIRED,
+    DOWNGRADE
 }

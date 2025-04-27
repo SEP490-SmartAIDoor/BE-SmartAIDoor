@@ -261,7 +261,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
             return StatusCode(500, BaseResponse<DeviceDetailResponse>.ErrorResult("Internal server error"));
         }
     }
-    
+
     [HttpPut("{id}/confirm-installation")]
     [Authorize(Roles = "ADMIN,CUSTOMER")]
     public async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> ConfirmDeviceInstallation(
@@ -282,7 +282,7 @@ public class DeviceController : BaseController<Device, DeviceDetailResponse, Cre
             return StatusCode(500, BaseResponse<DeviceDetailResponse>.ErrorResult("Internal server error"));
         }
     }
-    
+
     [HttpPut("{id}/maintenance")]
     public async Task<ActionResult<BaseResponse<DeviceDetailResponse>>> MoveToMaintenance(Guid id)
     {

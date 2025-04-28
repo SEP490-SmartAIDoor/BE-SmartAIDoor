@@ -195,11 +195,8 @@ namespace BusinessLogicLayer.Services
 
                         var accessibleOrgIds = ownedOrgIds.Union(memberOrgIds).ToList();
 
-                        var query = _repository.GetQueryable()
-                            .AsSplitQuery()
-                            .Include(c => c.Organization)
-                            .Include(c => c.CompanyType)
-                            .Include(c => c.Location)
+                        var query = BuildBaseQuery()
+                            .AsNoTracking()
                             .Where(c => !c.IsDeleted);
 
                         if (!isAdmin)
@@ -266,15 +263,8 @@ namespace BusinessLogicLayer.Services
                             }
                         }
 
-                        var query = _repository.GetQueryable()
-                            .AsSplitQuery()
+                        var query = BuildBaseQuery()
                             .AsNoTracking()
-                            .Include(c => c.Organization)
-                            .Include(c => c.CompanyType)
-                            .Include(c => c.Location)
-                            .Include(c => c.Orders)
-                            .ThenInclude(c => c.OrderSubscriptions)
-                            .ThenInclude(c => c.Subscription)
                             .Where(c => c.Id == id && !c.IsDeleted);
 
                         var companyFromDb = await query.FirstOrDefaultAsync();
@@ -420,8 +410,8 @@ namespace BusinessLogicLayer.Services
                                 foreach (var orderResponse in companyResponse.Orders)
                                 {
                                     _logger.LogInformation(
-                                        "OrderResponse {OrderId}: TotalPrice={TotalPrice}, MonthlyPrice={MonthlyPrice}",
-                                        orderResponse.Id, orderResponse.TotalPrice, orderResponse.MonthlyPrice);
+                                        "OrderResponse {OrderId}: TotalPrice={TotalPrice}, MonthlyPrice={MonthlyPrice}, Status={Status}",
+                                        orderResponse.Id, orderResponse.TotalPrice, orderResponse.MonthlyPrice, orderResponse.OrderStatus);
                                 }
                             }
                         }
@@ -633,15 +623,8 @@ namespace BusinessLogicLayer.Services
                         if (organization == null)
                             return null;
 
-                        var companiesFromDb = await _repository.GetQueryable()
-                            .AsSplitQuery()
+                        var companiesFromDb = await BuildBaseQuery()
                             .AsNoTracking()
-                            .Include(c => c.Organization)
-                            .Include(c => c.CompanyType)
-                            .Include(c => c.Location)
-                            .Include(c => c.Orders)
-                            .ThenInclude(c => c.OrderSubscriptions)
-                            .ThenInclude(c => c.Subscription)
                             .Where(c => c.OrganizationID == organizationId && !c.IsDeleted)
                             .OrderByDescending(c => c.CreatedDate)
                             .Select(c => _mapper.Map<CompanyResponse>(c))
@@ -747,17 +730,8 @@ namespace BusinessLogicLayer.Services
                 }
 
                 var today = DateTime.Now;
-                var companies = await _repository.GetQueryable()
-                    .AsSplitQuery()
+                var companies = await BuildBaseQuery(includePayment: true)
                     .AsNoTracking()
-                    .Include(c => c.Organization)
-                    .Include(c => c.CompanyType)
-                    .Include(c => c.Location)
-                    .Include(c => c.Orders)
-                    .ThenInclude(o => o.OrderSubscriptions)
-                    .ThenInclude(os => os.Subscription)
-                    .Include(c => c.Orders)
-                    .ThenInclude(o => o.Payment)
                     .Where(c => c.OrganizationID == organizationId && !c.IsDeleted)
                     .ToListAsync();
 
@@ -794,6 +768,7 @@ namespace BusinessLogicLayer.Services
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "Error retrieving companies for organization {OrganizationId}", organizationId);
                 return BaseResponse<List<CompanyExpiryResponse>>.ErrorResult(
                     "Lỗi trong quá trình truy xuất danh sách công ty.");
             }
@@ -953,17 +928,29 @@ namespace BusinessLogicLayer.Services
                 .FirstOrDefaultAsync(c => c.CompanyName == companyName && !c.IsDeleted);
         }
 
-        private IQueryable<Company> BuildBaseQuery()
+        private IQueryable<Company> BuildBaseQuery(bool includePayment = false)
         {
-            return _repository.GetQueryable()
+            var query = _repository.GetQueryable()
                 .AsSplitQuery()
                 .Include(c => c.Organization)
                 .Include(c => c.CompanyType)
-                .Include(c => c.Location)
-                .Include(c => c.Orders.Where(o =>
-                    o.EndDate > DateTime.Now && o.OrderStatus == OrderStatus.COMPLETED))
+                .Include(c => c.Location);
+
+            // Include Orders with OrderSubscriptions and Subscription
+            var queryWithSubscriptions = query
+                .Include(c => c.Orders.Where(o => o.OrderStatus == OrderStatus.COMPLETED))
                 .ThenInclude(o => o.OrderSubscriptions)
                 .ThenInclude(os => os.Subscription);
+
+            // If includePayment is true, include Orders with Payment; otherwise, return the query with subscriptions
+            if (includePayment)
+            {
+                return queryWithSubscriptions
+                    .Include(c => c.Orders.Where(o => o.OrderStatus == OrderStatus.COMPLETED))
+                    .ThenInclude(o => o.Payment);
+            }
+
+            return queryWithSubscriptions;
         }
 
         private IQueryable<Company> ApplySearchFilter(IQueryable<Company> query, string searchTerm)

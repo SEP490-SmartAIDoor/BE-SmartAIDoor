@@ -47,7 +47,7 @@ namespace BusinessLogicLayer.Services
             IMessageQueueService messageQueueService,
             IDistributedCache cache,
             IEmailService emailService
-            )
+        )
         {
             _unitOfWork = unitOfWork;
             _mapper = mapper;
@@ -86,7 +86,8 @@ namespace BusinessLogicLayer.Services
                     .FirstOrDefaultAsync(e => e.Id == employeeId);
 
                 if (employee == null || employee.IsDeleted)
-                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Employee not found or has been deleted!");
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
+                        "Employee not found or has been deleted!");
 
                 if (request.FaceImages == null || !request.FaceImages.Any())
                     return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("No face images provided!");
@@ -222,12 +223,14 @@ namespace BusinessLogicLayer.Services
                     .FirstOrDefaultAsync(f => f.Id == faceId);
 
                 if (face == null || face.IsDeleted)
-                    return BaseResponse<EmployeeFaceResponse>.ErrorResult("Employee face not found or has been deleted!");
+                    return BaseResponse<EmployeeFaceResponse>.ErrorResult(
+                        "Employee face not found or has been deleted!");
 
                 // Kiểm tra quyền truy cập (Chỉ Owner và Admin)
                 if (!await HasAccessPermission(face.EmployeeID))
                 {
-                    return BaseResponse<EmployeeFaceResponse>.ErrorResult("Bạn không có quyền cập nhật thông tin khuôn mặt nhân viên này. Chỉ Admin, Chủ sở hữu tổ chức hoặc Quản lý công ty mới có quyền này.");
+                    return BaseResponse<EmployeeFaceResponse>.ErrorResult(
+                        "Bạn không có quyền cập nhật thông tin khuôn mặt nhân viên này. Chỉ Admin, Chủ sở hữu tổ chức hoặc Quản lý công ty mới có quyền này.");
                 }
 
                 face.Status = newStatus;
@@ -235,7 +238,8 @@ namespace BusinessLogicLayer.Services
                 await _unitOfWork.SaveChangesAsync();
 
                 var response = _mapper.Map<EmployeeFaceResponse>(face);
-                return BaseResponse<EmployeeFaceResponse>.SuccessResult(response, "Employee face status updated successfully");
+                return BaseResponse<EmployeeFaceResponse>.SuccessResult(response,
+                    "Employee face status updated successfully");
             }
             catch (Exception ex)
             {
@@ -284,7 +288,7 @@ namespace BusinessLogicLayer.Services
                     {
                         var hasAccess = await query
                             .AnyAsync(ef => ef.EmployeeID == employeeID.Value &&
-                                        ef.Employee.Company.Organization.UserID == currentUserId);
+                                            ef.Employee.Company.Organization.UserID == currentUserId);
 
                         if (!hasAccess)
                         {
@@ -351,18 +355,13 @@ namespace BusinessLogicLayer.Services
         {
             try
             {
-                //// Kiểm tra quyền truy cập (Chỉ Owner và Admin)
-                //if (!await HasAccessPermission(employeeId))
-                //{
-                //    return BaseResponse<EmployeeFacesStatusResponse>.ErrorResult("Bạn không có quyền truy cập thông tin nhân viên này");
-                //}
-
                 var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
                 var employee = await employeeRepository.GetQueryable()
                     .FirstOrDefaultAsync(e => e.Id == employeeId);
 
                 if (employee == null || employee.IsDeleted)
-                    return BaseResponse<EmployeeFacesStatusResponse>.ErrorResult("Employee not found or has been deleted!");
+                    return BaseResponse<EmployeeFacesStatusResponse>.ErrorResult(
+                        "Employee not found or has been deleted!");
 
                 var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
                 var faces = await employeeFaceRepository.GetQueryable()
@@ -376,7 +375,7 @@ namespace BusinessLogicLayer.Services
                         {
                             EmployeeId = employeeId,
                             Faces = new List<EmployeeFaceResponse>(),
-                            Status = EmployeeFacesStatus.FAILED
+                            Status = EmployeeFacesStatus.INACTIVE
                         },
                         "No face images found for this employee");
 
@@ -410,7 +409,8 @@ namespace BusinessLogicLayer.Services
             {
                 if (!await HasAccessPermission(employeeId))
                 {
-                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Bạn không có quyền phê duyệt/từ chối khuôn mặt cho nhân viên này. Chỉ Admin, Chủ sở hữu tổ chức hoặc Quản lý công ty mới có quyền này.");
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
+                        "Bạn không có quyền phê duyệt/từ chối khuôn mặt cho nhân viên này. Chỉ Admin, Chủ sở hữu tổ chức hoặc Quản lý công ty mới có quyền này.");
                 }
 
                 if (status != FaceStatus.Active && status != FaceStatus.Failed)
@@ -422,12 +422,13 @@ namespace BusinessLogicLayer.Services
                 var employeeRepository = _unitOfWork.GetRepositoryByEntity<Employee>();
                 var employee = await employeeRepository.GetQueryable()
                     .Include(e => e.Company)
-                        .ThenInclude(e => e.Organization)
+                    .ThenInclude(e => e.Organization)
                     .FirstOrDefaultAsync(e => e.Id == employeeId);
 
                 if (employee == null || employee.IsDeleted)
                 {
-                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Employee not found or has been deleted!");
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
+                        "Employee not found or has been deleted!");
                 }
 
                 // Kiểm tra subscription đang hoạt động
@@ -448,13 +449,15 @@ namespace BusinessLogicLayer.Services
 
                 if (activeOrder == null)
                 {
-                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Công ty chưa có gói dịch vụ hoạt động!");
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
+                        "Công ty chưa có gói dịch vụ hoạt động!");
                 }
 
                 var subscription = activeOrder.OrderSubscriptions?.FirstOrDefault()?.Subscription;
                 if (subscription == null)
                 {
-                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("Không tìm thấy thông tin gói dịch vụ!");
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
+                        "Không tìm thấy thông tin gói dịch vụ!");
                 }
 
                 var deviceRepository = _unitOfWork.GetRepositoryByEntity<Device>();
@@ -473,13 +476,14 @@ namespace BusinessLogicLayer.Services
                 var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
                 var facesToUpdate = await employeeFaceRepository.GetQueryable()
                     .Where(ef => ef.EmployeeID == employeeId &&
-                                ef.Status == FaceStatus.WaitingApproval &&
-                                !ef.IsDeleted)
+                                 ef.Status == FaceStatus.WaitingApproval &&
+                                 !ef.IsDeleted)
                     .ToListAsync();
 
                 if (!facesToUpdate.Any())
                 {
-                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult("No faces waiting for approval found for this employee");
+                    return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
+                        "No faces waiting for approval found for this employee");
                 }
 
                 var updatedFaces = new List<EmployeeFaceResponse>();
@@ -548,21 +552,25 @@ namespace BusinessLogicLayer.Services
                                     {
                                         await sourceBlob.DeleteIfExistsAsync();
                                         face.FaceImageURL = targetBlob.Uri.ToString();
-                                        _logger.LogInformation($"Successfully moved blob from {currentBlobPath} to {newBlobPath}");
+                                        _logger.LogInformation(
+                                            $"Successfully moved blob from {currentBlobPath} to {newBlobPath}");
                                     }
                                     else
                                     {
-                                        _logger.LogWarning($"Target blob does not exist after copy operation: {newBlobPath}");
+                                        _logger.LogWarning(
+                                            $"Target blob does not exist after copy operation: {newBlobPath}");
                                     }
                                 }
                                 catch (Exception ex)
                                 {
-                                    _logger.LogError(ex, $"Error deleting source blob {currentBlobPath} after successful copy");
+                                    _logger.LogError(ex,
+                                        $"Error deleting source blob {currentBlobPath} after successful copy");
                                 }
                             }
                             else
                             {
-                                _logger.LogError($"Failed to copy blob {currentBlobPath} to {newBlobPath}. Status: {properties.CopyStatus}");
+                                _logger.LogError(
+                                    $"Failed to copy blob {currentBlobPath} to {newBlobPath}. Status: {properties.CopyStatus}");
                             }
                         }
                         // Trường hợp decline, không cần di chuyển ảnh, chỉ cập nhật trạng thái
@@ -591,11 +599,13 @@ namespace BusinessLogicLayer.Services
                     {
                         _scheduledTrainingService.ScheduleTraining(employee.CompanyID);
 
-                        _logger.LogInformation($"[RabbitMQ] Training request published for company {employee.CompanyID}");
+                        _logger.LogInformation(
+                            $"[RabbitMQ] Training request published for company {employee.CompanyID}");
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, $"[RabbitMQ] Failed to publish training request for company {employee.CompanyID}");
+                        _logger.LogError(ex,
+                            $"[RabbitMQ] Failed to publish training request for company {employee.CompanyID}");
                     }
                 }
 
@@ -634,7 +644,8 @@ namespace BusinessLogicLayer.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error {(status == FaceStatus.Active ? "approving" : "declining")} employee faces");
+                _logger.LogError(ex,
+                    $"Error {(status == FaceStatus.Active ? "approving" : "declining")} employee faces");
                 return BaseResponse<List<EmployeeFaceResponse>>.ErrorResult(
                     $"Error processing employee faces: {ex.Message}",
                     new List<string> { ex.ToString() });
@@ -740,9 +751,9 @@ namespace BusinessLogicLayer.Services
                 // Kiểm tra xem người dùng có phải là Company Manager của tổ chức này không
                 var isCompanyManager = await _unitOfWork.GetRepositoryByEntity<OrganizationMember>().GetQueryable()
                     .AnyAsync(om => om.UserId == currentUserId
-                        && om.OrganizationId == employee.Company.OrganizationID
-                        && om.MemberRole == OrganizationMemberRole.CompanyManager
-                        && om.IsActive);
+                                    && om.OrganizationId == employee.Company.OrganizationID
+                                    && om.MemberRole == OrganizationMemberRole.CompanyManager
+                                    && om.IsActive);
 
                 return isCompanyManager;
             }
@@ -800,8 +811,8 @@ namespace BusinessLogicLayer.Services
             // Load luôn Employee → Company → Organization
             var expiredFaces = await repo.GetQueryable()
                 .Include(f => f.Employee)
-                    .ThenInclude(e => e.Company)
-                        .ThenInclude(c => c.Organization)
+                .ThenInclude(e => e.Company)
+                .ThenInclude(c => c.Organization)
                 .Where(f =>
                     !f.IsDeleted &&
                     f.Status != FaceStatus.Inactive &&

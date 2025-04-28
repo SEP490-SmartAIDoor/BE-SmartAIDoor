@@ -290,16 +290,16 @@ public class EmployeeService : IEmployeeService
                 $"Nhân viên với email '{request.EmployeeEmail}' đã tồn tại.");
         }
 
-        var userRepo = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
-        if (await userRepo.GetQueryable()
-            .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
-            .AnyAsync(u =>
-                u.Email == request.EmployeeEmail &&
-                u.UserRoles.Any(ur => ur.Role.RoleName.ToLower() == "customer")))
-        {
-            return BaseResponse<EmployeeDetailResponse>.ErrorResult(
-                $"Tài khoản với email '{request.EmployeeEmail}' đã tồn tại cho một khách hàng.");
-        }
+        //var userRepo = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
+        //if (await userRepo.GetQueryable()
+        //    .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
+        //    .AnyAsync(u =>
+        //        u.Email == request.EmployeeEmail &&
+        //        u.UserRoles.Any(ur => ur.Role.RoleName.ToLower() == "customer")))
+        //{
+        //    return BaseResponse<EmployeeDetailResponse>.ErrorResult(
+        //        $"Tài khoản với email '{request.EmployeeEmail}' đã tồn tại cho một khách hàng.");
+        //}
 
         var employee = _mapper.Map<Employee>(request);
         employee.Id = Guid.NewGuid();
@@ -729,12 +729,12 @@ public class EmployeeService : IEmployeeService
                 .Select(e => e.EmployeeEmail.ToLower())
                 .ToListAsync();
 
-            var customerEmails = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>()
-                .GetQueryable()
-                .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
-                .Where(u => u.UserRoles.Any(ur => ur.Role.RoleName.ToLower() == "customer"))
-                .Select(u => u.Email.ToLower())
-                .ToListAsync();
+            //var customerEmails = await _unitOfWork.GetRepositoryByEntity<ApplicationUser>()
+            //    .GetQueryable()
+            //    .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
+            //    .Where(u => u.UserRoles.Any(ur => ur.Role.RoleName.ToLower() == "customer"))
+            //    .Select(u => u.Email.ToLower())
+            //    .ToListAsync();
 
             int processedCount = 0;
             DateTime currentUtcTime = DateTime.Now;
@@ -806,24 +806,24 @@ public class EmployeeService : IEmployeeService
                         continue;
                     }
 
-                    if (customerEmails.Contains(email.ToLower()))
-                    {
-                        response.Results.Add(new EmployeeImportResult
-                        {
-                            EmployeeName = name,
-                            EmployeeEmail = email,
-                            PhoneNumber = phone,
-                            Position = !string.IsNullOrEmpty(position)
-                                ? (EmployeePosition?)Enum.Parse<EmployeePosition>(position, true)
-                                : null,
-                            CompanyId = request.CompanyId,
-                            Success = false,
-                            ErrorMessage = "Email đã tồn tại cho một tài khoản khách hàng"
-                        });
-                        response.FailureCount++;
-                        processedCount++;
-                        continue;
-                    }
+                    //if (customerEmails.Contains(email.ToLower()))
+                    //{
+                    //    response.Results.Add(new EmployeeImportResult
+                    //    {
+                    //        EmployeeName = name,
+                    //        EmployeeEmail = email,
+                    //        PhoneNumber = phone,
+                    //        Position = !string.IsNullOrEmpty(position)
+                    //            ? (EmployeePosition?)Enum.Parse<EmployeePosition>(position, true)
+                    //            : null,
+                    //        CompanyId = request.CompanyId,
+                    //        Success = false,
+                    //        ErrorMessage = "Email đã tồn tại cho một tài khoản khách hàng"
+                    //    });
+                    //    response.FailureCount++;
+                    //    processedCount++;
+                    //    continue;
+                    //}
 
                     if (existingEmployeeEmails.Contains(email.ToLower()))
                     {

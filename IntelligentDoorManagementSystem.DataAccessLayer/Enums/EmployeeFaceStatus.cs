@@ -10,6 +10,7 @@ namespace DataAccessLayer.Enums
     {
         WAITING_APPROVAL,
         APPROVED,
-        FAILED
+        FAILED,
+        INACTIVE,
     }
 }

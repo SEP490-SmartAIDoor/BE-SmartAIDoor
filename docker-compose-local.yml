@@ -1,0 +1,46 @@
+version: '3.8'
+services:
+  mysql:
+    image: mysql:latest
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: Purejoy@123#
+      MYSQL_DATABASE: SmartDoorAIDB
+    ports:
+      - '3307:3306'
+    volumes:
+      - ./mysql-data:/var/lib/mysql
+    networks:
+      - backend-network
+    command:
+      - --bind-address=0.0.0.0
+  
+  redis:
+    image: redis:latest
+    restart: always
+    ports:
+      - '6379:6379'
+    volumes:
+      - ./redis-data:/data
+    command: redis-server --requirepass Purejoy@123#
+    networks:
+      - backend-network
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    restart: always
+    environment:
+      - RABBITMQ_DEFAULT_USER=admin
+      - RABBITMQ_DEFAULT_PASS=admin123
+    ports:
+      - '5672:5672'
+      - '15672:15672'
+    volumes:
+      - ./rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - backend-network
+
+networks:
+  backend-network:
+    name: smartdoorai-local-network
+    external: false

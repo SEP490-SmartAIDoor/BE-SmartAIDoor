@@ -423,12 +423,11 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
             {
                 var isLocationManager = await _organizationMemberRepository.GetQueryable()
                     .AnyAsync(m => m.UserId == currentUserId
-                                  && m.IsActive
-                                  && !m.IsDeleted
-                                  && m.MemberRole == OrganizationMemberRole.LocationManager);
+                                   && m.IsActive
+                                   && !m.IsDeleted
+                                   && m.MemberRole == OrganizationMemberRole.LocationManager);
 
                 hasPermission = isLocationManager;
-
             }
 
             if (!hasPermission)
@@ -506,11 +505,17 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
             if (gate == null)
                 return BaseResponse<GateDetailResponse>.ErrorResult("Không tìm thấy cổng");
 
+            if (gate.RoomGates.Any(rg => !rg.IsDeleted))
+            {
+                return BaseResponse<GateDetailResponse>.ErrorResult(
+                    "Không thể cập nhật cổng vì cổng đã được gắn vào phòng. Vui lòng gỡ bỏ phân công trước khi cập nhật.");
+            }
+
             // Check permissions
             var isUserCustomer = IsUserCustomer();
             var isAdmin = await IsUserAdmin();
             var isOwner = gate.RoomGates.Any(ga => !ga.IsDeleted &&
-                                ga.Room.Location.Company.Organization.UserID == currentUserId);
+                                                   ga.Room.Location.Company.Organization.UserID == currentUserId);
             var createdByUser = gate.CreatedBy == userPersonName;
 
             var hasPermission = isUserCustomer || isAdmin || isOwner || createdByUser;
@@ -668,7 +673,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
             var isUserCustomer = IsUserCustomer();
             var isAdmin = await IsUserAdmin();
             var isOwner = gate.RoomGates.Any(ga => !ga.IsDeleted &&
-                                ga.Room.Location.Company.Organization.UserID == currentUserId);
+                                                   ga.Room.Location.Company.Organization.UserID == currentUserId);
             var createdByUser = gate.CreatedBy == userPersonName;
 
             var hasPermission = isUserCustomer || isAdmin || isOwner || createdByUser;
@@ -890,7 +895,7 @@ public class GateService : BaseService<Gate, GateDetailResponse, CreateOrUpdateG
             var isUserCustomer = IsUserCustomer();
             var isAdmin = await IsUserAdmin();
             var isOwner = gate.RoomGates.Any(ga => !ga.IsDeleted &&
-                                ga.Room.Location.Company.Organization.UserID == currentUserId);
+                                                   ga.Room.Location.Company.Organization.UserID == currentUserId);
             var createdByUser = gate.CreatedBy == userPersonName;
 
             var hasPermission = isUserCustomer || isAdmin || isOwner || createdByUser;

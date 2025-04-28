@@ -192,11 +192,11 @@ namespace BusinessLogicLayer.Services
                     .OrderBy(x => x.WeekNumber)
                     .ToList();
 
-                // 8) Order gần nhất (IsDeleted = false)
+                // 8) Order gần nhất (IsDeleted = false, OrderStatus = COMPLETED)
                 var recentOrders = await _unitOfWork.OrderRepository
                     .GetQueryable()
                     .AsNoTracking()
-                    .Where(o => o.CreatedDate.HasValue && o.IsDeleted == false)
+                    .Where(o => o.CreatedDate.HasValue && o.IsDeleted == false && o.OrderStatus == OrderStatus.COMPLETED)
                     .OrderByDescending(o => o.CreatedDate)
                     .Take(5)
                     .Select(o => new OrderDto
@@ -208,7 +208,6 @@ namespace BusinessLogicLayer.Services
                         CompanyName = o.Company.CompanyName
                     })
                     .ToListAsync();
-
 
                 // After fetching the data, build the DTO
                 var result = new DashboardOverviewDto

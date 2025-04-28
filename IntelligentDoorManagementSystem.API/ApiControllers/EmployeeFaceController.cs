@@ -99,7 +99,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         }
 
         [HttpGet("{employeeId}/status")]
-        [Authorize(Roles = "EMPLOYEE,CUSTOMER")]
+       // [Authorize(Roles = "EMPLOYEE,CUSTOMER")]
         public async Task<IActionResult> GetEmployeeFacesStatus(Guid employeeId)
         {
             try

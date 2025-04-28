@@ -4,6 +4,7 @@ using BusinessLogicLayer.Models.Responses.CompanyResponse;
 using BusinessLogicLayer.Models.Responses.LocationResponse;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Responses.UserResponse;
 using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Entities;
+using SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.Enums;
 
 namespace BusinessLogicLayer.Mappers
 {
@@ -45,7 +46,7 @@ namespace BusinessLogicLayer.Mappers
                 .ForMember(dest => dest.IsDeleted, opt => opt.MapFrom(src => src.IsDeleted))
                 .ForMember(dest => dest.Orders, opt => opt.MapFrom(src =>
                     src.Orders != null
-                        ? src.Orders.Where(o => !o.IsDeleted).ToList()
+                        ? src.Orders.Where(o => !o.IsDeleted && o.OrderStatus == OrderStatus.COMPLETED).ToList()
                         : new List<Order>()));
 
             // Map CreateOrUpdateCompanyRequest to Company

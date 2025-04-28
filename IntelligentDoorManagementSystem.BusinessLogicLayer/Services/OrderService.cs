@@ -277,7 +277,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                 return BaseResponse<OrderResponse>.ErrorResult("Lỗi trong quá trình xử lý đơn hàng.");
             }
         }
-        
+
         public async Task<BaseResponse<OrderResponse>> CreateOrderAsync(OrderRequest request)
         {
             try
@@ -892,7 +892,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
             var userId = UserHelper.GetCurrentUserId(_httpContextAccessor.HttpContext);
             return string.IsNullOrEmpty(userId) ? Guid.Empty : Guid.Parse(userId);
         }
-        
+
         private double CalculateFeatureBundlePrice(
             int totalEmployees,
             int totalDevicesToCharge,

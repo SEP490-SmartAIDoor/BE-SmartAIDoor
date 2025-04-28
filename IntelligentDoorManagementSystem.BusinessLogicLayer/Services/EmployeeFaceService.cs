@@ -366,7 +366,7 @@ namespace BusinessLogicLayer.Services
 
                 var employeeFaceRepository = _unitOfWork.GetRepositoryByEntity<EmployeeFace>();
                 var faces = await employeeFaceRepository.GetQueryable()
-                    .Where(ef => ef.EmployeeID == employeeId && !ef.IsDeleted && !ef.IsTrainedInModel)
+                    .Where(ef => ef.EmployeeID == employeeId && !ef.IsDeleted && ef.Status != FaceStatus.Inactive)
                     .OrderByDescending(ef => ef.CreatedDate)
                     .ToListAsync();
 
@@ -376,7 +376,7 @@ namespace BusinessLogicLayer.Services
                         {
                             EmployeeId = employeeId,
                             Faces = new List<EmployeeFaceResponse>(),
-                            Status = EmployeeFacesStatus.WAITING_APPROVAL
+                            Status = EmployeeFacesStatus.FAILED
                         },
                         "No face images found for this employee");
 

@@ -166,7 +166,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                 int newEmp = subscriptions.Sum(s => s.MaxEmployees);
                 int newDev = subscriptions.Sum(s => s.DeviceCount);
                 int oldEmp = legacyOrder?.OrderSubscriptions.Sum(os => os.Subscription.MaxEmployees) ?? 0;
-                int oldDev = legacyOrder?.OrderSubscriptions.Sum(os => os.Subscription.DeviceCount) ?? 0;
+                int oldDevices  = legacyOrder?.OrderSubscriptions.Sum(os => os.Subscription.DeviceCount) ?? 0;
                 int months = subscriptions.Max(s => s.DurationMonths);
 
                 // 6. Determine order type
@@ -201,9 +201,9 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                             if (!newIds.SequenceEqual(oldIds))
                             {
                                 // Upgrade: charge diff devices only
-                                int devDiff = Math.Max(0, newDev - oldDev);
-                                double unit = CalculateFeatureBundlePrice(newEmp, devDiff, mobileMaintenancePrice, employeePrice, cloudPrice, devicePrice);
-                                totalPrice = unit * months;
+                                double sumBase = subscriptions.Sum(s => s.BasePrice);
+                                double credit  = devicePrice * oldDevices;
+                                totalPrice = sumBase - credit;
                             }
                             else
                             {

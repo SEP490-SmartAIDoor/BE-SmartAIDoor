@@ -1,5 +1,6 @@
 ﻿using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.Validators.Organization;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.OrganizationRequest;
@@ -15,22 +16,16 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         : BaseController<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>
     {
         private readonly IOrganizationService _service;
-        private readonly CreateOrUpdateOrganizationValidator _validator;
+        private readonly IValidator<CreateOrUpdateOrganizationRequest> _validator;
 
         public OrganizationController(
             IOrganizationService service,
-            ILogger<
-                BaseController<
-                    Organization,
-                    OrganizationResponse,
-                    CreateOrUpdateOrganizationRequest
-                >
-            > logger
-        )
-            : base(service, logger)
+            ILogger<BaseController<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>> logger,
+            IValidator<CreateOrUpdateOrganizationRequest> validator    // ← thêm vào đây
+        ) : base(service, logger)
         {
-            _service = service;
-            _validator = new CreateOrUpdateOrganizationValidator();
+            _service   = service;
+            _validator = validator;
         }
 
         [HttpGet]

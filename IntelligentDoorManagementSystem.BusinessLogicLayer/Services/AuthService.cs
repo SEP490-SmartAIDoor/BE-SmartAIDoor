@@ -106,80 +106,55 @@ public class AuthService : IAuthService
         return new SeedRolesResponse { IsSucceed = true, Token = "Role seeding done successfully" };
     }
 
-    public async Task<RegisterResponse> RegisterAsync(RegisterRequest model)
+    public async Task<BaseResponse<RegisterResponse>> RegisterAsync(RegisterRequest model)
     {
-        // Check for null parameter
-        if (model == null)
-            throw new ArgumentNullException(nameof(model));
-
-        // Validate RegisterRequest using FluentValidations
-        var registerRequestValidationResult = await _registerValidator.ValidateAsync(
-            model
-        );
-        if (!registerRequestValidationResult.IsValid)
-        {
-            var errors = string.Join(
-                ", ",
-                registerRequestValidationResult.Errors.Select(temp => temp.ErrorMessage)
-            );
-            throw new ArgumentException(errors);
-        }
-
-        // Kiểm tra xem người dùng đã tồn tại chưa
-        var existingUser = await _unitOfWork
-            .GetRepository<IUserRepository>()
-            .GetUserByEmailAsync(model.Email);
-        if (existingUser != null)
-            throw new Exception("User already exists.");
-
-        // Tạo OTP
+        // 1. Tạo OTP và lưu Redis
         var otp = GenerateOtp();
-        var otpExpiration = TimeSpan.FromMinutes(
+        var expiry = TimeSpan.FromMinutes(
             double.Parse(_configuration["SMTP:expiryInMinutes"])
         );
+        await _redis.GetDatabase()
+            .StringSetAsync($"OTP:{model.Email}", otp, expiry);
 
-        // Lưu OTP vào Redis
-        var redisDb = _redis.GetDatabase();
-        await redisDb.StringSetAsync($"OTP:{model.Email}", otp, otpExpiration);
-
-        // Tạo người dùng mới
+        // 2. Map & lưu user
         var user = _mapper.Map<ApplicationUser>(model);
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.Password);
 
-        await _unitOfWork.GetRepositoryByEntity<ApplicationUser>().AddAsync(user);
-        await _unitOfWork.SaveChangesAsync(); // Lưu để lấy ID người dùng
+        await _unitOfWork
+            .GetRepositoryByEntity<ApplicationUser>()
+            .AddAsync(user);
 
-        // Lấy vai trò "Customer"
-        var roleRepository = _unitOfWork.GetRepository<IRoleRepository>();
-        var customerRole = await roleRepository.GetRoleByNameAsync("Customer");
-        if (customerRole == null)
-            throw new Exception("Role 'CUSTOMER' not found.");
+        // 3. Gán role Customer
+        var customerRole = await _unitOfWork
+            .GetRepository<IRoleRepository>()
+            .GetRoleByNameAsync("Customer");
 
-        // Gán vai trò "Customer" cho người dùng
-        var userRoleRepository = _unitOfWork.GetRepository<IUserRoleRepository>();
         var userRole = new UserRole
         {
             Id = user.Id,
             RoleID = customerRole.Id,
             UserID = user.Id
         };
-        await userRoleRepository.AddAsync(userRole);
+        await _unitOfWork.GetRepository<IUserRoleRepository>()
+            .AddAsync(userRole);
 
-        // Gửi mail OTP song song
-        var sendOtpEmailTask = _emailService.SendRegisterOtpAsync(
-            model.Email,
-            otp,
-            int.Parse(_configuration["SMTP:expiryInMinutes"])
+        // 4. Gửi email OTP + commit
+        var sendOtp = _emailService.SendRegisterOtpAsync(
+            model.Email, otp, (int)expiry.TotalMinutes
         );
+        await Task.WhenAll(sendOtp, _unitOfWork.SaveChangesAsync());
 
-        await Task.WhenAll(sendOtpEmailTask, _unitOfWork.SaveChangesAsync());
-
-        return new RegisterResponse
-        {
-            Message = "User registered successfully. OTP sent to your email.",
-            Email = model.Email
-        };
+        // 5. Trả về thành công
+        return BaseResponse<RegisterResponse>.SuccessResult(
+            new RegisterResponse
+            {
+                Message = "Đăng ký thành công. OTP đã gửi đến email của bạn.",
+                Email = model.Email
+            },
+            "Đăng ký thành công"
+        );
     }
+
 
     public async Task<LoginResponse> LoginAsync(LoginRequest loginRequest)
     {
@@ -804,6 +779,7 @@ public class AuthService : IAuthService
             );
             throw new Exception($"Validation failed: {errorMessages}");
         }
+
         var user = await _unitOfWork
             .UserRepository.GetQueryable()
             .FirstOrDefaultAsync(u => u.Email == request.Email);

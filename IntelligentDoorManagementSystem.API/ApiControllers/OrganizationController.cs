@@ -1,5 +1,6 @@
 ﻿using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.Validators.Organization;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.OrganizationRequest;
@@ -15,22 +16,16 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         : BaseController<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>
     {
         private readonly IOrganizationService _service;
-        private readonly CreateOrUpdateOrganizationValidator _validator;
+        private readonly IValidator<CreateOrUpdateOrganizationRequest> _validator;
 
         public OrganizationController(
             IOrganizationService service,
-            ILogger<
-                BaseController<
-                    Organization,
-                    OrganizationResponse,
-                    CreateOrUpdateOrganizationRequest
-                >
-            > logger
-        )
-            : base(service, logger)
+            ILogger<BaseController<Organization, OrganizationResponse, CreateOrUpdateOrganizationRequest>> logger,
+            IValidator<CreateOrUpdateOrganizationRequest> validator    // ← thêm vào đây
+        ) : base(service, logger)
         {
-            _service = service;
-            _validator = new CreateOrUpdateOrganizationValidator();
+            _service   = service;
+            _validator = validator;
         }
 
         [HttpGet]
@@ -123,29 +118,27 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
-        [HttpPut("{id}")]
+        [HttpPut]
         [Authorize]
-        public override async Task<ActionResult<BaseResponse<OrganizationResponse>>> Update(
-            Guid id,
+        public async Task<ActionResult<BaseResponse<OrganizationResponse>>> Update(
             [FromBody] CreateOrUpdateOrganizationRequest request
         )
         {
             try
             {
-                if (!ModelState.IsValid)
+
+                var validationResult = await _validator.ValidateAsync(request);
+                if (!validationResult.IsValid)
                 {
                     return BadRequest(
                         BaseResponse<OrganizationResponse>.ErrorResult(
-                            "Invalid request",
-                            ModelState
-                                .Values.SelectMany(v => v.Errors)
-                                .Select(e => e.ErrorMessage)
-                                .ToList()
+                            "Validation failed",
+                            validationResult.Errors.Select(e => e.ErrorMessage).ToList()
                         )
                     );
                 }
 
-                var response = await _service.UpdateAsync(id, request);
+                var response = await _service.UpdateAsync(request.Id, request);
                 if (!response.Success)
                 {
                     if (response.Message == "Organization not found")
@@ -157,7 +150,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error updating organization with ID {Id}", id);
+                _logger.LogError(ex, "Error updating organization with ID {Id}", request.Id);
                 return StatusCode(
                     500,
                     BaseResponse<OrganizationResponse>.ErrorResult("Internal server error")

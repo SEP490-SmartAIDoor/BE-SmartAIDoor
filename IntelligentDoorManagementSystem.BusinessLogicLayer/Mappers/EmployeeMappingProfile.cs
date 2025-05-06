@@ -24,7 +24,8 @@ namespace BusinessLogicLayer.Mappers
 
             CreateMap<EmployeeFace, EmployeeFaceResponse>();
             CreateMap<EmployeeSchedule, EmployeeScheduleResponse>();
-            CreateMap<AccessLog, EmployeeAccessLogResponse>();
+            CreateMap<AccessLog, EmployeeAccessLogResponse>()
+                .ForMember(dest => dest.GateName, opt => opt.MapFrom(src => src.Gate.GateName));
 
             CreateMap<EmployeeCreateOrUpdateRequest, Employee>()
                 .ForMember(dest => dest.CompanyID,

@@ -106,6 +106,40 @@ public class GoogleSheetsService : ISheetsService
         }
     }
 
+    public async Task<BaseResponse<int?>> GetRowIndexSupportByRequestIdAsync(string spreadsheetId, string range,
+        int requestId)
+    {
+        try
+        {
+            var valuesResponse = await GetSheetValuesAsync(spreadsheetId, range);
+            if (!valuesResponse.Success)
+                return BaseResponse<int?>.ErrorResult(valuesResponse.Message, valuesResponse.Errors);
+
+            var values = valuesResponse.Data;
+
+            if (values == null || values.Count <= 1)
+                return BaseResponse<int?>.SuccessResult(null);
+
+            for (int i = 1; i < values.Count; i++)
+            {
+                var row = values[i];
+                if (row.Count < 14)
+                    continue;
+
+                if (int.TryParse(row[13]?.ToString(), out var id) && id == requestId)
+                {
+                    return BaseResponse<int?>.SuccessResult(i);
+                }
+            }
+
+            return BaseResponse<int?>.SuccessResult(null);
+        }
+        catch (Exception ex)
+        {
+            return BaseResponse<int?>.ErrorResult("Lỗi khi tìm cột thông tin.", new List<string> { ex.Message });
+        }
+    }
+
     public async Task<BaseResponse<bool>> UpdateRequestStatusAsync(string spreadsheetId, int rowIndex, string status)
     {
         try
@@ -127,6 +161,32 @@ public class GoogleSheetsService : ISheetsService
         catch (Exception ex)
         {
             return BaseResponse<bool>.ErrorResult("Lỗi khi cập nhật trạng thái trên trang tính.",
+                new List<string> { ex.Message });
+        }
+    }
+
+    public async Task<BaseResponse<bool>> UpdateSupportRequestStatusAsync(string spreadsheetId, int rowIndex,
+        string status)
+    {
+        try
+        {
+            string range = $"Support!O{rowIndex + 1}";
+
+            var valueRange = new ValueRange
+            {
+                Values = new List<IList<object>> { new List<object> { status } }
+            };
+
+            var updateRequest = _sheetsService.Spreadsheets.Values.Update(valueRange, spreadsheetId, range);
+            updateRequest.ValueInputOption =
+                SpreadsheetsResource.ValuesResource.UpdateRequest.ValueInputOptionEnum.USERENTERED;
+
+            await updateRequest.ExecuteAsync();
+            return BaseResponse<bool>.SuccessResult(true, "Cập nhật trạng thái yêu cầu hỗ trợ thành công.");
+        }
+        catch (Exception ex)
+        {
+            return BaseResponse<bool>.ErrorResult("Lỗi khi cập nhật trạng thái yêu cầu hỗ trợ.",
                 new List<string> { ex.Message });
         }
     }
@@ -199,6 +259,8 @@ public class GoogleSheetsService : ISheetsService
             if (values == null || values.Count <= 1)
                 return BaseResponse<List<SubscriptionRequestDto>>.SuccessResult(result);
 
+            bool hasNewRow = false;
+
             for (int i = 1; i < values.Count; i++)
             {
                 var row = values[i];
@@ -228,6 +290,35 @@ public class GoogleSheetsService : ISheetsService
                 };
 
                 result.Add(dto);
+
+                // Kiểm tra xem dòng có phải là dòng mới (Status trống hoặc không có)
+                if (row.Count < 13 || string.IsNullOrWhiteSpace(row[12]?.ToString()))
+                {
+                    hasNewRow = true;
+                }
+            }
+
+            // Nếu có dòng mới, tạo thông báo cho manager
+            if (hasNewRow)
+            {
+                var managerUser = await GetManagerUser();
+                if (managerUser != null)
+                {
+                    var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
+                    var notification = new Notification
+                    {
+                        UserId = managerUser.Id,
+                        NotificationType = NotificationType.SubscriptionExpiringSoon,
+                        Title = "Có liên hệ mới",
+                        Message =
+                            "Có yêu cầu đăng ký gói dịch vụ doanh nghiệp mới trong danh sách liên hệ. Vui lòng kiểm tra ngay.",
+                        CreatedDate = DateTime.Now,
+                        IsRead = false,
+                        EndDate = DateTime.Now.AddDays(7)
+                    };
+                    await notificationRepo.AddAsync(notification);
+                    await _unitOfWork.SaveChangesAsync();
+                }
             }
 
             return BaseResponse<List<SubscriptionRequestDto>>.SuccessResult(result);
@@ -238,63 +329,6 @@ public class GoogleSheetsService : ISheetsService
                 "Lỗi khi đọc danh sách trang tính.",
                 new List<string> { ex.Message }
             );
-        }
-    }
-
-    public async Task<BaseResponse<bool>> HasNewRowAsync(string spreadsheetId, string range)
-    {
-        try
-        {
-            var valuesResponse = await GetSheetValuesAsync(spreadsheetId, range);
-            if (!valuesResponse.Success)
-                return BaseResponse<bool>.ErrorResult(valuesResponse.Message, valuesResponse.Errors);
-
-            var values = valuesResponse.Data;
-
-            // Nếu không có dòng nào hoặc chỉ có header, trả về false
-            if (values == null || values.Count <= 1)
-                return BaseResponse<bool>.SuccessResult(false, "Không có dòng mới nào.");
-
-            // Kiểm tra từng dòng (bỏ qua header)
-            bool hasNewRow = false;
-            for (int i = 1; i < values.Count; i++)
-            {
-                var row = values[i];
-
-                // Giả sử cột Status nằm ở vị trí thứ 13 (index 12).
-                // Nếu số cột trong dòng chưa đủ 13 hoặc ô Status trống, coi đó là dòng mới.
-                if (row.Count < 13 || string.IsNullOrWhiteSpace(row[12]?.ToString()))
-                {
-                    hasNewRow = true;
-                    break;
-                }
-            }
-
-            var managerUser = await GetManagerUser();
-            if (managerUser != null)
-            {
-                var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
-                var notification = new Notification
-                {
-                    UserId = managerUser.Id,
-                    NotificationType = NotificationType.SubscriptionExpiringSoon,
-                    Title = "Google Sheet",
-                    Message =
-                        $"Đã có người đăng kí gói dịch vụ doanh nghiệp mới check ngay",
-                    CreatedDate = DateTime.Now,
-                    IsRead = false,
-                    EndDate = DateTime.Now.AddDays(7)
-                };
-                await notificationRepo.AddAsync(notification);
-                await _unitOfWork.SaveChangesAsync();
-            }
-
-            return BaseResponse<bool>.SuccessResult(hasNewRow,
-                hasNewRow ? "Có dòng mới được tạo." : "Không có dòng mới.");
-        }
-        catch (Exception ex)
-        {
-            return BaseResponse<bool>.ErrorResult("Lỗi khi kiểm tra dòng mới.", new List<string> { ex.Message });
         }
     }
 
@@ -313,6 +347,8 @@ public class GoogleSheetsService : ISheetsService
             if (values == null || values.Count <= 1)
                 return BaseResponse<List<SupportRequestDto>>.SuccessResult(result);
 
+            bool hasNewRow = false;
+
             for (int i = 1; i < values.Count; i++)
             {
                 var row = values[i];
@@ -320,7 +356,6 @@ public class GoogleSheetsService : ISheetsService
                 if (row.Count < 14)
                     continue;
 
-                // Extract fileId từ link (giữ fileId, không chuyển URL tạm thời nữa)
                 var fileId = ExtractFileId(row[11]?.ToString());
 
                 var dto = new SupportRequestDto
@@ -337,20 +372,42 @@ public class GoogleSheetsService : ISheetsService
                     SystemUsed = row[9]?.ToString(),
                     HasOccurredBefore = row[10]?.ToString(),
                     AttachmentFileId = fileId,
-                    AdditionalFeedback = row[12]?.ToString()
+                    AdditionalFeedback = row[12]?.ToString(),
+                    Id = int.TryParse(row[13]?.ToString(), out var parseId) ? parseId : null,
+                    Status = row.Count >= 15 ? row[14]?.ToString() : null
                 };
 
-                var idValue = row[13]?.ToString();
-                if (int.TryParse(idValue, out var parseId))
-                {
-                    dto.Id = parseId;
-                }
-                else
-                {
-                    dto.Id = null;
-                }
-
                 result.Add(dto);
+
+                if (row.Count < 15 ||
+                    (string.IsNullOrWhiteSpace(row[14]?.ToString()) && row[14]?.ToString() != "Đã duyệt"))
+                {
+                    hasNewRow = true;
+                }
+            }
+
+            // Nếu có dòng mới, tạo thông báo cho manager
+            if (hasNewRow)
+            {
+                var managerUser = await GetManagerUser();
+                if (managerUser != null)
+                {
+                    var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
+                    var notification = new Notification
+                    {
+                        UserId = managerUser.Id,
+                        NotificationType =
+                            NotificationType
+                                .SubscriptionExpiringSoon,
+                        Title = "Có liên hệ hỗ trợ mới",
+                        Message = "Có liên hệ yêu cầu hỗ trợ mới. Vui lòng kiểm tra ngay.",
+                        CreatedDate = DateTime.Now,
+                        IsRead = false,
+                        EndDate = DateTime.Now.AddDays(7)
+                    };
+                    await notificationRepo.AddAsync(notification);
+                    await _unitOfWork.SaveChangesAsync();
+                }
             }
 
             return BaseResponse<List<SupportRequestDto>>.SuccessResult(result);
@@ -365,20 +422,6 @@ public class GoogleSheetsService : ISheetsService
     }
 
 
-    /// <summary>
-    /// Helper method: Extract file id từ link Google Drive và chuyển thành link tạm thời (signed URL).
-    /// </summary>
-    private async Task<string> GetTemporaryUrlFromDriveLink(string driveLink)
-    {
-        var fileId = ExtractFileId(driveLink);
-        if (string.IsNullOrEmpty(fileId))
-            return null;
-        return await GenerateTemporaryFileUrlAsync(fileId);
-    }
-
-    /// <summary>
-    /// Extract FileId từ link Google Drive
-    /// </summary>
     private string ExtractFileId(string driveLink)
     {
         if (string.IsNullOrEmpty(driveLink)) return null;
@@ -397,25 +440,6 @@ public class GoogleSheetsService : ISheetsService
         return null;
     }
 
-    /// <summary>
-    /// Tạo Signed URL tạm thời (dùng access token) để FE load hình
-    /// </summary>
-    public async Task<string> GenerateTemporaryFileUrlAsync(string fileId)
-    {
-        var token = await _credential.UnderlyingCredential.GetAccessTokenForRequestAsync();
-        return $"https://www.googleapis.com/drive/v3/files/{fileId}?alt=media&access_token={token}";
-    }
-
-    public async Task<Stream> DownloadFileAsync(string fileId)
-    {
-        var request = _driveService.Files.Get(fileId);
-        request.Alt = FilesResource.GetRequest.AltEnum.Media;
-        return await request.ExecuteAsStreamAsync();
-    }
-
-    /// <summary>
-    /// Tải file từ Google Drive và trả về chuỗi Base64
-    /// </summary>
     public async Task<string> GetFileAsBase64Async(string fileId)
     {
         try

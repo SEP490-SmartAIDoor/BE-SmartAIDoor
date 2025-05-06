@@ -180,6 +180,7 @@ public class EmployeeService : IEmployeeService
             .AsSplitQuery()
             .Include(e => e.EmployeeFaces)
             .Include(e => e.AccessLogs)
+            .ThenInclude(ac => ac.Gate)
             .Include(e => e.EmployeeSchedules.Where(es => !es.IsDeleted && es.ApprovalStatus == ApprovalStatus.NONE))
             .Include(e => e.Company)
             .ThenInclude(c => c.Organization)

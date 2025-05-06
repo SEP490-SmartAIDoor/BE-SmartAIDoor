@@ -13,7 +13,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services.Interfaces
         Task<ExternalAuthResponse> HandleExternalLogin(ExternalAuthRequest externalAuth);
         Task<SeedRolesResponse> SeedRolesAsync();
         Task SetPasswordAsync(SetPasswordRequest request);
-        Task<RegisterResponse> RegisterAsync(RegisterRequest model);
+        Task<BaseResponse<RegisterResponse>> RegisterAsync(RegisterRequest model);
         Task<LoginResponse> LoginAsync(LoginRequest model);
         Task<EmployeeLoginResponse> EmployeeLoginAsync(EmployeeLoginRequest request);
         Task<UpdateRoleResponse> UpdateUserRole(UpdateRoleRequest request);

@@ -91,6 +91,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssemblyContaining<SetForgotPasswordRequestValidator>();
         services.AddValidatorsFromAssemblyContaining<CreateOrganizationMemberValidator>();
         services.AddValidatorsFromAssemblyContaining<UpdateOrganizationMemberValidator>();
+        services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>();
 
         // Mappers
         services.AddAutoMapper(AppDomain.CurrentDomain.GetAssemblies());

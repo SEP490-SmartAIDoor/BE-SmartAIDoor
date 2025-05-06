@@ -7,6 +7,7 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Models.Requests.Org
 
 public class CreateOrUpdateOrganizationRequest : BaseRequest
 {
+    public Guid Id { get; set; }
     [JsonIgnore]
     public Guid UserID { get; set; }
     public string OrganizationName { get; set; }

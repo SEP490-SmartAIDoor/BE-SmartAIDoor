@@ -5,4 +5,5 @@ namespace SEP490.SmartGuardAIOfficeAccess.DataAccessLayer.RepositoryContracts.In
 public interface IUserRepository : IBaseRepository<ApplicationUser>
 {
     Task<ApplicationUser> GetUserByEmailAsync(string email);
+    Task<bool> PhoneExistsAsync(string phoneNumber);
 }

@@ -19,4 +19,10 @@ public class UserRepository : BaseRepository<ApplicationUser>, IUserRepository
     {
         return await _context.Users.SingleOrDefaultAsync(u => u.Email == email);
     }
+
+    public async Task<bool> PhoneExistsAsync(string phoneNumber)
+    {
+        return await _context.Users
+            .AnyAsync(u => !u.IsDeleted && u.PhoneNumber == phoneNumber);
+    }
 }

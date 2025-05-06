@@ -279,9 +279,9 @@ namespace BusinessLogicLayer.Services
                 var organization = _mapper.Map<Organization>(request);
                 organization.Code = GenerateCode(typeof(Organization).Name.ToUpper());
                 organization.UserID = currentUserId;
-                organization.CreatedDate = GetLocalTime();
+                organization.CreatedDate = DateTime.Now;
                 organization.CreatedBy = userPersonName;
-                organization.LastUpdatedDate = GetLocalTime();
+                organization.LastUpdatedDate = DateTime.Now;
                 organization.LastUpdatedBy = userPersonName;
 
                 await _unitOfWork.GetRepositoryByEntity<Organization>().AddAsync(organization);
@@ -341,7 +341,7 @@ namespace BusinessLogicLayer.Services
 
                 var userPersonName = await GetUserPersonName(GetCurrentUserId());
                 _mapper.Map(request, organization);
-                organization.LastUpdatedDate = GetLocalTime();
+                organization.LastUpdatedDate = DateTime.Now;
                 organization.LastUpdatedBy = userPersonName;
 
                 await _unitOfWork.GetRepositoryByEntity<Organization>().UpdateAsync(organization);
@@ -407,7 +407,7 @@ namespace BusinessLogicLayer.Services
                     foreach (var member in organization.Members.Where(m => !m.IsDeleted))
                     {
                         member.IsDeleted = true;
-                        member.LastUpdatedDate = GetLocalTime();
+                        member.LastUpdatedDate = DateTime.Now;
                         member.LastUpdatedBy = await GetUserPersonName(GetCurrentUserId());
                     }
 
@@ -418,7 +418,7 @@ namespace BusinessLogicLayer.Services
                 // Đánh dấu xóa tổ chức
                 var userPersonName = await GetUserPersonName(GetCurrentUserId());
                 organization.IsDeleted = true;
-                organization.LastUpdatedDate = GetLocalTime();
+                organization.LastUpdatedDate = DateTime.Now;
                 organization.LastUpdatedBy = userPersonName;
 
                 await _unitOfWork.GetRepositoryByEntity<Organization>().UpdateAsync(organization);

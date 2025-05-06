@@ -182,8 +182,20 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         {
             try
             {
+                // Validate page parameters
+                if (pageIndex < 1 || pageSize < 1)
+                {
+                    return BadRequest(BaseListResponse<CompanyResponse>.ErrorResult("Invalid page index or page size"));
+                }
+
+                // Log the incoming request parameters for debugging
+                _logger.LogInformation(
+                    "Retrieving paged companies - PageIndex: {PageIndex}, PageSize: {PageSize}, SearchTerm: {SearchTerm}, OrderBy: {OrderBy}",
+                    pageIndex, pageSize, searchTerm, orderBy);
+
+                // Call the service with trimmed searchTerm
                 var response = await _service.GetPagedListAsync(
-                    searchTerm: searchTerm,
+                    searchTerm: searchTerm.Trim(),
                     orderBy: orderBy,
                     pageIndex: pageIndex,
                     pageSize: pageSize,
@@ -191,13 +203,26 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                 );
 
                 if (!response.Success)
+                {
+                    _logger.LogWarning("Service returned failure for paged companies request: {Message}",
+                        response.Message);
                     return BadRequest(response);
+                }
+
+                // Verify the response data matches the requested page size (for debugging)
+                if (response.Data?.Count > pageSize)
+                {
+                    _logger.LogWarning("Response data count ({Count}) exceeds requested page size ({PageSize})",
+                        response.Data.Count, pageSize);
+                }
 
                 return Ok(response);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error retrieving paged companies");
+                _logger.LogError(ex,
+                    "Error retrieving paged companies with PageIndex: {PageIndex}, PageSize: {PageSize}, SearchTerm: {SearchTerm}, OrderBy: {OrderBy}",
+                    pageIndex, pageSize, searchTerm, orderBy);
                 return StatusCode(500, BaseListResponse<CompanyResponse>.ErrorResult("Internal server error"));
             }
         }
@@ -230,10 +255,12 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error retrieving paged companies for organization {OrganizationId}", organizationId);
+                _logger.LogError(ex, "Error retrieving paged companies for organization {OrganizationId}",
+                    organizationId);
                 return StatusCode(500, BaseListResponse<CompanyResponse>.ErrorResult("Internal server error"));
             }
         }
+
         [HttpGet("expiry")]
         [Authorize]
         public async Task<ActionResult<BaseResponse<List<CompanyExpiryResponse>>>> GetCompaniesWithExpiringOrders(

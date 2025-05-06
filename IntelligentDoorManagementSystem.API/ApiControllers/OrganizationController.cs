@@ -127,15 +127,15 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
         {
             try
             {
-                if (!ModelState.IsValid)
+                request.Id = id;
+
+                var validationResult = await _validator.ValidateAsync(request);
+                if (!validationResult.IsValid)
                 {
                     return BadRequest(
                         BaseResponse<OrganizationResponse>.ErrorResult(
-                            "Invalid request",
-                            ModelState
-                                .Values.SelectMany(v => v.Errors)
-                                .Select(e => e.ErrorMessage)
-                                .ToList()
+                            "Validation failed",
+                            validationResult.Errors.Select(e => e.ErrorMessage).ToList()
                         )
                     );
                 }

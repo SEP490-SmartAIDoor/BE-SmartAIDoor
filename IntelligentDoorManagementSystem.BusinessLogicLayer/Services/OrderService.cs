@@ -179,6 +179,22 @@ namespace SEP490.SmartGuardAIOfficeAccess.BusinessLogicLayer.Services
                     orderType = OrderType.RENEW;
                 else
                     orderType = OrderType.NEW;
+                
+                if (orderType == OrderType.DOWNGRADE)
+                {
+                    // Lấy số lượng nhân viên đang active trong công ty
+                    var currentEmployeeCount = await _unitOfWork
+                        .GetRepositoryByEntity<Employee>()
+                        .GetQueryable()
+                        .CountAsync(e => e.CompanyID == request.CompanyId && !e.IsDeleted);
+
+                    if (currentEmployeeCount > newEmp)
+                    {
+                        return BaseResponse<OrderResponse>.ErrorResult(
+                            $"Không thể hạ cấp gói vì số lượng nhân viên hiện tại ({currentEmployeeCount}) " +
+                            $"vượt quá giới hạn tối đa ({newEmp}) của gói mới.");
+                    }
+                }
 
                 // 7. Compute totalPrice with 10% discount if 12-month
                 double totalPrice;

@@ -17,4 +17,5 @@ public class SupportRequestDto
     public string HasOccurredBefore { get; set; }       // Vấn đề này đã từng xảy ra chưa
     public string AttachmentFileId { get; set; }        // File ID Google Drive
     public string AdditionalFeedback { get; set; }      // Góp ý thêm
+    public string Status { get; set; }
 }

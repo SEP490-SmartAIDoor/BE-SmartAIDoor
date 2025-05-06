@@ -123,8 +123,6 @@ builder.Services.AddSwaggerGen(options =>
     options.OperationFilter<GenericResponseTypeOperationFilter>();
 });
 
-builder.Services.AddFluentValidationAutoValidation();
-
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
     var env = builder.Environment.EnvironmentName;

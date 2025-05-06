@@ -99,25 +99,6 @@ public class SheetsController : ControllerBase
         }
     }
 
-    [HttpGet("new")]
-    public async Task<ActionResult<BaseResponse<bool>>> HasNewRow()
-    {
-        try
-        {
-            string spreadsheetId = "1IH5n7F1ApIUrDKwxoqCwt-SSTlJe2sEFxMu7oMUE17o";
-            string range = "'Enterprise'!A1:M1000";
-
-            var result = await _sheetsService.HasNewRowAsync(spreadsheetId, range);
-            return Ok(result);
-        }
-        catch (Exception ex)
-        {
-            return BadRequest(BaseResponse<bool>.ErrorResult(
-                "Lỗi khi kiểm tra dòng mới.", new List<string> { ex.Message }
-            ));
-        }
-    }
-
     [HttpGet("read")]
     public async Task<IActionResult> ReadSheet()
     {
@@ -135,8 +116,7 @@ public class SheetsController : ControllerBase
         try
         {
             string spreadsheetId = "1IH5n7F1ApIUrDKwxoqCwt-SSTlJe2sEFxMu7oMUE17o";
-            // Chú ý: Dùng N thay vì M
-            string range = "Support!A1:N1000";
+            string range = "Support!A1:O1000";
 
             var result = await _sheetsService.GetAllSupportRequestsAsync(spreadsheetId, range);
             return Ok(result);
@@ -149,6 +129,7 @@ public class SheetsController : ControllerBase
             ));
         }
     }
+
     [HttpGet("support/attachment/{fileId}")]
     public async Task<IActionResult> GetSupportAttachmentAsBase64(string fileId)
     {
@@ -163,6 +144,35 @@ public class SheetsController : ControllerBase
         catch (Exception ex)
         {
             return BadRequest(new { message = "Lỗi khi tải file", error = ex.Message });
+        }
+    }
+    [HttpPost("support/approve/{requestId}")]
+    public async Task<ActionResult<BaseResponse<bool>>> ApproveSupportRequest(int requestId)
+    {
+        try
+        {
+            string spreadsheetId = "1IH5n7F1ApIUrDKwxoqCwt-SSTlJe2sEFxMu7oMUE17o";
+            string range = "Support!A1:O1000";
+
+            var rowIndexResult = await _sheetsService.GetRowIndexSupportByRequestIdAsync(spreadsheetId, range, requestId);
+            if (!rowIndexResult.Success || rowIndexResult.Data == null)
+            {
+                return NotFound(BaseResponse<bool>.ErrorResult($"Không tìm thấy yêu cầu hỗ trợ với ID = {requestId}"));
+            }
+
+            var updateResult = await _sheetsService.UpdateSupportRequestStatusAsync(spreadsheetId, rowIndexResult.Data.Value, "Đã duyệt");
+            if (!updateResult.Success)
+            {
+                return BadRequest(updateResult);
+            }
+
+            return Ok(updateResult);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(BaseResponse<bool>.ErrorResult(
+                $"Lỗi khi phê duyệt yêu cầu hỗ trợ ID = {requestId}", new List<string> { ex.Message }
+            ));
         }
     }
 }

@@ -118,16 +118,14 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
         }
 
-        [HttpPut("{id}")]
+        [HttpPut]
         [Authorize]
-        public override async Task<ActionResult<BaseResponse<OrganizationResponse>>> Update(
-            Guid id,
+        public async Task<ActionResult<BaseResponse<OrganizationResponse>>> Update(
             [FromBody] CreateOrUpdateOrganizationRequest request
         )
         {
             try
             {
-                request.Id = id;
 
                 var validationResult = await _validator.ValidateAsync(request);
                 if (!validationResult.IsValid)
@@ -140,7 +138,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
                     );
                 }
 
-                var response = await _service.UpdateAsync(id, request);
+                var response = await _service.UpdateAsync(request.Id, request);
                 if (!response.Success)
                 {
                     if (response.Message == "Organization not found")
@@ -152,7 +150,7 @@ namespace IntelligentDoorManagementSystem.API.ApiControllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error updating organization with ID {Id}", id);
+                _logger.LogError(ex, "Error updating organization with ID {Id}", request.Id);
                 return StatusCode(
                     500,
                     BaseResponse<OrganizationResponse>.ErrorResult("Internal server error")

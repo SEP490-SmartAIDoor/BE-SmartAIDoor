@@ -326,6 +326,9 @@ namespace BusinessLogicLayer.Services
             {
                 await InvalidatePagedCache();
                 var cacheKey = GetPagedCacheKey(pageIndex, pageSize, filter?.ToString(), orderBy, searchTerm);
+                _logger.LogInformation("Generating cache key: {CacheKey} for searchTerm: {SearchTerm}", cacheKey,
+                    searchTerm);
+
                 var pagedResult = await GetFromCacheOrDatabase<BaseListResponse<CompanyResponse>>(
                     cacheKey,
                     async () =>
@@ -358,24 +361,35 @@ namespace BusinessLogicLayer.Services
                             query = query.Where(c => accessibleOrgIds.Contains(c.OrganizationID));
                         }
 
-                        if (!string.IsNullOrWhiteSpace(searchTerm))
-                        {
-                            query = ApplySearchFilter(query, searchTerm);
-                        }
-
+                        // Apply custom filter first
                         if (filter != null)
                         {
                             query = query.Where(filter);
+                            _logger.LogInformation("Applied custom filter, query count: {Count}",
+                                await query.CountAsync(cancellationToken));
                         }
 
-                        var totalCount = await query.CountAsync(cancellationToken);
+                        // Apply search term filter
+                        if (!string.IsNullOrWhiteSpace(searchTerm))
+                        {
+                            query = ApplySearchFilter(query, searchTerm);
+                            _logger.LogInformation("Applied search filter for '{SearchTerm}', query count: {Count}",
+                                searchTerm, await query.CountAsync(cancellationToken));
+                        }
 
+                        // Get total count after all filters
+                        var totalCount = await query.CountAsync(cancellationToken);
+                        _logger.LogInformation("Total count after filtering: {TotalCount}", totalCount);
+
+                        // Apply sorting
                         query = ApplySorting(query, orderBy);
 
+                        // Apply pagination
                         var companies = await query
                             .Skip((pageIndex - 1) * pageSize)
                             .Take(pageSize)
                             .ToListAsync(cancellationToken);
+                        _logger.LogInformation("Fetched {Count} companies after pagination", companies.Count);
 
                         // Lấy giá FeaturePricing
                         var featurePricings = await _unitOfWork
@@ -402,7 +416,8 @@ namespace BusinessLogicLayer.Services
                             opts.Items["CloudPrice"] = cloudPrice;
                         });
 
-                        _logger.LogInformation("Found {Count} companies after mapping", companyResponses.Count);
+                        _logger.LogInformation("Mapped {Count} companies after mapping for searchTerm: {SearchTerm}",
+                            companyResponses.Count, searchTerm);
                         foreach (var companyResponse in companyResponses)
                         {
                             if (companyResponse.Orders != null)
@@ -411,7 +426,8 @@ namespace BusinessLogicLayer.Services
                                 {
                                     _logger.LogInformation(
                                         "OrderResponse {OrderId}: TotalPrice={TotalPrice}, MonthlyPrice={MonthlyPrice}, Status={Status}",
-                                        orderResponse.Id, orderResponse.TotalPrice, orderResponse.MonthlyPrice, orderResponse.OrderStatus);
+                                        orderResponse.Id, orderResponse.TotalPrice, orderResponse.MonthlyPrice,
+                                        orderResponse.OrderStatus);
                                 }
                             }
                         }
@@ -428,7 +444,8 @@ namespace BusinessLogicLayer.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error in GetPagedListAsync for Company");
+                _logger.LogError(ex, "Error in GetPagedListAsync for Company with searchTerm: {SearchTerm}",
+                    searchTerm);
                 return BaseListResponse<CompanyResponse>.ErrorResult("Error retrieving paged company list");
             }
         }
@@ -955,14 +972,13 @@ namespace BusinessLogicLayer.Services
 
         private IQueryable<Company> ApplySearchFilter(IQueryable<Company> query, string searchTerm)
         {
-            searchTerm = searchTerm.Trim().ToLower();
+            // assume your MySQL collation is case-insensitive
             return query.Where(c =>
-                c.CompanyName.ToLower().Contains(searchTerm) ||
-                c.CompanyType.TypeName.ToString().ToLower().Contains(searchTerm) ||
+                c.CompanyName.Contains(searchTerm) ||
                 (c.Location != null && (
-                    c.Location.City.ToLower().Contains(searchTerm) ||
-                    c.Location.District.ToLower().Contains(searchTerm) ||
-                    c.Location.Address.ToLower().Contains(searchTerm)
+                    c.Location.City.Contains(searchTerm) ||
+                    c.Location.District.Contains(searchTerm) ||
+                    c.Location.Address.Contains(searchTerm)
                 ))
             );
         }

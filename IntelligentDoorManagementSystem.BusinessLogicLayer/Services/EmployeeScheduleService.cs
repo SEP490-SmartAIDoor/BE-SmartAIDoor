@@ -763,8 +763,12 @@ public class EmployeeScheduleService : IEmployeeScheduleService
                     UserId = user.Id,
                     NotificationType = NotificationType.General,
                     Title = "Có yêu cầu OT mới",
+                    
                     Message = $"{employee.EmployeeName} vừa gửi yêu cầu OT ngày {otSchedule.Timestamp:dd/MM/yyyy} " +
-                                       $"từ {otSchedule.StartTime:hh\\:mm\\:ss} đến {otSchedule.EndTime:hh\\:mm\\:ss}."
+                                       $"từ {otSchedule.StartTime:hh\\:mm\\:ss} đến {otSchedule.EndTime:hh\\:mm\\:ss}.",
+                    CreatedDate = DateTime.Now,
+                    IsRead = false,
+                    EndDate = DateTime.Now.AddDays(7)
                 };
                 await _unitOfWork.GetRepositoryByEntity<Notification>().AddAsync(notif);
 

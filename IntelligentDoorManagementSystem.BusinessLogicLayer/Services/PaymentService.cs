@@ -3,6 +3,7 @@ using BusinessLogicLayer.Libraries;
 using BusinessLogicLayer.ServiceContracts;
 using BusinessLogicLayer.ServiceContracts.Momo;
 using BusinessLogicLayer.ServiceContracts.Vnpay;
+using DataAccessLayer.Enums;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
@@ -150,6 +151,9 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
                 paymentStatus = PaymentStatus.COMPLETED;
                 orderStatus = OrderStatus.COMPLETED;
                 message = "Giao dịch thành công!";
+
+                // Tạo thông báo cho ADMIN và MANAGER
+                await CreateNotificationsForPaymentSuccess(order, company, organization);
             }
 
             var invoiceRepo = _unitOfWork.GetRepositoryByEntity<Invoice>();
@@ -193,6 +197,71 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
         {
             return BaseResponse<PaymentCallBackResponse>.ErrorResult("Lỗi xử lý callback thanh toán.");
         }
+    }
+
+    private async Task CreateNotificationsForPaymentSuccess(Order order, Company company, Organization organization)
+    {
+        var notificationRepo = _unitOfWork.GetRepositoryByEntity<Notification>();
+        var userRepo = _unitOfWork.GetRepositoryByEntity<ApplicationUser>();
+        var roleRepo = _unitOfWork.GetRepositoryByEntity<Role>();
+
+        // Lấy danh sách người dùng có vai trò ADMIN và MANAGER
+        var adminRole = await roleRepo.GetQueryable()
+            .FirstOrDefaultAsync(r => r.RoleName == "ADMIN");
+        var managerRole = await roleRepo.GetQueryable()
+            .FirstOrDefaultAsync(r => r.RoleName == "MANAGER");
+
+        var adminUsers = adminRole != null
+            ? await userRepo.GetQueryable()
+                .Where(u => u.UserRoles.Any(ur => ur.RoleID == adminRole.Id))
+                .ToListAsync()
+            : new List<ApplicationUser>();
+
+        var managerUsers = managerRole != null
+            ? await userRepo.GetQueryable()
+                .Where(u => u.UserRoles.Any(ur => ur.RoleID == managerRole.Id))
+                .ToListAsync()
+            : new List<ApplicationUser>();
+
+        var notifications = new List<Notification>();
+
+        // Tạo thông báo cho ADMIN
+        foreach (var admin in adminUsers)
+        {
+            notifications.Add(new Notification
+            {
+                UserId = admin.Id,
+                NotificationType =
+                    NotificationType.SubscriptionExpiringSoon,
+                Title = "Phân bổ thiết bị cho đơn hàng mới",
+                Message =
+                    $"Công ty {company?.CompanyName} thuộc tổ chức {organization?.OrganizationName} vừa hoàn tất thanh toán gói dịch vụ mới. Vui lòng phân bổ thiết bị.",
+                CreatedDate = DateTime.Now,
+                IsRead = false,
+                EndDate = DateTime.Now.AddDays(7)
+            });
+        }
+
+        // Tạo thông báo cho MANAGER
+        foreach (var manager in managerUsers)
+        {
+            notifications.Add(new Notification
+            {
+                UserId = manager.Id,
+                NotificationType =
+                    NotificationType.SubscriptionExpiringSoon,
+                Title = "Đơn hàng mới được xác nhận",
+                Message =
+                    $"Đơn hàng {order.Code} từ công ty {company?.CompanyName} đã thanh toán thành công. Vui lòng kiểm tra chi tiết.",
+                CreatedDate = DateTime.Now,
+                IsRead = false,
+                EndDate = DateTime.Now.AddDays(7)
+            });
+        }
+
+        // Lưu tất cả thông báo
+        await notificationRepo.AddRangeAsync(notifications);
+        await _unitOfWork.SaveChangesAsync();
     }
 
     public async Task<BaseResponse<string>> RetryPaymentAsync(Guid orderId, PaymentMethod paymentMethod)
@@ -245,7 +314,6 @@ public class PaymentService : BaseService<Payment, PaymentResponse, PaymentReque
             return BaseResponse<string>.ErrorResult("Lỗi khi xử lý thanh toán lại.");
         }
     }
-
 
     public async Task<BaseResponse<List<PaymentResponse>>> GetPaymentsByUserIdAsync(Guid userId)
     {

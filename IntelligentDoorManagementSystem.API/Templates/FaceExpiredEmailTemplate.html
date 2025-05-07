@@ -2,13 +2,12 @@
           "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html dir="ltr" xmlns="http://www.w3.org/1999/xhtml" lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <meta content="width=device-width, initial-scale=1" name="viewport">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta content="telephone=no" name="format-detection">
+    <meta charset="UTF-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta content="telephone=no" name="format-detection" />
     <title>Phê duyệt yêu cầu đăng ký khuôn mặt – Smart AI Door</title>
     <style>
-        /* RESET & BASE STYLES */
         body, table, td, div, p, a {
             margin: 0;
             padding: 0;
@@ -23,7 +22,7 @@
             background-color: #121212;
             color: #ffffff;
         }
-        /* CONTAINER */
+
         .container {
             max-width: 600px;
             margin: 30px auto;
@@ -32,7 +31,7 @@
             box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
             padding: 20px;
         }
-        /* HEADER */
+
         .header {
             text-align: center;
             padding: 20px 0 10px;
@@ -54,7 +53,7 @@
             height: 95px;
             object-fit: contain;
         }
-        /* TITLES & TEXT */
+
         .title {
             font-size: 32px;
             font-weight: bold;
@@ -73,7 +72,7 @@
             font-weight: bold;
             color: #FF0000;
         }
-        /* FOOTER */
+
         .footer {
             text-align: center;
             padding: 20px;
@@ -91,7 +90,7 @@
             a:hover {
                 text-decoration: underline;
             }
-        /* RESPONSIVE */
+
         @media only screen and (max-width: 600px) {
             .title {
                 font-size: 26px !important;
@@ -100,16 +99,19 @@
     </style>
 </head>
 <body>
-    <div class="container">
-        <h1 class="title">Khuôn mặt đã hết hạn</h1>
-        <p class="subtitle">
-            Xin chào <strong>{{EmployeeName}}</strong>,<br /><br />
-            Khuôn mặt bạn đã đăng ký cho công ty <strong>{{CompanyName}}</strong><br />
-            thuộc tổ chức <strong>{{OrganizationName}}</strong> đã <span class="highlight">hết hạn</span>.<br /><br />
+    <div class="container" style="background-color: #1E1E1E;">
+        <h1 class="title" style="color: #ffffff;">Khuôn mặt đã hết hạn</h1>
+        <p class="subtitle" style="color: #ffffff;">
+            Xin chào <strong style="color: #ffffff;">{{EmployeeName}}</strong>,<br /><br />
+            Khuôn mặt bạn đã đăng ký cho công ty <strong style="color: #ffffff;">{{CompanyName}}</strong><br />
+            thuộc tổ chức <strong style="color: #ffffff;">{{OrganizationName}}</strong> đã
+            <span class="highlight" style="color: #FF0000;">hết hạn</span>.<br /><br />
             Vui lòng đăng ký lại khuôn mặt của bạn.<br />
-            <span class="highlight">{{ReRegisterNotice}}</span>
+            <span class="highlight" style="color: #FF0000;">{{ReRegisterNotice}}</span>
         </p>
-        <div class="footer">© 2025 Smart AI Door. Đây là email tự động.</div>
+        <div class="footer" style="color: #aaaaaa;">
+            © 2025 Smart AI Door. Đây là email tự động.
+        </div>
     </div>
 </body>
 </html>

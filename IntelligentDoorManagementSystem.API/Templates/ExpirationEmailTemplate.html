@@ -1,14 +1,13 @@
 ﻿<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
-        "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+          "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html dir="ltr" xmlns="http://www.w3.org/1999/xhtml" lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <meta content="width=device-width, initial-scale=1" name="viewport">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta content="telephone=no" name="format-detection">
+    <meta charset="UTF-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta content="telephone=no" name="format-detection" />
     <title>Cảnh báo sắp hết hạn dịch vụ - Smart AI Door</title>
     <style>
-        /* RESET & BASE STYLES */
         body, table, td, div, p, a {
             margin: 0;
             padding: 0;
@@ -24,7 +23,6 @@
             color: #ffffff;
         }
 
-        /* CONTAINER */
         .container {
             max-width: 600px;
             margin: 30px auto;
@@ -34,7 +32,6 @@
             padding: 20px;
         }
 
-        /* HEADER */
         .header {
             text-align: center;
             padding: 20px 0 10px;
@@ -57,7 +54,6 @@
             object-fit: contain;
         }
 
-        /* TITLES & TEXT */
         .title {
             font-size: 32px;
             font-weight: bold;
@@ -67,8 +63,8 @@
 
         .subtitle {
             font-size: 16px;
-            color: #ffffff;
             line-height: 24px;
+            color: #ffffff;
         }
 
         .warning {
@@ -76,11 +72,10 @@
             color: #FFA500;
         }
 
-        /* ACTION BUTTON */
         .action-button {
             display: inline-block;
             background-color: #FFA500;
-            color: #FFFFFF;
+            color: #FFFFFF !important;
             padding: 14px 35px;
             text-decoration: none;
             border-radius: 6px;
@@ -90,11 +85,10 @@
             transition: background 0.3s ease;
         }
 
-        .action-button:hover {
-            background-color: #FF8C00;
-        }
+            .action-button:hover {
+                background-color: #FF8C00;
+            }
 
-        /* FOOTER */
         .footer {
             text-align: center;
             padding: 20px;
@@ -109,11 +103,10 @@
             text-decoration: none;
         }
 
-        a:hover {
-            text-decoration: underline;
-        }
+            a:hover {
+                text-decoration: underline;
+            }
 
-        /* WARNING ICON */
         .warning-icon {
             margin: 0 auto;
             width: 95px;
@@ -126,13 +119,12 @@
             box-shadow: 0 2px 4px rgba(255, 153, 0, 0.3);
         }
 
-        .warning-icon svg {
-            width: 60px;
-            height: 60px;
-            fill: #FFA500;
-        }
+            .warning-icon svg {
+                width: 60px;
+                height: 60px;
+                fill: #FFA500;
+            }
 
-        /* LIST STYLING */
         ul {
             margin: 20px 0;
             padding-left: 20px;
@@ -140,9 +132,9 @@
 
         li {
             margin-bottom: 10px;
+            color: #ffffff;
         }
 
-        /* RESPONSIVE */
         @media only screen and (max-width: 600px) {
             .title {
                 font-size: 26px !important;
@@ -155,52 +147,50 @@
     </style>
 </head>
 <body>
-<div style="background-color:#121212; padding:20px 0;">
-    <table width="100%" cellspacing="0" cellpadding="0" style="margin:0 auto; border-collapse:collapse;">
-        <tr>
-            <td align="center">
-                <!-- CONTAINER -->
-                <div class="container">
-                    <!-- HEADER -->
-                    <div class="header">
-                        <div class="logo-container">
-                            <img class="logo"
-                                 src="https://i.pinimg.com/736x/02/a6/6c/02a66c379dc472917ef92f89314f4bc4.jpg"
-                                 alt="Smart AI Door Logo">
+    <div style="background-color:#121212; padding:20px 0;">
+        <table width="100%" cellspacing="0" cellpadding="0" style="margin:0 auto; border-collapse:collapse;" bgcolor="#121212">
+            <tr>
+                <td align="center">
+                    <div class="container">
+                        <div class="header">
+                            <div class="logo-container">
+                                <img class="logo"
+                                     src="https://i.pinimg.com/736x/02/a6/6c/02a66c379dc472917ef92f89314f4bc4.jpg"
+                                     alt="Smart AI Door Logo" />
+                            </div>
+                        </div>
+
+                        <h1 class="title" style="color: #ffffff;">Cảnh Báo: Sắp Hết Hạn</h1>
+
+                        <p class="subtitle" style="color: #ffffff;">
+                            Xin chào <strong style="color: #ffffff;">{{UserName}}</strong>,<br /><br />
+                            Chúng tôi xin thông báo rằng gói dịch vụ <strong style="color: #ffffff;">{{SubscriptionNames}}</strong> của bạn dành cho công ty
+                            <strong style="color: #ffffff;">{{CompanyName}}</strong> sẽ hết hạn trong
+                            <span class="warning" style="color: #FFA500;">{{DaysRemaining}} ngày</span> (vào ngày <strong style="color: #ffffff;">{{ExpirationDate}}</strong>).
+                        </p>
+
+                        <p class="subtitle" style="color: #ffffff;">Để đảm bảo dịch vụ liên tục, vui lòng gia hạn trước ngày hết hạn.</p>
+
+                        <p class="subtitle" style="color: #ffffff;">Khi gói dịch vụ hết hạn:</p>
+                        <ul>
+                            <li style="color: #ffffff;">Tất cả các thiết bị sẽ ngừng hoạt động</li>
+                            <li style="color: #ffffff;">Tất cả các cửa sẽ bị vô hiệu hóa</li>
+                            <li style="color: #ffffff;">Hệ thống an ninh sẽ không được duy trì</li>
+                        </ul>
+
+                        <div style="text-align: center; margin-top: 30px;">
+                            <a href="{{RenewalLink}}" class="action-button">Thanh toán ngay!</a>
+                        </div>
+
+                        <div class="footer" style="color: #aaaaaa;">
+                            © 2025 Smart AI Door. Bảo lưu mọi quyền.<br />
+                            Đây là email tự động, vui lòng không trả lời email này.<br />
+                            Nếu bạn cần hỗ trợ, vui lòng liên hệ với chúng tôi.
                         </div>
                     </div>
-
-                    <!-- MAIN CONTENT -->
-                    <h1 class="title">Cảnh Báo: Sắp Hết Hạn</h1>
-                    <p class="subtitle">
-                        Xin chào <strong>{{UserName}}</strong>,<br><br>
-                        Chúng tôi xin thông báo rằng gói dịch vụ <strong>{{SubscriptionNames}}</strong> của bạn dành cho công ty <strong>{{CompanyName}}</strong> sẽ hết hạn trong
-                        <span class="warning">{{DaysRemaining}} ngày</span> (vào ngày {{ExpirationDate}}).
-                    </p>
-
-                    <p class="subtitle">Để đảm bảo dịch vụ liên tục, vui lòng gia hạn trước ngày hết hạn.</p>
-
-                    <p class="subtitle">Khi gói dịch vụ hết hạn:</p>
-                    <ul>
-                        <li>Tất cả các thiết bị sẽ ngừng hoạt động</li>
-                        <li>Tất cả các cửa sẽ bị vô hiệu hóa</li>
-                        <li>Hệ thống an ninh sẽ không được duy trì</li>
-                    </ul>
-
-                    <div style="text-align: center; margin-top: 30px;">
-                        <a href="{{RenewalLink}}" class="action-button">Thanh toán ngay!</a>
-                    </div>
-
-                    <!-- FOOTER -->
-                    <div class="footer">
-                        © 2025 Smart AI Door. Bảo lưu mọi quyền.<br>
-                        Đây là email tự động, vui lòng không trả lời email này.<br>
-                        Nếu bạn cần hỗ trợ, vui lòng liên hệ với chúng tôi.
-                    </div>
-                </div>
-            </td>
-        </tr>
-    </table>
-</div>
+                </td>
+            </tr>
+        </table>
+    </div>
 </body>
 </html>

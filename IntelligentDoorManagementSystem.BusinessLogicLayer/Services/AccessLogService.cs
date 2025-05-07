@@ -32,6 +32,10 @@ public class AccessLogService : IAccessLogService
         var accessLogRepository = _unitOfWork.GetRepositoryByEntity<AccessLog>();
         var query = accessLogRepository.GetQueryable()
             .AsNoTracking()
+            .Include(l => l.Gate)
+            .ThenInclude(g => g.RoomGates)
+            .ThenInclude(rg => rg.Room)
+            .ThenInclude(g => g.RoomGates)
             .Where(a => a.GateID == gateId && !a.IsDeleted)
             .Where(a => a.Gate.RoomGates.Any(ga =>
                 ga.Room.Location.Company.Organization.UserID == currentUserId));
@@ -75,6 +79,9 @@ public class AccessLogService : IAccessLogService
         var accessLogRepository = _unitOfWork.GetRepositoryByEntity<AccessLog>();
         var query = accessLogRepository.GetQueryable()
             .AsNoTracking()
+            .Include(l => l.Gate)
+            .ThenInclude(g => g.RoomGates)
+            .ThenInclude(rg => rg.Room)
             .Where(a => a.Employee != null
                         && a.Employee.CompanyID == companyId
                         && !a.IsDeleted);

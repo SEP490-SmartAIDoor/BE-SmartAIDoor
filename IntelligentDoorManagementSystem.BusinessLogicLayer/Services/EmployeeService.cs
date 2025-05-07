@@ -181,6 +181,8 @@ public class EmployeeService : IEmployeeService
             .Include(e => e.EmployeeFaces)
             .Include(e => e.AccessLogs)
             .ThenInclude(ac => ac.Gate)
+            .ThenInclude(g => g.RoomGates)
+            .ThenInclude(rg => rg.Room)
             .Include(e => e.EmployeeSchedules.Where(es => !es.IsDeleted && es.ApprovalStatus == ApprovalStatus.NONE))
             .Include(e => e.Company)
             .ThenInclude(c => c.Organization)

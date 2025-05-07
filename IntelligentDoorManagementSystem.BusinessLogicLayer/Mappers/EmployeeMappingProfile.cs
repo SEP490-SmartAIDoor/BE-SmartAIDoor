@@ -25,7 +25,13 @@ namespace BusinessLogicLayer.Mappers
             CreateMap<EmployeeFace, EmployeeFaceResponse>();
             CreateMap<EmployeeSchedule, EmployeeScheduleResponse>();
             CreateMap<AccessLog, EmployeeAccessLogResponse>()
-                .ForMember(dest => dest.GateName, opt => opt.MapFrom(src => src.Gate.GateName));
+                .ForMember(dest => dest.GateName, opt => opt.MapFrom(src => src.Gate.GateName))
+                .ForMember(dest => dest.RoomName,
+                    opt => opt.MapFrom(src =>
+                        src.Gate.RoomGates
+                            .Select(rg => rg.Room.RoomNumber)
+                            .FirstOrDefault()
+                    ));
 
             CreateMap<EmployeeCreateOrUpdateRequest, Employee>()
                 .ForMember(dest => dest.CompanyID,

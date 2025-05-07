@@ -14,7 +14,14 @@ public class AccessLogMapperProfile : Profile
             .ForMember(dest => dest.CompanyId, opt => opt.MapFrom(src => src.Employee != null
                 ? src.Employee.CompanyID
                 : (Guid?)null))
-            .ForMember(dest => dest.Employee, opt => opt.MapFrom(src => src.Employee));
+            .ForMember(dest => dest.Employee, opt => opt.MapFrom(src => src.Employee))
+            .ForMember(dest => dest.GateName, opt => opt.MapFrom(src => src.Gate.GateName))
+            .ForMember(dest => dest.RoomName,
+            opt => opt.MapFrom(src =>
+                src.Gate.RoomGates
+                    .Select(rg => rg.Room.RoomNumber)
+                    .FirstOrDefault()
+            ));
         CreateMap<AccessLogRequest, AccessLog>();
     }
 }
